@@ -198,8 +198,8 @@ class UnifiedLLMProvider:
                 if res.ok and res.parsed_json is not None:
                     return res
                 last_error = res.error or "Malformed JSON response from LLM."
-                # Do not retry immediately if provider isn't running locally
-                if "ConnectError" in last_error or "refused" in last_error.lower():
+                # Do not retry immediately if provider isn't running locally or already exhausted free-tier 429 rotation
+                if "ConnectError" in last_error or "refused" in last_error.lower() or "429" in last_error:
                     break
                 if attempt < self.settings.llm_max_retries:
                     await asyncio.sleep(0.5 * (attempt + 1))
@@ -257,9 +257,13 @@ class UnifiedLLMProvider:
                             self._failed_gemini_models.add(model)
                         if not self._gemini_candidates:
                             await self.resolve_gemini_model(api_key, force_discover=True)
+                        tried_alts = 0
                         for alt in list(self._gemini_candidates):
                             if alt == model or alt in self._failed_gemini_models:
                                 continue
+                            if tried_alts >= 2:
+                                break
+                            tried_alts += 1
                             alt_url = f"https://generativelanguage.googleapis.com/v1beta/models/{alt}:generateContent"
                             alt_resp = await client.post(alt_url, params={"key": api_key}, json=payload)
                             if alt_resp.status_code == 404:
