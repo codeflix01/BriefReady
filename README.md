@@ -1,55 +1,235 @@
-# BriefReady V5 — AI-Powered Project Requirement Intelligence, Hardened AlignAI & BriefSync Collaboration Platform
+# BriefReady
 
-> **Better requirements. Clearer expectations. Better projects.**  
-> **Team Pookie:** Prasheeta Bang (Backend & Testing Integration) · Shreyas Wargude (AI Integration) · Pravarchu Thool (Frontend & UI Integration)  
-> **Release:** `5.0.0` (`v5-final-round2`) — Final Independent-Audit Round 2 Release
+### Evidence-Backed AI Project Requirement Intelligence
 
-BriefReady does **not** invent what customers want. It identifies what has been explicitly stated, what remains unclear, and what still needs to be decided — anchoring every requirement and dual-perspective comparison strictly to exact verbatim source spans (`EvidenceTrace`), pretrained ONNX neural verification, dynamic context-aware clarification (`ClarityEngine`), a shared freelancer–customer workspace (**BriefSync**), and hardened **AlignAI** (**Expectation Twin** + **Privacy-Safe Neutral AI Scope Mediator**).
+**Better requirements. Clearer expectations. Better projects.**
 
-BriefReady is **not** a freelancer marketplace. It connects freelancers and customers who already know each other via WhatsApp, Instagram, Gmail, or referrals.
+## Overview
+
+BriefReady is an AI-powered requirement intelligence and collaborative project management platform designed for freelancers, customers and small teams.
+
+It transforms informal, incomplete customer requests into structured, editable and evidence-backed project briefs while helping both parties establish a shared understanding before execution begins.
+
+## Problem Statement
+
+Freelancers frequently receive vague project requirements through messages and emails. Missing deadlines, unclear deliverables, undefined budgets and conflicting expectations can result in unnecessary revisions, scope creep and project delays.
+
+BriefReady addresses this problem by separating confirmed requirements from ambiguity and missing decisions without presenting assumptions as facts.
+
+## Core Features
+
+### EvidenceTrace — Evidence-Backed Requirement Intelligence
+
+- Confirmed, unclear and missing requirement classification.
+- Exact source quotations and evidence verification.
+- Tentative requirement and explicit exclusion detection.
+- Semantic contradiction detection.
+- Editable requirement classifications.
+- Confirmed-only deliverables checklist.
+
+### ClarityEngine — Adaptive Requirement Clarification
+
+- Dynamically generated project-specific questions.
+- Critical, High, Medium and Low priority classification.
+- Priority explanations and affected deliverables.
+- Answered and unanswered question tracking.
+- Dynamic requirement readiness calculation.
+
+### AlignAI — Expectation Alignment Intelligence
+
+**Expectation Twin**
+
+- Independent customer and freelancer perspectives.
+- Private expectation drafts.
+- Semantic expectation comparison.
+- Alignment scoring and mismatch detection.
+
+**AI Scope Mediator**
+
+- Evidence-backed disagreement analysis.
+- Neutral resolution suggestions.
+- Mutual decision approval.
+
+### BriefSync — Collaborative Project Workspace
+
+- Secure project-specific customer invitations.
+- Connected freelancer and customer dashboards.
+- Editable and version-controlled project briefs.
+- Mutual brief approval.
+- AI-assisted execution planning.
+- Task and milestone management.
+- Shared progress tracking.
+- Customer feedback and scope change requests.
+- Automatic project synchronisation.
+
+### Multimodal Requirement Intelligence
+
+- Text and additional customer messages.
+- Images and screenshots.
+- PDF and Word documents.
+- Audio recordings.
+- Website reference links.
+- Source-specific evidence attribution.
+
+### BriefAI — Project-Aware Assistant
+
+- Context-aware project assistance.
+- Retrieval-augmented generation.
+- Project-specific memory.
+- Requirement and progress-related assistance.
+
+## Technology Stack
+
+| Layer | Technologies |
+|---|---|
+| Frontend | React, TypeScript, Vite, Tailwind CSS |
+| Backend | Python, FastAPI, Pydantic |
+| AI | Agentic AI, LLM, NLP, Neural NLI |
+| Local LLM | Ollama, Gemma 3 4B |
+| Semantic Intelligence | BGE Embeddings, DeBERTa NLI |
+| Retrieval | Hybrid RAG, BM25, Reciprocal Rank Fusion |
+| Document Intelligence | RapidOCR, document extraction, Whisper-based transcription |
+| Database | SQLite, PostgreSQL, SQLAlchemy, Alembic |
+| Authentication | JWT, Argon2 |
+| Testing | Pytest, Vitest, Playwright |
+| Deployment | Docker, Vercel and Render configurations |
+
+## System Architecture
+
+Customer Request and Supporting Materials
+
+↓  
+
+Multimodal Source Processing
+
+↓  
+
+AI Requirement Extraction
+
+↓  
+
+EvidenceTrace Verification
+
+↓  
+
+ClarityEngine Clarification
+
+↓  
+
+AlignAI Expectation Comparison
+
+↓  
+
+Editable Project Brief and Mutual Approval
+
+↓  
+
+BriefSync Execution and Collaboration
+
+## Run Locally
+
+### Prerequisites
+
+- Python 3.12
+- Node.js and npm
+- Ollama for local LLM inference
+- Git
+
+### Clone Repository
+
+```bash
+git clone https://github.com/codeflix01/BriefReady.git
+cd BriefReady
+```
+
+### Environment Configuration
+
+Copy `.env.example` to `.env` and configure the supported AI provider.
+
+For local inference, use Ollama with Gemma 3 4B.
+
+### Backend
+
+```powershell
+cd backend
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\alembic.exe upgrade head
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
+```
+
+### Frontend
+
+Open a separate terminal from the project root.
+
+```powershell
+cd frontend
+npm.cmd install
+npm.cmd run dev
+```
+
+### Local Application
+
+- Frontend: http://localhost:5173
+- Backend: http://127.0.0.1:8000
+- API Documentation: http://127.0.0.1:8000/docs
+
+## Testing and Evaluation
+
+BriefReady includes automated backend tests, frontend tests, browser regression tests, held-out AI evaluation datasets and collaborative workflow verification.
+
+Detailed implementation evidence, historical benchmarks, regression reports and known limitations are available in the repository.
+
+Historical evaluation results should not be interpreted as guarantees of universal AI accuracy.
+
+## Responsible AI and Security
+
+- Evidence-backed requirement verification.
+- Human oversight of AI-generated decisions.
+- Project-specific access permissions.
+- Private expectation drafts.
+- Version-specific mutual approval.
+- Explicit uncertainty handling.
+- Fallback processing when live inference is unavailable.
+
+## Known Limitations
+
+AI-generated interpretations may occasionally require human clarification. Model availability and processing speed depend on deployment resources. Execution progress is calculated from registered project tasks.
+
+## Round 3 Roadmap
+
+### BriefDNA
+
+A living project knowledge graph connecting requirements, evidence, decisions, dependencies and approved scope through GraphRAG.
+
+### Scope Simulator
+
+An isolated what-if simulation engine for evaluating the potential impact of proposed scope changes before approval.
+
+### DoneProof
+
+An evidence-backed delivery verification system that evaluates submitted outputs against mutually approved deliverables and acceptance criteria.
+
+These capabilities are planned improvements and are not represented as completed functionality.
+
+## Team Pookie
+
+| Team Member | Responsibility |
+|---|---|
+| Prasheeta Bang | Backend Development, Testing and Integration |
+| Shreyas Warghude | AI Integration |
+| Pravarchu Thool | Frontend and UI Integration |
+
+## Hackathon Submission
+
+**CodeAstra India — Round 2: The Build**
+
+BriefReady was developed to reduce requirement ambiguity, prevent scope misunderstandings and improve transparency between freelancers and customers.
+
+## Acknowledgements
+
+The project uses open-source technologies, pretrained AI models and AI-assisted development tools. Supporting disclosures, evaluation reports and third-party notices are included in the repository.
 
 ---
 
-## Key Capabilities (V5 Final Round 2 Architecture)
-
-- **Instant Guest Review (Workflow A — No Login Required):** Paste any WhatsApp message, email, or DM to inspect exact-quote highlights (`EvidenceTrace`), dynamic context-aware clarification questions (`ClarityEngine`), a confirmed-only deliverables checklist, editable Markdown brief, and deterministic readiness breakdown.
-- **Accuracy-First 9-Stage Hybrid Agentic AI Engine:**
-  - Immutable backend **`SourceSegment` (`SEG-001..N`)** grounding (zero paraphrased quotes), atomic clause extraction with clause-bounded negation checks, feature-specific contradiction matching (zero generic-word or `"portal"` false positives), causal-reinforcement filtering, multi-modifier quantity extraction, 6-factor Dynamic Priority Engine, 7-state Semantic Decision-State Tracker, and source-aware bounded-batch Independent Critic with complete coverage telemetry (`verification_complete`, `remaining_unverified_items`).
-  - Pretrained ONNX **`BAAI/bge-small-en-v1.5`** (384-dim) + Okapi BM25 + RRF (`k=60`) Hybrid RAG (strictly pre-filtered by `project_id` & `visibility`) + **`cross-encoder/nli-deberta-v3-xsmall`** ONNX NLI + **`rapidocr-onnxruntime`**.
-- **Hardened AlignAI (Expectation Twin + Privacy-Safe AI Scope Mediator):**
-  - **Contextual Expectation Twin:** LLM-first project-specific prompts grounded in actual requirements, exclusions, clarifications, and responsibilities (with clearly labelled `contextual_fallback` mode), strict backend privacy lock (`privacy_locked: true`) until both submit, and complete semantic batched comparison across long (>2,500-char) submissions.
-  - **Strict Exact Evidence:** Immutable `CSEG/FSEG` participant spans bound to `submission_id` & `version` (zero `[:180]` fallback) + verified shared original evidence (or `"No supporting original evidence found — participant clarification required."`).
-  - **Zero Private-Note Leakage:** Shared mediation queries ONLY `visibility="shared"` memory; confidential canary regression test confirms 0 private-note leaks across all customer endpoints.
-  - **Idempotent Mutual Approval, Stale Version Locking & Full Structured Sync:** Row-locked idempotent `approve_resolution()` (zero duplicate drafts/notifications/memory on replay), version-bound stale-run invalidation (`is_stale`), and atomic structured synchronization of `Requirement`, `ClarificationQuestion`/`Answer`, `BriefVersion` JSON + Markdown (preserving immutable approved briefs untouched), `ChangeRequest`, `readiness_score`, and `Task`s.
-- **BriefSync Collaboration, Dependencies & Security:** 26 normalized SQLAlchemy tables, **5 verified sequential Alembic migrations** (`182bdbfbc4de → e5f9b032c8d3`), complete `backend/requirements.txt` (`networkx>=3.4.0`, `psycopg[binary]>=3.2.0`, `pip check` clean), Argon2id + revocable sessions, production secret startup guard, mandatory production OTP guard (`REQUIRE_EMAIL_OTP`), SSE live sync, and measured RSS memory profiling (`444.1 MB` full ONNX / `~155 MB` lightweight Render mode).
-- **100% Free & Open-Source Stack:** Local Ollama (`gemma3:4b` default, `qwen2.5:3b` supported) or optional free-tier Google Gemini (`GEMINI_API_KEY`) alongside local ONNX models — zero paid APIs.
-- **Strictly Reserved for Round 3 (Not Implemented in Round 2):** **BriefDNA**, **Scope Simulator**, and **DoneProof**.
-
----
-
-## Verified V5 Test & 50-Case Live Benchmark Summary ([V5_LIVE_BENCHMARK.json](./V5_LIVE_BENCHMARK.json))
-
-- **Backend Pytest:** **60 / 60 passed** (`25.84s` on clean DB — 20 V1/V2 + 14 V3 + 7 V4 + 7 AlignAI 16-scenario + 12 V5 independent audit tests)
-- **Alembic Migrations & Dependencies:** **5 / 5 sequential revisions** (`ALEMBIC_V5_EXIT=0`) · `pip check` **0 broken dependencies**
-- **Frontend Build & Vitest:** `tsc --noEmit && vite build` (`briefready-frontend@5.0.0`, `5.75s`) **0 errors** · Vitest **3 / 3 passed**
-- **Two-Browser Playwright E2E:** **16 / 16 steps passed** with **11 refreshed V5 screenshots** (`docs/screenshots/`)
-- **50-Case Strict V5 Live Benchmark (`ollama/gemma3:4b` — 40 V4 + 10 Unseen V5):**
-  - **Exact Quote Validity:** **`100.0%`** · **Confirmed Precision:** **`100.0%`** (**0** unsupported confirmations)
-  - **Confirmed Recall:** **`92.33%`** (**`96.67%`** on 10 unseen V5 cases!) · **F1 Score:** **`93.73%`** (**`98.00%`** on 10 unseen V5 cases!)
-  - **Exclusion Preservation:** **`100.0%`** · **Conflict Accuracy:** **`96.0%`** (**`97.5%`** on 40 V4 cases!) · **Clean Questions:** **`100.0%`**
-  - **Strict V5 (100%-Recall) Pass:** **`80.0%` (40/50)** live vs. `68.0%` (34/50) neural fallback (**+12.0 pp live advantage**)
-- **No-Repeated-Resolved-Questions (Live):** **PASS**
-- **AlignAI V5 6-Pair Live Dual-Perspective Benchmark:** **6 / 6 (`100.0%`)**, **`100.0%`** exact participant quotes, **`100.0%`** `complete_coverage`
-
----
-
-## V5 Documentation Index
-
-- [`RUN_LOCALLY.md`](./RUN_LOCALLY.md) & [`START_BRIEFREADY.ps1`](./START_BRIEFREADY.ps1) — Startup & full verification commands
-- [`DEPLOYMENT_GUIDE.md`](./DEPLOYMENT_GUIDE.md) & [`DEPLOYMENT_VERIFICATION_REPORT.md`](./DEPLOYMENT_VERIFICATION_REPORT.md) — Free-tier cloud guide & measured `444.1 MB` RSS audit
-- [`V5_CRITICAL_ISSUE_TRACKER.md`](./V5_CRITICAL_ISSUE_TRACKER.md) — All 15 independent-audit defects closed with tests
-- [`V5_FINAL_ACCURACY_REPORT.md`](./V5_FINAL_ACCURACY_REPORT.md) & [`V5_LIVE_BENCHMARK.json`](./V5_LIVE_BENCHMARK.json) — 50-case P/R/F1 live & fallback benchmark + AlignAI
-- [`V5_SECURITY_CORRECTIONS.md`](./V5_SECURITY_CORRECTIONS.md) & [`SECURITY_AUDIT_REPORT.md`](./SECURITY_AUDIT_REPORT.md) — Zero private-note leak proof, idempotency & production guards
-- [`V5_FINAL_TEST_RESULTS.md`](./V5_FINAL_TEST_RESULTS.md) & [`V5_FINAL_ACCEPTANCE_REPORT.md`](./V5_FINAL_ACCEPTANCE_REPORT.md) — 60 Pytest, 5 Alembic, 16 Playwright E2E & final acceptance matrix
-- [`ALIGNAI_IMPLEMENTATION_REPORT.md`](./ALIGNAI_IMPLEMENTATION_REPORT.md) · [`ALIGNAI_TEST_RESULTS.md`](./ALIGNAI_TEST_RESULTS.md) · [`DATABASE_VERIFICATION_REPORT.md`](./DATABASE_VERIFICATION_REPORT.md)
-- [`FAILED_CASES_AND_FIXES.md`](./FAILED_CASES_AND_FIXES.md) · [`KNOWN_LIMITATIONS.md`](./KNOWN_LIMITATIONS.md) · [`ROUND_2_SUBMISSION_ANSWERS.md`](./ROUND_2_SUBMISSION_ANSWERS.md) · [`AI_ASSISTANCE_DISCLOSURE.md`](./AI_ASSISTANCE_DISCLOSURE.md) · [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md)
+**BriefReady — Agree on what needs to be built before the building begins.**
