@@ -1,0 +1,104 @@
+{
+  "frontend_url": "https://briefready-flax.vercel.app",
+  "backend_url": "https://briefready-api-2hy9.onrender.com",
+  "checks": {
+    "backend_health_ok": true,
+    "database_connected": true,
+    "live_llm_active": true,
+    "neural_embeddings_active": true,
+    "neural_nli_active": false,
+    "ocr_ready": true,
+    "whisper_ready": true,
+    "public_frontend_configured": true,
+    "no_dev_otp_preview_mode": true,
+    "guest_challenge_example": true,
+    "guest_youtube_editing": true,
+    "guest_logo_design": true,
+    "mobile_no_overflow": true,
+    "invite_link_uses_public_https_domain": true,
+    "active_invite_revoke_button_visible": false,
+    "invite_opens_cleanly_on_mobile_device": true,
+    "customer_connected_to_same_project_id": true,
+    "consumed_invite_replay_blocked": true,
+    "public_supporting_docx_upload_synced": true,
+    "public_multimodal_png_ocr_vision_synced": true,
+    "public_clarification_synced": true,
+    "public_alignai_synced": true,
+    "public_mutual_approval_synced": true,
+    "public_briefsync_progress_and_notes_synced": true,
+    "public_feedback_and_change_request_synced": true,
+    "public_briefai_assistant_worked": true,
+    "public_reload_persistence": true,
+    "zero_localhost_requests": true
+  },
+  "localhost_requests": [],
+  "console_errors": [
+    "Freelancer: Failed to load resource: the server responded with a status of 409 ()"
+  ],
+  "page_errors": [],
+  "screenshots": [
+    "C:\\Users\\Prasheeta Bang\\Downloads\\BriefReady_V6\\docs\\screenshots\\public_01_guest_challenge_example.png",
+    "C:\\Users\\Prasheeta Bang\\Downloads\\BriefReady_V6\\docs\\screenshots\\public_02_mutual_approval_synced.png",
+    "C:\\Users\\Prasheeta Bang\\Downloads\\BriefReady_V6\\docs\\screenshots\\public_03_briefsync_customer_portal.png"
+  ],
+  "health": {
+    "status": "ok",
+    "app": "BriefReady",
+    "version": "6.0.0",
+    "environment": "production"
+  },
+  "ready": {
+    "status": "ready",
+    "version": "6.0.0",
+    "database": "connected",
+    "public_frontend_configured": true,
+    "ai_provider": {
+      "configured_provider": "gemini",
+      "configured_model": "gemini-2.5-flash",
+      "ollama_model": "gemma3:4b",
+      "available_providers": [
+        "gemini"
+      ],
+      "active_provider": "gemini",
+      "active_model": "gemini-2.5-flash",
+      "fallback_mode": false
+    },
+    "neural_models": {
+      "embedding_model": "gemini/gemini-embedding-001 (hosted neural, 384d)",
+      "embedding_dim": 384,
+      "embedding_is_neural": true,
+      "nli_model": "heuristic-nli-fallback (non-neural)",
+      "nli_is_neural": false
+    },
+    "ocr": {
+      "ready": true,
+      "engine": "gemini/gemini-2.5-flash (hosted Vision OCR)"
+    },
+    "multimodal": {
+      "ocr_ready": true,
+      "whisper_audio_ready": true,
+      "whisper_engine": "gemini/gemini-2.5-flash (hosted multimodal)",
+      "vision_model": "gemini/gemini-2.5-flash",
+      "url_extraction_ssrf_protected": true
+    },
+    "email_otp_delivery": {
+      "configured": false,
+      "mode": "smtp_not_configured"
+    },
+    "alignai": {
+      "enabled": true,
+      "modules": [
+        "expectation_twin",
+        "ai_scope_mediator"
+      ]
+    },
+    "adaption_ai": {
+      "configured": false,
+      "base_url": "https://api.prod.adaptionlabs.ai",
+      "status": "not_configured",
+      "blocker": "Set ADAPTION_AI_API_KEY (ptlive_* Bearer token from your Adaption Labs dashboard) in .env to enable live Adaptive Data API (/api/v1/datasets) sync and AutoScientist runs."
+    }
+  },
+  "project_id": "9ed8fd2b-cb93-4fa7-94fe-121169c7ac61",
+  "invite_url_origin_checked": "https://briefready-flax.vercel.app"
+}

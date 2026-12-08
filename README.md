@@ -4,6 +4,16 @@
 
 **Better requirements. Clearer expectations. Better projects.**
 
+## Live Public Deployment (Round 2)
+
+- **Public Website:** https://briefready-flax.vercel.app
+- **Public Backend API:** https://briefready-api-2hy9.onrender.com
+- **Health Endpoint:** https://briefready-api-2hy9.onrender.com/api/health
+- **AI Readiness Endpoint:** https://briefready-api-2hy9.onrender.com/api/ready
+- **Deployment & Verification Report:** [FINAL_PUBLIC_DEPLOYMENT_REPORT.md](FINAL_PUBLIC_DEPLOYMENT_REPORT.md)
+
+> **Note:** Hosted on Render's Free Tier (Singapore, co-located with Neon PostgreSQL Singapore) and Vercel Hobby Free Tier. If the backend has been idle for >15 minutes, the first request may take ~30–50 seconds while the free container wakes up.
+
 ## Overview
 
 BriefReady is an AI-powered requirement intelligence and collaborative project management platform designed for freelancers, customers and small teams.

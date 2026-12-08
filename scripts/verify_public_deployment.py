@@ -229,27 +229,37 @@ def main() -> int:
         replay_ctx.close()
 
         # Supporting DOCX + PNG Screenshot multimodal upload + sync
+        page_a.bring_to_front()
         page_a.click("nav[aria-label='Workspace sections'] button:has-text('Requirements')")
         page_a.click("button:has-text('Supporting Documents')")
+        page_b.bring_to_front()
         page_b.click("nav[aria-label='Customer portal sections'] button:has-text('Questions & Expectations')")
-        page_b.locator("section[aria-label='Supporting Materials'] input[type='file']").set_input_files(str(sample_docx))
+        with page_b.expect_response(lambda r: f"/api/projects/{project_id}/sources" in r.url and r.request.method == "POST", timeout=45000) as docx_resp:
+            page_b.locator("section[aria-label='Supporting Materials'] input[type='file']").set_input_files(str(sample_docx))
+        assert docx_resp.value.status in (200, 201), f"DOCX upload failed: HTTP {docx_resp.value.status} {docx_resp.value.text()[:300]}"
         page_b.wait_for_selector("text=public_supporting_notes.docx", timeout=25000)
-        page_a.wait_for_selector("text=public_supporting_notes.docx", timeout=25000)
+        page_a.bring_to_front()
+        page_a.wait_for_selector("text=public_supporting_notes.docx", timeout=35000)
         report["checks"]["public_supporting_docx_upload_synced"] = True
 
         if sample_png is not None:
-            page_b.locator("section[aria-label='Supporting Materials'] input[type='file']").set_input_files(str(sample_png))
-            page_b.wait_for_selector("text=client_whatsapp_note.png", timeout=45000)
-            page_a.wait_for_selector("text=client_whatsapp_note.png", timeout=25000)
+            page_b.bring_to_front()
+            with page_b.expect_response(lambda r: f"/api/projects/{project_id}/sources" in r.url and r.request.method == "POST", timeout=60000) as png_resp:
+                page_b.locator("section[aria-label='Supporting Materials'] input[type='file']").set_input_files(str(sample_png))
+            assert png_resp.value.status in (200, 201), f"PNG upload failed: HTTP {png_resp.value.status} {png_resp.value.text()[:300]}"
+            page_b.wait_for_selector("text=client_whatsapp_note.png", timeout=30000)
+            page_a.bring_to_front()
+            page_a.wait_for_selector("text=client_whatsapp_note.png", timeout=35000)
             report["checks"]["public_multimodal_png_ocr_vision_synced"] = True
 
         # Customer quick answer + wait for full AI reanalysis completion + sync
         page_a.click("button:has-text('ClarityEngine Questions')")
         ans = f"Budget USD 2000 ({uid})"
         page_b.locator("#portal-questions input[type='text']").first.fill(ans)
-        page_b.locator("#portal-questions button:has-text('Submit Answer')").first.click()
-        page_b.wait_for_selector("text=Answer saved · Analysis updated", timeout=60000)
-        page_a.wait_for_selector(f"text={ans}", timeout=25000)
+        with page_b.expect_response(lambda r: f"/api/projects/{project_id}/analyse" in r.url, timeout=60000):
+            page_b.locator("#portal-questions button:has-text('Submit Answer')").first.click()
+        page_b.wait_for_selector(f"text={ans}", timeout=30000)
+        page_a.wait_for_selector(f"text={ans}", timeout=30000)
         report["checks"]["public_clarification_synced"] = True
 
         # Independent Expectation Twin + AlignAI comparison + AI Scope Mediator check
@@ -268,17 +278,15 @@ def main() -> int:
             page_a.wait_for_selector("text=Neutral Mediation", timeout=45000)
             report["checks"]["public_ai_scope_mediator_worked"] = True
 
-        # Mutual Brief Approval (ensure latest version synced cleanly before approving)
-        page_a.click("button:has-text('View Project Brief')")
+        # Mutual Brief Approval (switch explicitly to Project Brief & Mutual Approval subtab!)
+        page_a.click("button:has-text('Project Brief & Mutual Approval')")
         page_a.wait_for_selector("button:has-text('Approve Draft')", timeout=20000)
-        page_a.click("button:has-text('Approve Draft')")
-        try:
-            page_a.wait_for_selector("text=Freelancer approved. Awaiting customer approval.", timeout=20000)
-        except Exception:
-            # If brief refreshed concurrently to newer version, click latest Approve Draft once more
-            if page_a.locator("button:has-text('Approve Draft')").count() > 0:
-                page_a.click("button:has-text('Approve Draft')")
-            page_a.wait_for_selector("text=Freelancer approved. Awaiting customer approval.", timeout=20000)
+        with page_a.expect_response(lambda r: "/api/briefs/" in r.url and r.url.endswith("/approve"), timeout=25000) as app_resp:
+            page_a.click("button:has-text('Approve Draft')")
+        if app_resp.value.status == 409:
+            page_a.wait_for_selector("button:has-text('Approve Draft')", timeout=15000)
+            page_a.click("button:has-text('Approve Draft')")
+        page_a.wait_for_selector("text=Freelancer approved. Awaiting customer approval.", timeout=25000)
 
         page_b.click("nav[aria-label='Customer portal sections'] button:has-text('Approve Project Brief')")
         page_b.wait_for_selector("text=Freelancer approved. Awaiting customer approval.", timeout=25000)
@@ -312,7 +320,7 @@ def main() -> int:
         report["screenshots"].append(str(s3))
 
         # Shared Feedback + Scope Change Request + BriefAI Assistant across live public dashboards
-        page_b.click("nav[aria-label='Customer portal sections'] button:has-text('Live Progress & Updates')")
+        page_b.click("nav[aria-label='Customer portal sections'] button:has-text('Progress & Feedback')")
         fb_msg = f"Public shared feedback ({uid})"
         page_b.locator("textarea[placeholder*='feedback']").first.fill(fb_msg)
         page_b.locator("button:has-text('Post Feedback')").first.click()
@@ -331,17 +339,17 @@ def main() -> int:
         report["checks"]["public_feedback_and_change_request_synced"] = True
 
         page_a.click("button:has-text('BriefAI Assistant')")
-        page_a.locator("input[placeholder*='Ask BriefAI']").first.fill("What is currently confirmed in this project?")
-        page_a.locator("button:has-text('Ask')").first.click()
-        page_a.wait_for_selector("text=What is currently confirmed in this project?", timeout=45000)
+        page_a.locator("input[placeholder*='Ask anything grounded']").first.fill("What is currently confirmed in this project?")
+        page_a.locator("button:has-text('Ask BriefAI')").first.click()
+        page_a.wait_for_selector("text=Q: What is currently confirmed in this project?", timeout=45000)
         report["checks"]["public_briefai_assistant_worked"] = True
 
         # Reload persistence on BOTH Freelancer (A) and Customer (B) independent sessions
         page_a.reload(wait_until="networkidle")
-        page_a.click("button:has-text('View Project Brief')")
-        page_a.wait_for_selector("text=Mutually approved — ready for execution.", timeout=20000)
+        page_a.click("nav[aria-label='Workspace sections'] button:has-text('Alignment')")
+        page_a.wait_for_selector("text=Mutually approved — ready for execution.", timeout=25000)
         page_b.reload(wait_until="networkidle")
-        page_b.wait_for_selector(f"text=Public Cafe Project {uid}", timeout=20000)
+        page_b.wait_for_selector(f"text=Public Cafe Project {uid}", timeout=25000)
         report["checks"]["public_reload_persistence"] = True
 
         report["checks"]["zero_localhost_requests"] = len(report["localhost_requests"]) == 0
