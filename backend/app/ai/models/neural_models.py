@@ -68,12 +68,20 @@ class NeuralEmbeddingEngine:
         self._cache: OrderedDict[str, list[float]] = OrderedDict()
         self._cache_max = 1024
 
+    def _gemini_key(self) -> str:
+        return (os.getenv("GEMINI_API_KEY", "") or os.getenv("LLM_API_KEY", "")).strip()
+
+    @property
+    def _use_hosted_gemini_embeddings(self) -> bool:
+        disabled_local = os.getenv("BRIEFREADY_DISABLE_NEURAL_MODELS", "").lower() in {"1", "true", "yes"}
+        return disabled_local and bool(self._gemini_key())
+
     def ensure_loaded(self) -> bool:
         if self._loaded:
             return self._session is not None
         self._loaded = True
         if os.getenv("BRIEFREADY_DISABLE_NEURAL_MODELS", "").lower() in {"1", "true", "yes"}:
-            self._load_error = "Disabled via BRIEFREADY_DISABLE_NEURAL_MODELS"
+            self._load_error = "Local ONNX disabled via BRIEFREADY_DISABLE_NEURAL_MODELS"
             return False
         try:
             import onnxruntime as ort
@@ -100,15 +108,58 @@ class NeuralEmbeddingEngine:
 
     @property
     def is_neural(self) -> bool:
-        return self.ensure_loaded()
+        return self.ensure_loaded() or self._use_hosted_gemini_embeddings
 
     @property
     def model_name(self) -> str:
-        return EMBEDDING_DISPLAY_NAME if self.is_neural else "hashed-fallback-384 (non-neural)"
+        if self.ensure_loaded():
+            return EMBEDDING_DISPLAY_NAME
+        if self._use_hosted_gemini_embeddings:
+            return "gemini/gemini-embedding-001 (hosted neural, 384d)"
+        return "hashed-fallback-384 (non-neural)"
 
     @property
     def load_error(self) -> Optional[str]:
         return self._load_error
+
+    def _run_gemini_embed_batch(self, texts: list[str]) -> Optional[list[list[float]]]:
+        """Run genuine hosted neural semantic embeddings via Google Gemini API (384-dim L2-normalized)."""
+        api_key = self._gemini_key()
+        if not api_key or not texts:
+            return None
+        try:
+            import httpx
+
+            model_id = os.getenv("GEMINI_EMBED_MODEL", "gemini-embedding-001").strip() or "gemini-embedding-001"
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_id}:batchEmbedContents"
+            reqs = [
+                {
+                    "model": f"models/{model_id}",
+                    "content": {"parts": [{"text": t[:1500]}]},
+                    "outputDimensionality": EMBEDDING_DIM,
+                }
+                for t in texts
+            ]
+            with httpx.Client(timeout=15.0) as client:
+                r = client.post(url, params={"key": api_key}, json={"requests": reqs})
+                if r.status_code != 200:
+                    return None
+                embs = r.json().get("embeddings") or []
+                if len(embs) != len(texts):
+                    return None
+                out: list[list[float]] = []
+                for item in embs:
+                    vals = item.get("values") or []
+                    arr = np.array(vals[:EMBEDDING_DIM], dtype=np.float32)
+                    if arr.size < EMBEDDING_DIM:
+                        arr = np.pad(arr, (0, EMBEDDING_DIM - arr.size))
+                    norm = float(np.linalg.norm(arr))
+                    if norm > 0:
+                        arr /= norm
+                    out.append([round(float(x), 6) for x in arr.tolist()])
+                return out
+        except Exception:
+            return None
 
     def embed_batch(self, texts: list[str]) -> list[list[float]]:
         if not texts:
@@ -130,6 +181,8 @@ class NeuralEmbeddingEngine:
         if missing_texts:
             if self.ensure_loaded():
                 vecs = self._run_onnx_batch(missing_texts)
+            elif self._use_hosted_gemini_embeddings:
+                vecs = self._run_gemini_embed_batch(missing_texts) or [_hashed_fallback_384(t) for t in missing_texts]
             else:
                 vecs = [_hashed_fallback_384(t) for t in missing_texts]
 

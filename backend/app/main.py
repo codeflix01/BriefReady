@@ -108,12 +108,23 @@ async def ready():
     )
     active_prov = ai_status.get("active_provider")
     active_mod = ai_status.get("active_model")
+    disable_local_neural = os.getenv("BRIEFREADY_DISABLE_NEURAL_MODELS", "").lower() in {"1", "true", "yes"}
     if active_prov == "gemini":
         vision_model_label = f"gemini/{active_mod or settings.llm_model}"
+        audio_ready = True
+        audio_engine_label = (
+            f"gemini/{active_mod or settings.llm_model} (hosted multimodal)"
+            if disable_local_neural or not whisper_ready
+            else "faster-whisper (local)"
+        )
     elif active_prov == "ollama":
         vision_model_label = f"ollama/{active_mod or settings.ollama_model}"
+        audio_ready = whisper_ready and not disable_local_neural
+        audio_engine_label = "faster-whisper (local)" if audio_ready else "unavailable"
     else:
         vision_model_label = "unavailable"
+        audio_ready = whisper_ready and not disable_local_neural
+        audio_engine_label = "faster-whisper (local)" if audio_ready else "unavailable"
     return {
         "status": "ready" if db_ok else "degraded",
         "version": settings.app_version,
@@ -130,8 +141,8 @@ async def ready():
         "ocr": {"ready": ocr_ready, "engine": "rapidocr-onnxruntime"},
         "multimodal": {
             "ocr_ready": ocr_ready,
-            "whisper_audio_ready": whisper_ready,
-            "whisper_engine": "faster-whisper (local)" if whisper_ready else "unavailable",
+            "whisper_audio_ready": audio_ready,
+            "whisper_engine": audio_engine_label,
             "vision_model": vision_model_label,
             "url_extraction_ssrf_protected": True,
         },

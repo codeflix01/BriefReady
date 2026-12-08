@@ -369,20 +369,105 @@ def transcribe_audio_bytes(raw_bytes: bytes, filename: str) -> DocumentExtractio
             warnings=["Uploaded audio file is empty."],
         )
 
-    model = _get_whisper_model()
+    ext = Path(filename).suffix.lower() or ".wav"
+    disable_local = os.getenv("BRIEFREADY_DISABLE_NEURAL_MODELS", "").lower() in {"1", "true", "yes"}
+    model = None if disable_local else _get_whisper_model()
     if model is None:
+        # Cloud low-RAM fallback: transcribe natively via hosted Google Gemini 2.5 Flash multimodal audio!
+        settings = get_settings()
+        gemini_key = settings.gemini_api_key or (
+            settings.llm_api_key if "gemini" in (settings.llm_model or "").lower() else ""
+        )
+        if gemini_key:
+            mime_map = {
+                ".mp3": "audio/mpeg",
+                ".wav": "audio/wav",
+                ".m4a": "audio/mp4",
+                ".ogg": "audio/ogg",
+                ".webm": "audio/webm",
+            }
+            mime = mime_map.get(ext, "audio/wav")
+            g_model = settings.llm_model if "gemini" in (settings.llm_model or "").lower() else "gemini-2.5-flash"
+            try:
+                b64_audio = base64.b64encode(raw_bytes).decode("ascii")
+                url = f"https://generativelanguage.googleapis.com/v1beta/models/{g_model}:generateContent"
+                payload = {
+                    "contents": [
+                        {
+                            "role": "user",
+                            "parts": [
+                                {
+                                    "text": (
+                                        "Transcribe all intelligible speech verbatim from this client project audio recording. "
+                                        "If the audio is silent or contains no speech, respond ONLY with: NO_SPEECH_DETECTED. "
+                                        "Do not invent words or requirements not spoken."
+                                    )
+                                },
+                                {"inline_data": {"mime_type": mime, "data": b64_audio}},
+                            ],
+                        }
+                    ],
+                    "generationConfig": {"temperature": 0.0, "maxOutputTokens": 1200},
+                }
+                with httpx.Client(timeout=40.0) as client:
+                    r = client.post(url, params={"key": gemini_key}, json=payload)
+                if r.status_code == 200:
+                    transcript = (
+                        r.json()
+                        .get("candidates", [{}])[0]
+                        .get("content", {})
+                        .get("parts", [{}])[0]
+                        .get("text", "")
+                        .strip()
+                    )
+                    if not transcript or "NO_SPEECH_DETECTED" in transcript.upper():
+                        return DocumentExtractionResult(
+                            source_type="audio",
+                            content_text="",
+                            page_count=1,
+                            extraction_status="warning",
+                            warnings=[
+                                f"Hosted Gemini audio processed '{filename}' but detected no intelligible speech. "
+                                "Audio was NOT treated as confirmed requirements."
+                            ],
+                            audio_timestamps=[],
+                        )
+                    header = f"[Audio Transcript: {filename} | engine=gemini/{g_model}]"
+                    full_text = header + "\n" + transcript
+                    inj = detect_prompt_injection(full_text)
+                    warnings = [
+                        f"Transcribed via hosted multimodal Gemini ({g_model}). Review transcript accuracy before approving project scope."
+                    ]
+                    if inj:
+                        warnings.append(f"Untrusted prompt-like phrasing detected inside audio transcript ({len(inj)} match(es)); treated strictly as data.")
+                    return DocumentExtractionResult(
+                        source_type="audio",
+                        content_text=full_text,
+                        page_count=1,
+                        extraction_status="audio_transcribed",
+                        warnings=warnings,
+                        chunks=chunk_text(full_text, page_number=1),
+                        audio_timestamps=[{"start": 0.0, "end": 0.0, "label": "00:00", "text": transcript}],
+                    )
+            except Exception as exc:
+                return DocumentExtractionResult(
+                    source_type="audio",
+                    content_text="",
+                    page_count=0,
+                    extraction_status="error",
+                    warnings=[f"Hosted audio transcription failed for '{filename}': {str(exc)[:180]}."],
+                )
         return DocumentExtractionResult(
             source_type="audio",
             content_text="",
             page_count=0,
             extraction_status="error",
             warnings=[
-                "Local Whisper transcription model (faster-whisper) is not available in this runtime. "
-                "Audio was NOT analysed — please install faster-whisper or paste a written summary."
+                "Audio transcription runtime is not available in this environment. "
+                "Audio was NOT analysed — please configure faster-whisper or GEMINI_API_KEY."
             ],
         )
 
-    ext = Path(filename).suffix.lower() or ".wav"
     tmp_path: Optional[str] = None
     try:
         # Decode audio bytes directly to 16 kHz mono float32 PCM via PyAV (compatible with av>=17 & av<17)
