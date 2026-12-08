@@ -369,6 +369,7 @@ class NeuralNLIEngine:
                 sess_opts.graph_optimization_level = ort.GraphOptimizationLevel.ORT_DISABLE_ALL
                 sess_opts.enable_cpu_mem_arena = False
                 sess_opts.enable_mem_pattern = False
+                sess_opts.add_session_config_entry("session.disable_prepacking", "1")
 
                 sess = ort.InferenceSession(model_path, sess_options=sess_opts, providers=["CPUExecutionProvider"])
                 self._tokenizer = tok
