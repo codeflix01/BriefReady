@@ -10,6 +10,8 @@ and expose `is_neural = False` in every API metadata response — NEVER misrepre
 
 from __future__ import annotations
 
+import ctypes
+import gc
 import hashlib
 import json
 import os
@@ -20,6 +22,24 @@ from dataclasses import dataclass
 from typing import Any, Optional
 
 import numpy as np
+
+_LIBC: Any = None
+if os.name == "posix":
+    try:
+        _LIBC = ctypes.CDLL("libc.so.6")
+        _LIBC.malloc_trim.argtypes = [ctypes.c_size_t]
+        _LIBC.malloc_trim.restype = ctypes.c_int
+    except Exception:
+        _LIBC = None
+
+
+def _trim_linux_heap() -> None:
+    """Return freed glibc heap pages back to Linux kernel so 512MB containers never accumulate RSS."""
+    if _LIBC is not None:
+        try:
+            _LIBC.malloc_trim(0)
+        except Exception:
+            pass
 
 EMBEDDING_REPO = "Xenova/bge-small-en-v1.5"
 EMBEDDING_DISPLAY_NAME = "BAAI/bge-small-en-v1.5 (ONNX)"
@@ -283,7 +303,7 @@ class NeuralNLIEngine:
         return NLI_PROFILES["deberta"]
 
     @staticmethod
-    def _bound_premise_preserving_evidence(premise: str, hypothesis: str, max_chars: int = 900) -> str:
+    def _bound_premise_preserving_evidence(premise: str, hypothesis: str, max_chars: int = 600) -> str:
         """Keep premise within token budget without silently dropping the evidence sentence."""
         text = premise.strip()
         if len(text) <= max_chars:
@@ -335,10 +355,11 @@ class NeuralNLIEngine:
                 if isinstance(cfg.get("id2label"), dict):
                     self._id2label = {int(k): str(v).lower() for k, v in cfg["id2label"].items()}
 
-                max_len = int(os.getenv("BRIEFREADY_NLI_MAX_LENGTH", "256"))
+                max_len = int(os.getenv("BRIEFREADY_NLI_MAX_LENGTH", "192"))
                 tok = Tokenizer.from_file(tok_path)
-                tok.enable_truncation(max_length=max(128, min(max_len, 384)))
-                tok.enable_padding(pad_id=0, pad_token="[PAD]")
+                tok.enable_truncation(max_length=max(128, min(max_len, 256)))
+                # Avoid padding every single pair up to max_length; encode single pairs at their exact length!
+                tok.no_padding()
 
                 # Low-RAM single-worker ORT session: disables memory arena & graph duplication (saves ~70-150 MB peak RSS)
                 sess_opts = ort.SessionOptions()
@@ -355,6 +376,8 @@ class NeuralNLIEngine:
                 self._input_names = {inp.name for inp in sess.get_inputs()}
                 self._active_display_name = display_name
                 self._load_error = None
+                gc.collect()
+                _trim_linux_heap()
                 return True
             except Exception as exc:
                 self._session = None
@@ -395,6 +418,7 @@ class NeuralNLIEngine:
                 feed["token_type_ids"] = np.array([enc.type_ids], dtype=np.int64)
 
             logits = self._session.run(None, feed)[0][0]
+            _trim_linux_heap()
         probs = _softmax(logits)
         scores = {self._id2label.get(i, f"label_{i}"): round(float(probs[i]), 4) for i in range(len(probs))}
         best_idx = int(np.argmax(probs))
