@@ -66,6 +66,8 @@ def is_whisper_available() -> bool:
 
 def _get_ocr_engine() -> Any:
     global _OCR_ENGINE, _OCR_INIT_TRIED
+    if os.getenv("BRIEFREADY_DISABLE_NEURAL_MODELS", "").lower() in {"1", "true", "yes"}:
+        return None
     if _OCR_INIT_TRIED:
         return _OCR_ENGINE
     _OCR_INIT_TRIED = True
@@ -78,11 +80,66 @@ def _get_ocr_engine() -> Any:
     return _OCR_ENGINE
 
 
+def _run_gemini_ocr_on_image_bytes(img_bytes: bytes) -> tuple[str, float, list[dict[str, Any]]]:
+    """Run hosted Google Gemini multimodal Vision OCR in low-RAM cloud deployments (avoids 512MB OOM)."""
+    settings = get_settings()
+    gemini_key = settings.gemini_api_key or (
+        settings.llm_api_key if "gemini" in (settings.llm_model or "").lower() else ""
+    )
+    if not gemini_key:
+        return "", 0.0, []
+    try:
+        pil_img = Image.open(io.BytesIO(img_bytes)).convert("RGB")
+        pil_img.thumbnail((1280, 1280))
+        buf = io.BytesIO()
+        pil_img.save(buf, format="JPEG", quality=85)
+        b64_img = base64.b64encode(buf.getvalue()).decode("ascii")
+        g_model = settings.llm_model if "gemini" in (settings.llm_model or "").lower() else "gemini-2.5-flash"
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{g_model}:generateContent"
+        payload = {
+            "contents": [
+                {
+                    "role": "user",
+                    "parts": [
+                        {
+                            "text": (
+                                "Extract all visible text verbatim from this image (line by line). "
+                                "Do not invent, summarize, or add commentary. "
+                                "If there is no readable text in the image, respond ONLY with: NO_TEXT_DETECTED"
+                            )
+                        },
+                        {"inline_data": {"mime_type": "image/jpeg", "data": b64_img}},
+                    ],
+                }
+            ],
+            "generationConfig": {"temperature": 0.0, "maxOutputTokens": 1000},
+        }
+        with httpx.Client(timeout=28.0) as client:
+            r = client.post(url, params={"key": gemini_key}, json=payload)
+        if r.status_code != 200:
+            return "", 0.0, []
+        txt = (
+            r.json()
+            .get("candidates", [{}])[0]
+            .get("content", {})
+            .get("parts", [{}])[0]
+            .get("text", "")
+            .strip()
+        )
+        if not txt or "NO_TEXT_DETECTED" in txt.upper():
+            return "", 0.0, []
+        lines = [ln.strip() for ln in txt.splitlines() if ln.strip()]
+        boxes = [{"text": ln, "confidence": 0.92, "bbox": []} for ln in lines[:80]]
+        return "\n".join(lines), 0.92, boxes
+    except Exception:
+        return "", 0.0, []
+
+
 def _run_ocr_on_image_bytes(img_bytes: bytes) -> tuple[str, float, list[dict[str, Any]]]:
-    """Run RapidOCR on image bytes and return (extracted_text, avg_confidence, box_records)."""
+    """Run local RapidOCR (or hosted Gemini Vision OCR in low-RAM cloud mode) on image bytes."""
     engine = _get_ocr_engine()
     if engine is None:
-        return "", 0.0, []
+        return _run_gemini_ocr_on_image_bytes(img_bytes)
     try:
         pil_img = Image.open(io.BytesIO(img_bytes)).convert("RGB")
         arr = np.asarray(pil_img)

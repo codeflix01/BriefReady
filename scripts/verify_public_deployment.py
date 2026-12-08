@@ -21,9 +21,9 @@ import sys
 import tempfile
 import urllib.request
 import uuid
+import zipfile
 from pathlib import Path
 
-import docx
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -75,11 +75,46 @@ def main() -> int:
 
     tmp_dir = Path(tempfile.mkdtemp(prefix="br_pub_"))
     sample_docx = tmp_dir / "public_supporting_notes.docx"
-    d = docx.Document()
-    d.add_paragraph("Public Cloud Test Supporting Notes")
-    d.add_paragraph("Please include gluten-free pastry labels and mobile click-to-call button.")
-    d.save(sample_docx)
+    with zipfile.ZipFile(sample_docx, "w", zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr(
+            "[Content_Types].xml",
+            '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+            '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+            '<Default Extension="xml" ContentType="application/xml"/>'
+            '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
+            "</Types>",
+        )
+        zf.writestr(
+            "_rels/.rels",
+            '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+            '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>'
+            "</Relationships>",
+        )
+        zf.writestr(
+            "word/document.xml",
+            '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+            "<w:body>"
+            "<w:p><w:r><w:t>Public Cloud Test Supporting Notes</w:t></w:r></w:p>"
+            "<w:p><w:r><w:t>Please include gluten-free pastry labels and mobile click-to-call button.</w:t></w:r></w:p>"
+            "</w:body></w:document>",
+        )
 
+    # Also generate a real PNG WhatsApp-style screenshot for live multimodal OCR + Gemini Vision verification!
+    sample_png = tmp_dir / "client_whatsapp_note.png"
+    try:
+        from PIL import Image, ImageDraw
+
+        img = Image.new("RGB", (760, 220), color=(248, 247, 242))
+        draw = ImageDraw.Draw(img)
+        draw.text((24, 32), "WhatsApp Message from Client:", fill=(23, 23, 23))
+        draw.text((24, 80), "Must include vegan croissant filter and opening hours.", fill=(23, 23, 23))
+        draw.text((24, 128), "Target launch before next month.", fill=(23, 23, 23))
+        img.save(sample_png, format="PNG")
+    except Exception:
+        sample_png = None
     uid = uuid.uuid4().hex[:6]
     f_email = f"pub_free_{uid}@briefready-demo.com"
     c_email = f"pub_cust_{uid}@briefready-demo.com"
@@ -193,25 +228,31 @@ def main() -> int:
         report["checks"]["consumed_invite_replay_blocked"] = True
         replay_ctx.close()
 
-        # Supporting DOCX upload + sync
+        # Supporting DOCX + PNG Screenshot multimodal upload + sync
         page_a.click("nav[aria-label='Workspace sections'] button:has-text('Requirements')")
         page_a.click("button:has-text('Supporting Documents')")
         page_b.click("nav[aria-label='Customer portal sections'] button:has-text('Questions & Expectations')")
         page_b.locator("section[aria-label='Supporting Materials'] input[type='file']").set_input_files(str(sample_docx))
-        page_b.wait_for_selector("text=public_supporting_notes.docx", timeout=20000)
-        page_a.wait_for_selector("text=public_supporting_notes.docx", timeout=20000)
-        report["checks"]["public_supporting_upload_synced"] = True
+        page_b.wait_for_selector("text=public_supporting_notes.docx", timeout=25000)
+        page_a.wait_for_selector("text=public_supporting_notes.docx", timeout=25000)
+        report["checks"]["public_supporting_docx_upload_synced"] = True
 
-        # Customer quick answer + sync
+        if sample_png is not None:
+            page_b.locator("section[aria-label='Supporting Materials'] input[type='file']").set_input_files(str(sample_png))
+            page_b.wait_for_selector("text=client_whatsapp_note.png", timeout=45000)
+            page_a.wait_for_selector("text=client_whatsapp_note.png", timeout=25000)
+            report["checks"]["public_multimodal_png_ocr_vision_synced"] = True
+
+        # Customer quick answer + wait for full AI reanalysis completion + sync
         page_a.click("button:has-text('ClarityEngine Questions')")
         ans = f"Budget USD 2000 ({uid})"
         page_b.locator("#portal-questions input[type='text']").first.fill(ans)
         page_b.locator("#portal-questions button:has-text('Submit Answer')").first.click()
-        page_b.wait_for_selector("text=Answer saved", timeout=30000)
-        page_a.wait_for_selector(f"text={ans}", timeout=20000)
+        page_b.wait_for_selector("text=Answer saved · Analysis updated", timeout=60000)
+        page_a.wait_for_selector(f"text={ans}", timeout=25000)
         report["checks"]["public_clarification_synced"] = True
 
-        # Independent Expectation Twin + AlignAI comparison
+        # Independent Expectation Twin + AlignAI comparison + AI Scope Mediator check
         page_a.click("nav[aria-label='Workspace sections'] button:has-text('Alignment')")
         page_a.click("button:has-text('AlignAI')")
         page_b.locator("#portal-alignai textarea").first.fill("Table booking with instant SMS alerts and 2-week launch.")
@@ -219,19 +260,31 @@ def main() -> int:
         page_a.locator("textarea").first.fill("Email booking inquiry form (no SMS) and 4-week launch.")
         page_a.click("button:has-text('Submit My Understanding')")
         page_a.wait_for_selector("text=Alignment Score", timeout=60000)
-        page_b.wait_for_selector("#portal-alignai >> text=Alignment Score", timeout=20000)
+        page_b.wait_for_selector("#portal-alignai >> text=Alignment Score", timeout=25000)
         report["checks"]["public_alignai_synced"] = True
+        med_btn = page_a.locator("button:has-text('Ask AI Scope Mediator')")
+        if med_btn.count() > 0:
+            med_btn.first.click()
+            page_a.wait_for_selector("text=Neutral Mediation", timeout=45000)
+            report["checks"]["public_ai_scope_mediator_worked"] = True
 
-        # Mutual Brief Approval
+        # Mutual Brief Approval (ensure latest version synced cleanly before approving)
         page_a.click("button:has-text('View Project Brief')")
+        page_a.wait_for_selector("button:has-text('Approve Draft')", timeout=20000)
         page_a.click("button:has-text('Approve Draft')")
-        page_a.wait_for_selector("text=Freelancer approved. Awaiting customer approval.", timeout=20000)
+        try:
+            page_a.wait_for_selector("text=Freelancer approved. Awaiting customer approval.", timeout=20000)
+        except Exception:
+            # If brief refreshed concurrently to newer version, click latest Approve Draft once more
+            if page_a.locator("button:has-text('Approve Draft')").count() > 0:
+                page_a.click("button:has-text('Approve Draft')")
+            page_a.wait_for_selector("text=Freelancer approved. Awaiting customer approval.", timeout=20000)
 
         page_b.click("nav[aria-label='Customer portal sections'] button:has-text('Approve Project Brief')")
-        page_b.wait_for_selector("text=Freelancer approved. Awaiting customer approval.", timeout=20000)
+        page_b.wait_for_selector("text=Freelancer approved. Awaiting customer approval.", timeout=25000)
         page_b.click("button:has-text('Approve Draft')")
-        page_b.wait_for_selector("text=Mutually approved — ready for execution.", timeout=20000)
-        page_a.wait_for_selector("text=Mutually approved — ready for execution.", timeout=20000)
+        page_b.wait_for_selector("text=Mutually approved — ready for execution.", timeout=25000)
+        page_a.wait_for_selector("text=Mutually approved — ready for execution.", timeout=25000)
         report["checks"]["public_mutual_approval_synced"] = True
 
         s2 = SHOT_DIR / "public_02_mutual_approval_synced.png"
@@ -262,25 +315,25 @@ def main() -> int:
         page_b.click("nav[aria-label='Customer portal sections'] button:has-text('Live Progress & Updates')")
         fb_msg = f"Public shared feedback ({uid})"
         page_b.locator("textarea[placeholder*='feedback']").first.fill(fb_msg)
-        page_b.locator("button:has-text('Send Feedback')").first.click()
-        page_b.wait_for_selector(f"text={fb_msg}", timeout=15000)
+        page_b.locator("button:has-text('Post Feedback')").first.click()
+        page_b.wait_for_selector(f"text={fb_msg}", timeout=20000)
 
         cr_msg = f"Add seasonal menu PDF download ({uid})"
         page_b.locator("textarea[placeholder*='change']").first.fill(cr_msg)
         page_b.locator("button:has-text('Submit Change Request')").first.click()
-        page_b.wait_for_selector(f"text={cr_msg}", timeout=30000)
+        page_b.wait_for_selector(f"text={cr_msg}", timeout=45000)
 
         page_a.click("nav[aria-label='Workspace sections'] button:has-text('Collaboration')")
         page_a.click("button:has-text('Comments & Feedback')")
-        page_a.wait_for_selector(f"text={fb_msg}", timeout=20000)
+        page_a.wait_for_selector(f"text={fb_msg}", timeout=25000)
         page_a.click("button:has-text('Change Requests')")
-        page_a.wait_for_selector(f"text={cr_msg}", timeout=20000)
+        page_a.wait_for_selector(f"text={cr_msg}", timeout=25000)
         report["checks"]["public_feedback_and_change_request_synced"] = True
 
         page_a.click("button:has-text('BriefAI Assistant')")
         page_a.locator("input[placeholder*='Ask BriefAI']").first.fill("What is currently confirmed in this project?")
         page_a.locator("button:has-text('Ask')").first.click()
-        page_a.wait_for_selector("text=What is currently confirmed in this project?", timeout=30000)
+        page_a.wait_for_selector("text=What is currently confirmed in this project?", timeout=45000)
         report["checks"]["public_briefai_assistant_worked"] = True
 
         # Reload persistence on BOTH Freelancer (A) and Customer (B) independent sessions

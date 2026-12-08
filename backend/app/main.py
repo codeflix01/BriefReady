@@ -117,14 +117,24 @@ async def ready():
             if disable_local_neural or not whisper_ready
             else "faster-whisper (local)"
         )
+        effective_ocr_ready = True
+        effective_ocr_engine = (
+            f"gemini/{active_mod or settings.llm_model} (hosted Vision OCR)"
+            if disable_local_neural or not ocr_ready
+            else "rapidocr-onnxruntime"
+        )
     elif active_prov == "ollama":
         vision_model_label = f"ollama/{active_mod or settings.ollama_model}"
         audio_ready = whisper_ready and not disable_local_neural
         audio_engine_label = "faster-whisper (local)" if audio_ready else "unavailable"
+        effective_ocr_ready = ocr_ready and not disable_local_neural
+        effective_ocr_engine = "rapidocr-onnxruntime" if effective_ocr_ready else "unavailable"
     else:
         vision_model_label = "unavailable"
         audio_ready = whisper_ready and not disable_local_neural
         audio_engine_label = "faster-whisper (local)" if audio_ready else "unavailable"
+        effective_ocr_ready = ocr_ready and not disable_local_neural
+        effective_ocr_engine = "rapidocr-onnxruntime" if effective_ocr_ready else "unavailable"
     return {
         "status": "ready" if db_ok else "degraded",
         "version": settings.app_version,
@@ -138,9 +148,9 @@ async def ready():
             "nli_model": nli_engine.model_name,
             "nli_is_neural": nli_engine.is_neural,
         },
-        "ocr": {"ready": ocr_ready, "engine": "rapidocr-onnxruntime"},
+        "ocr": {"ready": effective_ocr_ready, "engine": effective_ocr_engine},
         "multimodal": {
-            "ocr_ready": ocr_ready,
+            "ocr_ready": effective_ocr_ready,
             "whisper_audio_ready": audio_ready,
             "whisper_engine": audio_engine_label,
             "vision_model": vision_model_label,
