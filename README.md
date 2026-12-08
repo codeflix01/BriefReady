@@ -12,7 +12,7 @@
 - **AI Readiness Endpoint:** https://briefready-api-2hy9.onrender.com/api/ready
 - **Deployment & Verification Report:** [FINAL_PUBLIC_DEPLOYMENT_REPORT.md](FINAL_PUBLIC_DEPLOYMENT_REPORT.md)
 
-> **Note:** Hosted on Render's Free Tier (Singapore, co-located with Neon PostgreSQL Singapore) and Vercel Hobby Free Tier. If the backend has been idle for >15 minutes, the first request may take ~30–50 seconds while the free container wakes up.
+> **Live Production Stack:** Vercel (Hobby Free Tier) · Render Docker Free Tier (Singapore) · Neon PostgreSQL 18 (Singapore) · Live Groq LLM (`openai/gpt-oss-120b`, `used_fallback=false`) · Optimized Pretrained Neural NLI (`cross-encoder/nli-deberta-v3-xsmall` INT8 ONNX, `nli_is_neural=true`) · Hosted Neural Embeddings (`gemini/gemini-embedding-001`, 384d, `embedding_is_neural=true`). If the free Render backend has been idle for >15 minutes, the first request may take ~30–50 seconds to wake up.
 
 ## Overview
 

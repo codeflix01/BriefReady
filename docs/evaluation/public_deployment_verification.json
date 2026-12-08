@@ -6,7 +6,7 @@
     "database_connected": true,
     "live_llm_active": true,
     "neural_embeddings_active": true,
-    "neural_nli_active": false,
+    "neural_nli_active": true,
     "ocr_ready": true,
     "whisper_ready": true,
     "public_frontend_configured": true,
@@ -52,33 +52,37 @@
     "version": "6.0.0",
     "database": "connected",
     "public_frontend_configured": true,
+    "runtime_memory": {
+      "rss_mb": 487.1,
+      "cgroup_memory_mb": 452.7
+    },
     "ai_provider": {
-      "configured_provider": "gemini",
-      "configured_model": "gemini-2.5-flash",
+      "configured_provider": "openai_compatible",
+      "configured_model": "openai/gpt-oss-120b",
       "ollama_model": "gemma3:4b",
       "available_providers": [
-        "gemini"
+        "groq (openai_compatible)"
       ],
-      "active_provider": "gemini",
-      "active_model": "gemini-2.5-flash",
+      "active_provider": "groq (openai_compatible)",
+      "active_model": "openai/gpt-oss-120b",
       "fallback_mode": false
     },
     "neural_models": {
       "embedding_model": "gemini/gemini-embedding-001 (hosted neural, 384d)",
       "embedding_dim": 384,
       "embedding_is_neural": true,
-      "nli_model": "heuristic-nli-fallback (non-neural)",
-      "nli_is_neural": false
+      "nli_model": "cross-encoder/nli-deberta-v3-xsmall (INT8 ONNX)",
+      "nli_is_neural": true
     },
     "ocr": {
       "ready": true,
-      "engine": "gemini/gemini-2.5-flash (hosted Vision OCR)"
+      "engine": "gemini/gemini-flash-latest (hosted Vision OCR)"
     },
     "multimodal": {
       "ocr_ready": true,
       "whisper_audio_ready": true,
-      "whisper_engine": "gemini/gemini-2.5-flash (hosted multimodal)",
-      "vision_model": "gemini/gemini-2.5-flash",
+      "whisper_engine": "gemini/gemini-flash-latest (hosted multimodal)",
+      "vision_model": "gemini/gemini-flash-latest",
       "url_extraction_ssrf_protected": true
     },
     "email_otp_delivery": {
@@ -99,6 +103,6 @@
       "blocker": "Set ADAPTION_AI_API_KEY (ptlive_* Bearer token from your Adaption Labs dashboard) in .env to enable live Adaptive Data API (/api/v1/datasets) sync and AutoScientist runs."
     }
   },
-  "project_id": "9ed8fd2b-cb93-4fa7-94fe-121169c7ac61",
+  "project_id": "fcf51898-fae0-4255-aca3-9d97eeb98153",
   "invite_url_origin_checked": "https://briefready-flax.vercel.app"
 }

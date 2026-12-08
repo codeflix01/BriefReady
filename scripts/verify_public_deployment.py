@@ -310,9 +310,10 @@ def main() -> int:
             timeout=20000,
         )
         note = f"Public progress update ({uid})"
-        page_a.locator("input[placeholder*='progress note']").first.fill(note)
-        page_a.locator("button:has-text('Post Note')").first.click()
-        page_b.wait_for_selector(f"text={note}", timeout=20000)
+        note_input = page_a.locator("input[placeholder*='progress note']").first
+        note_input.fill(note)
+        note_input.locator("xpath=..").locator("button:has-text('Post Note')").click()
+        page_b.wait_for_selector(f"text={note}", timeout=25000)
         report["checks"]["public_briefsync_progress_and_notes_synced"] = True
 
         s3 = SHOT_DIR / "public_03_briefsync_customer_portal.png"
