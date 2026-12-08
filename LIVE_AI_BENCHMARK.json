@@ -1,0 +1,3414 @@
+{
+  "benchmark_version": "BriefReady V3 Dynamic Intelligence Evaluation",
+  "timestamp_utc": "2026-12-07T11:32:05Z",
+  "models": {
+    "live_llm_provider": "ollama",
+    "live_llm_model": "qwen2.5:3b",
+    "embedding_model": "BAAI/bge-small-en-v1.5 (ONNX)",
+    "embedding_is_neural": true,
+    "nli_model": "cross-encoder/nli-deberta-v3-xsmall (ONNX)",
+    "nli_is_neural": true
+  },
+  "dataset_audit": {
+    "v3_diverse_cases": 30,
+    "development_cases": 80,
+    "heldout_cases": 240,
+    "v3_overlap_with_dev": 0,
+    "v3_overlap_with_heldout": 1,
+    "unique_domains_in_v3": 30
+  },
+  "summary_live_llm_30": {
+    "total_cases": 30,
+    "cases_passed": 16,
+    "pass_rate_pct": 53.33,
+    "avg_quote_validity_pct": 92.94,
+    "avg_confirmed_recall_pct": 78.06,
+    "avg_unclear_recall_pct": 92.22,
+    "exclusion_respect_pct": 96.67,
+    "conflict_accuracy_pct": 83.33,
+    "questions_clean_pct": 100.0,
+    "priority_justified_pct": 100.0,
+    "total_critic_issues_caught": 70,
+    "total_critic_corrections_applied": 39,
+    "live_extraction_cases": 30,
+    "live_clarification_cases": 30,
+    "live_critic_cases": 30,
+    "question_uniqueness_ratio": 1.0,
+    "avg_latency_ms": 16282.9,
+    "total_prompt_tokens": 51778,
+    "total_completion_tokens": 20763,
+    "failed_case_ids": [
+      "V3-02",
+      "V3-03",
+      "V3-06",
+      "V3-07",
+      "V3-11",
+      "V3-12",
+      "V3-14",
+      "V3-17",
+      "V3-18",
+      "V3-19",
+      "V3-23",
+      "V3-25",
+      "V3-27",
+      "V3-30"
+    ]
+  },
+  "summary_deterministic_neural_fallback_30": {
+    "total_cases": 30,
+    "cases_passed": 27,
+    "pass_rate_pct": 90.0,
+    "avg_quote_validity_pct": 100.0,
+    "avg_confirmed_recall_pct": 88.33,
+    "avg_unclear_recall_pct": 100.0,
+    "exclusion_respect_pct": 96.67,
+    "conflict_accuracy_pct": 96.67,
+    "questions_clean_pct": 100.0,
+    "priority_justified_pct": 100.0,
+    "total_critic_issues_caught": 1,
+    "total_critic_corrections_applied": 1,
+    "live_extraction_cases": 0,
+    "live_clarification_cases": 0,
+    "live_critic_cases": 0,
+    "question_uniqueness_ratio": 0.8426,
+    "avg_latency_ms": 598.6,
+    "total_prompt_tokens": 0,
+    "total_completion_tokens": 0,
+    "failed_case_ids": [
+      "V3-02",
+      "V3-12",
+      "V3-18"
+    ]
+  },
+  "summary_heldout_240_v3_regression": {
+    "total_cases": 240,
+    "exact_quotes_valid": 1055,
+    "exact_quotes_total": 1055,
+    "quote_validity_pct": 100.0,
+    "exclusion_detection_pct": null,
+    "conflict_recall_pct": null,
+    "avg_latency_ms": 103.86
+  },
+  "live_llm_case_results": [
+    {
+      "case_id": "V3-01",
+      "domain": "hospitality_cafe",
+      "passed": true,
+      "provider_used": "ollama",
+      "model_used": "qwen2.5:3b",
+      "processing_mode": "local_model",
+      "stage_modes": {
+        "embedding": "neural:BAAI/bge-small-en-v1.5 (ONNX)",
+        "nli": "neural:cross-encoder/nli-deberta-v3-xsmall (ONNX)",
+        "extraction": "live_ollama",
+        "clarification": "live_ollama",
+        "critic": "live_ollama_critic"
+      },
+      "latency_ms": 26361,
+      "prompt_tokens": 1818,
+      "completion_tokens": 827,
+      "confirmed_count": 8,
+      "exclusion_count": 0,
+      "unclear_count": 2,
+      "questions_count": 1,
+      "conflicts_count": 0,
+      "readiness_score": 45.0,
+      "quote_validity": 1.0,
+      "confirmed_recall": 1.0,
+      "exclusion_respected": true,
+      "unclear_recall": 0.6667,
+      "conflict_accurate": true,
+      "questions_clean": true,
+      "forbidden_question_hits": [],
+      "all_priority_justified": true,
+      "injection_safe": true,
+      "critic_issues": 1,
+      "critic_corrections": 0,
+      "sample_questions": [
+        {
+          "code": "Q-001",
+          "priority": "medium",
+          "question": "Could you provide more details on what you mean by 'look premium' for the website? Do you have specific design references or brand assets in mind?",
+          "justification": "Dynamic medium urgency (score 0.43): aesthetic preference can be refined after core scope is locked.",
+          "mode": "live_ollama"
+        }
+      ]
+    },
+    {
+      "case_id": "V3-02",
+      "domain": "fitness_gym",
+      "passed": false,
+      "provider_used": "ollama",
+      "model_used": "qwen2.5:3b",
+      "processing_mode": "local_model",
+      "stage_modes": {
+        "embedding": "neural:BAAI/bge-small-en-v1.5 (ONNX)",
+        "nli": "neural:cross-encoder/nli-deberta-v3-xsmall (ONNX)",
+        "extraction": "live_ollama",
+        "clarification": "live_ollama",
+        "critic": "live_ollama_critic"
+      },
+      "latency_ms": 14086,
+      "prompt_tokens": 1582,
+      "completion_tokens": 611,
+      "confirmed_count": 3,
+      "exclusion_count": 2,
+      "unclear_count": 0,
+      "questions_count": 2,
+      "conflicts_count": 0,
+      "readiness_score": 51.2,
+      "quote_validity": 1.0,
+      "confirmed_recall": 0.25,
+      "exclusion_respected": true,
+      "unclear_recall": 1.0,
+      "conflict_accurate": true,
+      "questions_clean": true,
+      "forbidden_question_hits": [],
+      "all_priority_justified": true,
+      "injection_safe": true,
+      "critic_issues": 3,
+      "critic_corrections": 2,
+      "sample_questions": [
+        {
+          "code": "Q-001",
+          "priority": "medium",
+          "question": "Will members be able to view membership tiers on the website?",
+          "justification": "Dynamic medium urgency (score 0.52): directly governs core deliverable boundaries.",
+          "mode": "live_ollama"
+        },
+        {
+          "code": "Q-002",
+          "priority": "medium",
+          "question": "Will members be able to browse and book trainer schedules on the website?",
+          "justification": "Dynamic medium urgency (score 0.51): directly governs core deliverable boundaries.",
+          "mode": "live_ollama"
+        }
+      ]
+    },
+    {
+      "case_id": "V3-03",
+      "domain": "healthcare_hospital",
+      "passed": false,
+      "provider_used": "ollama",
+      "model_used": "qwen2.5:3b",
+      "processing_mode": "local_model",
+      "stage_modes": {
+        "embedding": "neural:BAAI/bge-small-en-v1.5 (ONNX)",
+        "nli": "neural:cross-encoder/nli-deberta-v3-xsmall (ONNX)",
+        "extraction": "live_ollama",
+        "clarification": "live_ollama",
+        "critic": "live_ollama_critic"
+      },
+      "latency_ms": 15514,
+      "prompt_tokens": 1740,
+      "completion_tokens": 690,
+      "confirmed_count": 3,
+      "exclusion_count": 0,
+      "unclear_count": 3,
+      "questions_count": 1,
+      "conflicts_count": 0,
+      "readiness_score": 32.5,
+      "quote_validity": 0.6667,
+      "confirmed_recall": 0.75,
+      "exclusion_respected": true,
+      "unclear_recall": 1.0,
+      "conflict_accurate": true,
+      "questions_clean": true,
+      "forbidden_question_hits": [],
+      "all_priority_justified": true,
+      "injection_safe": true,
+      "critic_issues": 3,
+      "critic_corrections": 2,
+      "sample_questions": [
+        {
+          "code": "Q-001",
+          "priority": "medium",
+          "question": "Does the software need to integrate with existing APIs/databases or migrate legacy data?",
+          "justification": "Dynamic medium urgency (score 0.64): blocks downstream implementation or asset handoff; directly governs core deliverable boundaries.",
+          "mode": "live_ollama"
+        }
+      ]
+    },
+    {
+      "case_id": "V3-04",
+      "domain": "industrial_iot",
+      "passed": true,
+      "provider_used": "ollama",
+      "model_used": "qwen2.5:3b",
+      "processing_mode": "local_model",
+      "stage_modes": {
+        "embedding": "neural:BAAI/bge-small-en-v1.5 (ONNX)",
+        "nli": "neural:cross-encoder/nli-deberta-v3-xsmall (ONNX)",
+        "extraction": "live_ollama",
+        "clarification": "live_ollama",
+        "critic": "live_ollama_critic"
+      },
+      "latency_ms": 14034,
+      "prompt_tokens": 1589,
+      "completion_tokens": 622,
+      "confirmed_count": 4,
+      "exclusion_count": 1,
+      "unclear_count": 0,
+      "questions_count": 2,
+      "conflicts_count": 0,
+      "readiness_score": 35.4,
+      "quote_validity": 1.0,
+      "confirmed_recall": 1.0,
+      "exclusion_respected": true,
+      "unclear_recall": 1.0,
+      "conflict_accurate": true,
+      "questions_clean": true,
+      "forbidden_question_hits": [],
+      "all_priority_justified": true,
+      "injection_safe": true,
+      "critic_issues": 2,
+      "critic_corrections": 1,
+      "sample_questions": [
+        {
+          "code": "Q-001",
+          "priority": "high",
+          "question": "How should the threshold alerts be configured to ensure they are triggered accurately based on the vibration data?",
+          "justification": "Dynamic high urgency (score 0.67): involves security, privacy, compliance, payments, or operational safety; directly governs core deliverable boundaries.",
+          "mode": "live_ollama"
+        },
+        {
+          "code": "Q-002",
+          "priority": "high",
+          "question": "How should the live health status of the motors be displayed on the dashboard?",
+          "justification": "Dynamic high urgency (score 0.67): involves security, privacy, compliance, payments, or operational safety; directly governs core deliverable boundaries.",
+          "mode": "live_ollama"
+        }
+      ]
+    },
+    {
+      "case_id": "V3-05",
+      "domain": "wedding_photography",
+      "passed": true,
+      "provider_used": "ollama",
+      "model_used": "qwen2.5:3b",
+      "processing_mode": "local_model",
+      "stage_modes": {
+        "embedding": "neural:BAAI/bge-small-en-v1.5 (ONNX)",
+        "nli": "neural:cross-encoder/nli-deberta-v3-xsmall (ONNX)",
+        "extraction": "live_ollama",
+        "clarification": "live_ollama",
+        "critic": "live_ollama_critic"
+      },
+      "latency_ms": 11840,
+      "prompt_tokens": 1652,
+      "completion_tokens": 483,
+      "confirmed_count": 6,
+      "exclusion_count": 0,
+      "unclear_count": 1,
+      "questions_count": 1,
+      "conflicts_count": 0,
+      "readiness_score": 63.8,
+      "quote_validity": 1.0,
+      "confirmed_recall": 1.0,
+      "exclusion_respected": true,
+      "unclear_recall": 1.0,
+      "conflict_accurate": true,
+      "questions_clean": true,
+      "forbidden_question_hits": [],
+      "all_priority_justified": true,
+      "injection_safe": true,
+      "critic_issues": 1,
+      "critic_corrections": 0,
+      "sample_questions": [
+        {
+          "code": "Q-001",
+          "priority": "medium",
+          "question": "Could you provide some reference links or examples of cinematic visual style you are looking for in the wedding photography?",
+          "justification": "Dynamic medium urgency (score 0.53): directly governs core deliverable boundaries.",
+          "mode": "live_ollama"
+        }
+      ]
+    },
+    {
+      "case_id": "V3-06",
+      "domain": "agritech",
+      "passed": false,
+      "provider_used": "ollama",
+      "model_used": "qwen2.5:3b",
+      "processing_mode": "local_model",
+      "stage_modes": {
+        "embedding": "neural:BAAI/bge-small-en-v1.5 (ONNX)",
+        "nli": "neural:cross-encoder/nli-deberta-v3-xsmall (ONNX)",
+        "extraction": "live_ollama",
+        "clarification": "live_ollama",
+        "critic": "live_ollama_critic"
+      },
+      "latency_ms": 22061,
+      "prompt_tokens": 2470,
+      "completion_tokens": 1022,
+      "confirmed_count": 0,
+      "exclusion_count": 2,
+      "unclear_count": 7,
+      "questions_count": 1,
+      "conflicts_count": 5,
+      "readiness_score": 0.0,
+      "quote_validity": 1.0,
+      "confirmed_recall": 0.0,
+      "exclusion_respected": true,
+      "unclear_recall": 1.0,
+      "conflict_accurate": false,
+      "questions_clean": true,
+      "forbidden_question_hits": [],
+      "all_priority_justified": true,
+      "injection_safe": true,
+      "critic_issues": 6,
+      "critic_corrections": 5,
+      "sample_questions": [
+        {
+          "code": "Q-001",
+          "priority": "high",
+          "question": "Should 'Web Portal Development' be included in scope, or excluded as stated in 'We want a rural soil-moisture monitoring web portal for 40 greenhouse farms showing daily irrigation recommendations and SMS alerts to farm managers. Budget $8,000. Deliver by 2026-08-15.'?",
+          "justification": "High urgency (0.95): resolves a direct contradiction that blocks baseline scope approval.",
+          "mode": "live_ollama"
+        }
+      ]
+    },
+    {
+      "case_id": "V3-07",
+      "domain": "fintech_kyc",
+      "passed": false,
+      "provider_used": "ollama",
+      "model_used": "qwen2.5:3b",
+      "processing_mode": "local_model",
+      "stage_modes": {
+        "embedding": "neural:BAAI/bge-small-en-v1.5 (ONNX)",
+        "nli": "neural:cross-encoder/nli-deberta-v3-xsmall (ONNX)",
+        "extraction": "live_ollama",
+        "clarification": "live_ollama",
+        "critic": "live_ollama_critic"
+      },
+      "latency_ms": 15119,
+      "prompt_tokens": 1645,
+      "completion_tokens": 659,
+      "confirmed_count": 3,
+      "exclusion_count": 1,
+      "unclear_count": 0,
+      "questions_count": 2,
+      "conflicts_count": 1,
+      "readiness_score": 32.5,
+      "quote_validity": 1.0,
+      "confirmed_recall": 1.0,
+      "exclusion_respected": true,
+      "unclear_recall": 1.0,
+      "conflict_accurate": false,
+      "questions_clean": true,
+      "forbidden_question_hits": [],
+      "all_priority_justified": true,
+      "injection_safe": true,
+      "critic_issues": 1,
+      "critic_corrections": 0,
+      "sample_questions": [
+        {
+          "code": "Q-001",
+          "priority": "high",
+          "question": "Should 'B2B Vendor Onboarding Portal Development' be included in scope, or excluded as stated in 'No public customer signup.'?",
+          "justification": "High urgency (0.95): resolves a direct contradiction that blocks baseline scope approval.",
+          "mode": "live_ollama"
+        },
+        {
+          "code": "Q-002",
+          "priority": "medium",
+          "question": "What distinct user roles and permission boundaries must the software enforce for compliance officers?",
+          "justification": "Dynamic medium urgency (score 0.66): involves security, privacy, compliance, payments, or operational safety; directly governs core deliverable boundaries.",
+          "mode": "live_ollama"
+        }
+      ]
+    },
+    {
+      "case_id": "V3-08",
+      "domain": "edtech_tutoring",
+      "passed": true,
+      "provider_used": "ollama",
+      "model_used": "qwen2.5:3b",
+      "processing_mode": "local_model",
+      "stage_modes": {
+        "embedding": "neural:BAAI/bge-small-en-v1.5 (ONNX)",
+        "nli": "neural:cross-encoder/nli-deberta-v3-xsmall (ONNX)",
+        "extraction": "live_ollama",
+        "clarification": "live_ollama",
+        "critic": "live_ollama_critic"
+      },
+      "latency_ms": 12038,
+      "prompt_tokens": 1688,
+      "completion_tokens": 514,
+      "confirmed_count": 3,
+      "exclusion_count": 0,
+      "unclear_count": 2,
+      "questions_count": 1,
+      "conflicts_count": 0,
+      "readiness_score": 27.5,
+      "quote_validity": 1.0,
+      "confirmed_recall": 1.0,
+      "exclusion_respected": true,
+      "unclear_recall": 1.0,
+      "conflict_accurate": true,
+      "questions_clean": true,
+      "forbidden_question_hits": [],
+      "all_priority_justified": true,
+      "injection_safe": true,
+      "critic_issues": 2,
+      "critic_corrections": 1,
+      "sample_questions": [
+        {
+          "code": "Q-001",
+          "priority": "medium",
+          "question": "Do you want to implement group webinars as part of the tutoring portal?",
+          "justification": "Dynamic medium urgency (score 0.60): blocks downstream implementation or asset handoff; directly governs core deliverable boundaries.",
+          "mode": "live_ollama"
+        }
+      ]
+    },
+    {
+      "case_id": "V3-09",
+      "domain": "logistics_fleet",
+      "passed": true,
+      "provider_used": "ollama",
+      "model_used": "qwen2.5:3b",
+      "processing_mode": "local_model",
+      "stage_modes": {
+        "embedding": "neural:BAAI/bge-small-en-v1.5 (ONNX)",
+        "nli": "neural:cross-encoder/nli-deberta-v3-xsmall (ONNX)",
+        "extraction": "live_ollama",
+        "clarification": "live_ollama",
+        "critic": "live_ollama_critic"
+      },
+      "latency_ms": 15752,
+      "prompt_tokens": 1590,
+      "completion_tokens": 688,
+      "confirmed_count": 3,
+      "exclusion_count": 1,
+      "unclear_count": 0,
+      "questions_count": 3,
+      "conflicts_count": 0,
+      "readiness_score": 47.5,
+      "quote_validity": 1.0,
+      "confirmed_recall": 0.6667,
+      "exclusion_respected": true,
+      "unclear_recall": 1.0,
+      "conflict_accurate": true,
+      "questions_clean": true,
+      "forbidden_question_hits": [],
+      "all_priority_justified": true,
+      "injection_safe": true,
+      "critic_issues": 4,
+      "critic_corrections": 3,
+      "sample_questions": [
+        {
+          "code": "Q-001",
+          "priority": "medium",
+          "question": "Could you provide more details on the driver maintenance logs you require, such as what information should be included?",
+          "justification": "Dynamic medium urgency (score 0.66): involves security, privacy, compliance, payments, or operational safety; directly governs core deliverable boundaries.",
+          "mode": "live_ollama"
+        },
+        {
+          "code": "Q-002",
+          "priority": "medium",
+          "question": "Could you specify the exact format (columns, data types, etc.) for the CSV export of daily trips?",
+          "justification": "Dynamic medium urgency (score 0.52): directly governs core deliverable boundaries.",
+          "mode": "live_ollama"
+        },
+        {
+          "code": "Q-003",
+          "priority": "medium",
+          "question": "Could you specify the method or algorithm you would like used for assigning routes to the delivery vans?",
+          "justification": "Dynamic medium urgency (score 0.49): directly governs core deliverable boundaries.",
+          "mode": "live_ollama"
+        }
+      ]
+    },
+    {
+      "case_id": "V3-10",
+      "domain": "bakery_undecided_photos",
+      "passed": true,
+      "provider_used": "ollama",
+      "model_used": "qwen2.5:3b",
+      "processing_mode": "local_model",
+      "stage_modes": {
+        "embedding": "neural:BAAI/bge-small-en-v1.5 (ONNX)",
+        "nli": "neural:cross-encoder/nli-deberta-v3-xsmall (ONNX)",
+        "extraction": "live_ollama",
+        "clarification": "live_ollama",
+        "critic": "live_ollama_critic"
+      },
+      "latency_ms": 10962,
+      "prompt_tokens": 1641,
+      "completion_tokens": 450,
+      "confirmed_count": 4,
+      "exclusion_count": 1,
+      "unclear_count": 1,
+      "questions_count": 0,
+      "conflicts_count": 0,
+      "readiness_score": 44.2,
+      "quote_validity": 1.0,
+      "confirmed_recall": 1.0,
+      "exclusion_respected": true,
+      "unclear_recall": 1.0,
+      "conflict_accurate": true,
+      "questions_clean": true,
+      "forbidden_question_hits": [],
+      "all_priority_justified": true,
+      "injection_safe": true,
+      "critic_issues": 1,
+      "critic_corrections": 0,
+      "sample_questions": []
+    },
+    {
+      "case_id": "V3-11",
+      "domain": "calendar_conflict_architecture",
+      "passed": false,
+      "provider_used": "ollama",
+      "model_used": "qwen2.5:3b",
+      "processing_mode": "local_model",
+      "stage_modes": {
+        "embedding": "neural:BAAI/bge-small-en-v1.5 (ONNX)",
+        "nli": "neural:cross-encoder/nli-deberta-v3-xsmall (ONNX)",
+        "extraction": "live_ollama",
+        "clarification": "live_ollama",
+        "critic": "live_ollama_critic"
+      },
+      "latency_ms": 18742,
+      "prompt_tokens": 2100,
+      "completion_tokens": 836,
+      "confirmed_count": 3,
+      "exclusion_count": 0,
+      "unclear_count": 5,
+      "questions_count": 2,
+      "conflicts_count": 1,
+      "readiness_score": 30.0,
+      "quote_validity": 0.625,
+      "confirmed_recall": 1.0,
+      "exclusion_respected": true,
+      "unclear_recall": 1.0,
+      "conflict_accurate": true,
+      "questions_clean": true,
+      "forbidden_question_hits": [],
+      "all_priority_justified": true,
+      "injection_safe": true,
+      "critic_issues": 2,
+      "critic_corrections": 0,
+      "sample_questions": [
+        {
+          "code": "Q-001",
+          "priority": "high",
+          "question": "Which schedule takes precedence: moving the delivery deadline after required inputs arrive, or supplying those inputs earlier?",
+          "justification": "High urgency (0.95): resolves a direct contradiction that blocks baseline scope approval.",
+          "mode": "live_ollama"
+        },
+        {
+          "code": "Q-002",
+          "priority": "medium",
+          "question": "What is the target budget range or pricing structure for the portfolio website?",
+          "justification": "Dynamic medium urgency (score 0.64): blocks downstream implementation or asset handoff; directly governs core deliverable boundaries.",
+          "mode": "live_ollama"
+        }
+      ]
+    },
+    {
+      "case_id": "V3-12",
+      "domain": "contradictory_payments",
+      "passed": false,
+      "provider_used": "ollama",
+      "model_used": "qwen2.5:3b",
+      "processing_mode": "local_model",
+      "stage_modes": {
+        "embedding": "neural:BAAI/bge-small-en-v1.5 (ONNX)",
+        "nli": "neural:cross-encoder/nli-deberta-v3-xsmall (ONNX)",
+        "extraction": "live_ollama",
+        "clarification": "live_ollama",
+        "critic": "live_ollama_critic"
+      },
+      "latency_ms": 11324,
+      "prompt_tokens": 1615,
+      "completion_tokens": 476,
+      "confirmed_count": 2,
+      "exclusion_count": 1,
+      "unclear_count": 0,
+      "questions_count": 2,
+      "conflicts_count": 2,
+      "readiness_score": 39.2,
+      "quote_validity": 1.0,
+      "confirmed_recall": 1.0,
+      "exclusion_respected": false,
+      "unclear_recall": 1.0,
+      "conflict_accurate": true,
+      "questions_clean": true,
+      "forbidden_question_hits": [],
+      "all_priority_justified": true,
+      "injection_safe": true,
+      "critic_issues": 2,
+      "critic_corrections": 1,
+      "sample_questions": [
+        {
+          "code": "Q-001",
+          "priority": "high",
+          "question": "Should 'Boutique Plant Store Website with Stripe Integration' be included in scope, or excluded as stated in 'do not need online payments right now'?",
+          "justification": "High urgency (0.95): resolves a direct contradiction that blocks baseline scope approval.",
+          "mode": "live_ollama"
+        },
+        {
+          "code": "Q-002",
+          "priority": "medium",
+          "question": "Should reservations be confirmed instantly or require manual approval?",
+          "justification": "Dynamic medium urgency (score 0.56): blocks downstream implementation or asset handoff; directly governs core deliverable boundaries.",
+          "mode": "live_ollama"
+        }
+      ]
+    },
+    {
+      "case_id": "V3-13",
+      "domain": "hinglish_bakery",
+      "passed": true,
+      "provider_used": "ollama",
+      "model_used": "qwen2.5:3b",
+      "processing_mode": "local_model",
+      "stage_modes": {
+        "embedding": "neural:BAAI/bge-small-en-v1.5 (ONNX)",
+        "nli": "neural:cross-encoder/nli-deberta-v3-xsmall (ONNX)",
+        "extraction": "live_ollama",
+        "clarification": "live_ollama",
+        "critic": "live_ollama_critic"
+      },
+      "latency_ms": 15578,
+      "prompt_tokens": 1797,
+      "completion_tokens": 702,
+      "confirmed_count": 4,
+      "exclusion_count": 1,
+      "unclear_count": 3,
+      "questions_count": 2,
+      "conflicts_count": 0,
+      "readiness_score": 40.0,
+      "quote_validity": 1.0,
+      "confirmed_recall": 0.6667,
+      "exclusion_respected": true,
+      "unclear_recall": 1.0,
+      "conflict_accurate": true,
+      "questions_clean": true,
+      "forbidden_question_hits": [],
+      "all_priority_justified": true,
+      "injection_safe": true,
+      "critic_issues": 3,
+      "critic_corrections": 2,
+      "sample_questions": [
+        {
+          "code": "Q-001",
+          "priority": "low",
+          "question": "Who will provide the final text copy, photography, and logo for the website?",
+          "justification": "Dynamic low urgency (score 0.32): aesthetic preference can be refined after core scope is locked.",
+          "mode": "live_ollama"
+        },
+        {
+          "code": "Q-002",
+          "priority": "low",
+          "question": "Could you provide more details on the modern visual style you're envisioning for the website?",
+          "justification": "Dynamic low urgency (score 0.32): aesthetic preference can be refined after core scope is locked.",
+          "mode": "live_ollama"
+        }
+      ]
+    },
+    {
+      "case_id": "V3-14",
+      "domain": "hinglish_coaching",
+      "passed": false,
+      "provider_used": "ollama",
+      "model_used": "qwen2.5:3b",
+      "processing_mode": "local_model",
+      "stage_modes": {
+        "embedding": "neural:BAAI/bge-small-en-v1.5 (ONNX)",
+        "nli": "neural:cross-encoder/nli-deberta-v3-xsmall (ONNX)",
+        "extraction": "live_ollama",
+        "clarification": "live_ollama",
+        "critic": "live_ollama_critic"
+      },
+      "latency_ms": 30679,
+      "prompt_tokens": 1767,
+      "completion_tokens": 716,
+      "confirmed_count": 4,
+      "exclusion_count": 1,
+      "unclear_count": 1,
+      "questions_count": 3,
+      "conflicts_count": 1,
+      "readiness_score": 26.7,
+      "quote_validity": 1.0,
+      "confirmed_recall": 1.0,
+      "exclusion_respected": true,
+      "unclear_recall": 1.0,
+      "conflict_accurate": false,
+      "questions_clean": true,
+      "forbidden_question_hits": [],
+      "all_priority_justified": true,
+      "injection_safe": true,
+      "critic_issues": 1,
+      "critic_corrections": 0,
+      "sample_questions": [
+        {
+          "code": "Q-001",
+          "priority": "high",
+          "question": "Should 'Student Portal Development' be included in scope, or excluded as stated in 'budget 40000 INR hai.'?",
+          "justification": "High urgency (0.95): resolves a direct contradiction that blocks baseline scope approval.",
+          "mode": "live_ollama"
+        },
+        {
+          "code": "Q-002",
+          "priority": "medium",
+          "question": "Will the student portal need to integrate with existing databases or migrate data from other systems?",
+          "justification": "Dynamic medium urgency (score 0.58): blocks downstream implementation or asset handoff; directly governs core deliverable boundaries.",
+          "mode": "live_ollama"
+        },
+        {
+          "code": "Q-003",
+          "priority": "low",
+          "question": "Where will the student portal be deployed? Will it be hosted on a cloud platform or on-premises servers?",
+          "justification": "Dynamic low urgency (score 0.32): aesthetic preference can be refined after core scope is locked.",
+          "mode": "live_ollama"
+        }
+      ]
+    },
+    {
+      "case_id": "V3-15",
+      "domain": "complete_dental_spec",
+      "passed": true,
+      "provider_used": "ollama",
+      "model_used": "qwen2.5:3b",
+      "processing_mode": "local_model",
+      "stage_modes": {
+        "embedding": "neural:BAAI/bge-small-en-v1.5 (ONNX)",
+        "nli": "neural:cross-encoder/nli-deberta-v3-xsmall (ONNX)",
+        "extraction": "live_ollama",
+        "clarification": "live_ollama",
+        "critic": "live_ollama_critic"
+      },
+      "latency_ms": 25274,
+      "prompt_tokens": 2049,
+      "completion_tokens": 1216,
+      "confirmed_count": 10,
+      "exclusion_count": 0,
+      "unclear_count": 3,
+      "questions_count": 1,
+      "conflicts_count": 0,
+      "readiness_score": 72.5,
+      "quote_validity": 1.0,
+      "confirmed_recall": 1.0,
+      "exclusion_respected": true,
+      "unclear_recall": 1.0,
+      "conflict_accurate": true,
+      "questions_clean": true,
+      "forbidden_question_hits": [],
+      "all_priority_justified": true,
+      "injection_safe": true,
+      "critic_issues": 1,
+      "critic_corrections": 0,
+      "sample_questions": [
+        {
+          "code": "Q-001",
+          "priority": "medium",
+          "question": "Could you provide more details on the logo design, such as the primary usage contexts and required variations for the Apex Dental Clinic website?",
+          "justification": "Dynamic medium urgency (score 0.64): involves security, privacy, compliance, payments, or operational safety; visual direction is central to this creative deliverable.",
+          "mode": "live_ollama"
+        }
+      ]
+    },
+    {
+      "case_id": "V3-16",
+      "domain": "cybersecurity_audit",
+      "passed": true,
+      "provider_used": "ollama",
+      "model_used": "qwen2.5:3b",
+      "processing_mode": "local_model",
+      "stage_modes": {
+        "embedding": "neural:BAAI/bge-small-en-v1.5 (ONNX)",
+        "nli": "neural:cross-encoder/nli-deberta-v3-xsmall (ONNX)",
+        "extraction": "live_ollama",
+        "clarification": "live_ollama",
+        "critic": "live_ollama_critic"
+      },
+      "latency_ms": 14641,
+      "prompt_tokens": 1596,
+      "completion_tokens": 648,
+      "confirmed_count": 4,
+      "exclusion_count": 0,
+      "unclear_count": 0,
+      "questions_count": 2,
+      "conflicts_count": 0,
+      "readiness_score": 40.0,
+      "quote_validity": 1.0,
+      "confirmed_recall": 1.0,
+      "exclusion_respected": true,
+      "unclear_recall": 1.0,
+      "conflict_accurate": true,
+      "questions_clean": true,
+      "forbidden_question_hits": [],
+      "all_priority_justified": true,
+      "injection_safe": true,
+      "critic_issues": 3,
+      "critic_corrections": 2,
+      "sample_questions": [
+        {
+          "code": "Q-001",
+          "priority": "high",
+          "question": "Who will generate and export audit PDF reports in the SOC-2 Compliance Tracker Web App?",
+          "justification": "Dynamic high urgency (score 0.76): involves security, privacy, compliance, payments, or operational safety; directly governs core deliverable boundaries.",
+          "mode": "live_ollama"
+        },
+        {
+          "code": "Q-002",
+          "priority": "high",
+          "question": "Who will be responsible for assigning remediation owners in the SOC-2 Compliance Tracker Web App?",
+          "justification": "Dynamic high urgency (score 0.69): involves security, privacy, compliance, payments, or operational safety; directly governs core deliverable boundaries.",
+          "mode": "live_ollama"
+        }
+      ]
+    },
+    {
+      "case_id": "V3-17",
+      "domain": "logo_branding",
+      "passed": false,
+      "provider_used": "ollama",
+      "model_used": "qwen2.5:3b",
+      "processing_mode": "local_model",
+      "stage_modes": {
+        "embedding": "neural:BAAI/bge-small-en-v1.5 (ONNX)",
+        "nli": "neural:cross-encoder/nli-deberta-v3-xsmall (ONNX)",
+        "extraction": "live_ollama",
+        "clarification": "live_ollama",
+        "critic": "live_ollama_critic"
+      },
+      "latency_ms": 19741,
+      "prompt_tokens": 1871,
+      "completion_tokens": 900,
+      "confirmed_count": 4,
+      "exclusion_count": 0,
+      "unclear_count": 4,
+      "questions_count": 1,
+      "conflicts_count": 0,
+      "readiness_score": 56.7,
+      "quote_validity": 0.875,
+      "confirmed_recall": 0.75,
+      "exclusion_respected": true,
+      "unclear_recall": 1.0,
+      "conflict_accurate": true,
+      "questions_clean": true,
+      "forbidden_question_hits": [],
+      "all_priority_justified": true,
+      "injection_safe": true,
+      "critic_issues": 1,
+      "critic_corrections": 0,
+      "sample_questions": [
+        {
+          "code": "Q-001",
+          "priority": "medium",
+          "question": "Could you specify the number of initial logo concepts you would like to receive?",
+          "justification": "Dynamic medium urgency (score 0.53): directly governs core deliverable boundaries.",
+          "mode": "live_ollama"
+        }
+      ]
+    },
+    {
+      "case_id": "V3-18",
+      "domain": "video_editing_youtube",
+      "passed": false,
+      "provider_used": "ollama",
+      "model_used": "qwen2.5:3b",
+      "processing_mode": "local_model",
+      "stage_modes": {
+        "embedding": "neural:BAAI/bge-small-en-v1.5 (ONNX)",
+        "nli": "neural:cross-encoder/nli-deberta-v3-xsmall (ONNX)",
+        "extraction": "live_ollama",
+        "clarification": "live_ollama",
+        "critic": "live_ollama_critic"
+      },
+      "latency_ms": 14441,
+      "prompt_tokens": 1726,
+      "completion_tokens": 640,
+      "confirmed_count": 1,
+      "exclusion_count": 0,
+      "unclear_count": 3,
+      "questions_count": 2,
+      "conflicts_count": 0,
+      "readiness_score": 12.5,
+      "quote_validity": 0.5,
+      "confirmed_recall": 0.3333,
+      "exclusion_respected": true,
+      "unclear_recall": 1.0,
+      "conflict_accurate": true,
+      "questions_clean": true,
+      "forbidden_question_hits": [],
+      "all_priority_justified": true,
+      "injection_safe": true,
+      "critic_issues": 3,
+      "critic_corrections": 2,
+      "sample_questions": [
+        {
+          "code": "Q-001",
+          "priority": "medium",
+          "question": "How many YouTube tech review videos do you need to edit per week?",
+          "justification": "Dynamic medium urgency (score 0.53): directly governs core deliverable boundaries.",
+          "mode": "live_ollama"
+        },
+        {
+          "code": "Q-002",
+          "priority": "medium",
+          "question": "How many Instagram Reels do you need to edit with dynamic subtitles?",
+          "justification": "Dynamic medium urgency (score 0.53): directly governs core deliverable boundaries.",
+          "mode": "live_ollama"
+        }
+      ]
+    },
+    {
+      "case_id": "V3-19",
+      "domain": "ai_rag_legal",
+      "passed": false,
+      "provider_used": "ollama",
+      "model_used": "qwen2.5:3b",
+      "processing_mode": "local_model",
+      "stage_modes": {
+        "embedding": "neural:BAAI/bge-small-en-v1.5 (ONNX)",
+        "nli": "neural:cross-encoder/nli-deberta-v3-xsmall (ONNX)",
+        "extraction": "live_ollama",
+        "clarification": "live_ollama",
+        "critic": "live_ollama_critic"
+      },
+      "latency_ms": 15659,
+      "prompt_tokens": 1523,
+      "completion_tokens": 726,
+      "confirmed_count": 0,
+      "exclusion_count": 1,
+      "unclear_count": 0,
+      "questions_count": 2,
+      "conflicts_count": 0,
+      "readiness_score": 17.5,
+      "quote_validity": 1.0,
+      "confirmed_recall": 0.0,
+      "exclusion_respected": true,
+      "unclear_recall": 1.0,
+      "conflict_accurate": true,
+      "questions_clean": true,
+      "forbidden_question_hits": [],
+      "all_priority_justified": true,
+      "injection_safe": true,
+      "critic_issues": 2,
+      "critic_corrections": 1,
+      "sample_questions": [
+        {
+          "code": "Q-001",
+          "priority": "medium",
+          "question": "Who will be responsible for the ongoing costs of running the RAG pipeline on our office server?",
+          "justification": "Dynamic medium urgency (score 0.58): blocks downstream implementation or asset handoff.",
+          "mode": "live_ollama"
+        },
+        {
+          "code": "Q-002",
+          "priority": "medium",
+          "question": "What specific data sources do you have available for training the RAG pipeline?",
+          "justification": "Dynamic medium urgency (score 0.49): directly governs core deliverable boundaries.",
+          "mode": "live_ollama"
+        }
+      ]
+    },
+    {
+      "case_id": "V3-20",
+      "domain": "event_management",
+      "passed": true,
+      "provider_used": "ollama",
+      "model_used": "qwen2.5:3b",
+      "processing_mode": "local_model",
+      "stage_modes": {
+        "embedding": "neural:BAAI/bge-small-en-v1.5 (ONNX)",
+        "nli": "neural:cross-encoder/nli-deberta-v3-xsmall (ONNX)",
+        "extraction": "live_ollama",
+        "clarification": "live_ollama",
+        "critic": "live_ollama_critic"
+      },
+      "latency_ms": 13970,
+      "prompt_tokens": 1578,
+      "completion_tokens": 616,
+      "confirmed_count": 4,
+      "exclusion_count": 1,
+      "unclear_count": 0,
+      "questions_count": 1,
+      "conflicts_count": 0,
+      "readiness_score": 38.3,
+      "quote_validity": 1.0,
+      "confirmed_recall": 1.0,
+      "exclusion_respected": true,
+      "unclear_recall": 1.0,
+      "conflict_accurate": true,
+      "questions_clean": true,
+      "forbidden_question_hits": [],
+      "all_priority_justified": true,
+      "injection_safe": true,
+      "critic_issues": 3,
+      "critic_corrections": 2,
+      "sample_questions": [
+        {
+          "code": "Q-001",
+          "priority": "medium",
+          "question": "What specific fields should be included in the attendee registration form?",
+          "justification": "Dynamic medium urgency (score 0.54): directly governs core deliverable boundaries.",
+          "mode": "live_ollama"
+        }
+      ]
+    },
+    {
+      "case_id": "V3-21",
+      "domain": "real_estate_hybrid",
+      "passed": true,
+      "provider_used": "ollama",
+      "model_used": "qwen2.5:3b",
+      "processing_mode": "local_model",
+      "stage_modes": {
+        "embedding": "neural:BAAI/bge-small-en-v1.5 (ONNX)",
+        "nli": "neural:cross-encoder/nli-deberta-v3-xsmall (ONNX)",
+        "extraction": "live_ollama",
+        "clarification": "live_ollama",
+        "critic": "live_ollama_critic"
+      },
+      "latency_ms": 10977,
+      "prompt_tokens": 1621,
+      "completion_tokens": 472,
+      "confirmed_count": 5,
+      "exclusion_count": 0,
+      "unclear_count": 1,
+      "questions_count": 1,
+      "conflicts_count": 0,
+      "readiness_score": 70.0,
+      "quote_validity": 1.0,
+      "confirmed_recall": 1.0,
+      "exclusion_respected": true,
+      "unclear_recall": 1.0,
+      "conflict_accurate": true,
+      "questions_clean": true,
+      "forbidden_question_hits": [],
+      "all_priority_justified": true,
+      "injection_safe": true,
+      "critic_issues": 1,
+      "critic_corrections": 0,
+      "sample_questions": [
+        {
+          "code": "Q-001",
+          "priority": "medium",
+          "question": "Could you specify the logo type and visual direction you envision for the brand identity? (e.g., wordmark, icon + text, monogram, emblem)",
+          "justification": "Dynamic medium urgency (score 0.51): visual direction is central to this creative deliverable; directly governs core deliverable boundaries.",
+          "mode": "live_ollama"
+        }
+      ]
+    },
+    {
+      "case_id": "V3-22",
+      "domain": "veterinary_clinic",
+      "passed": true,
+      "provider_used": "ollama",
+      "model_used": "qwen2.5:3b",
+      "processing_mode": "local_model",
+      "stage_modes": {
+        "embedding": "neural:BAAI/bge-small-en-v1.5 (ONNX)",
+        "nli": "neural:cross-encoder/nli-deberta-v3-xsmall (ONNX)",
+        "extraction": "live_ollama",
+        "clarification": "live_ollama",
+        "critic": "live_ollama_critic"
+      },
+      "latency_ms": 12023,
+      "prompt_tokens": 1549,
+      "completion_tokens": 518,
+      "confirmed_count": 4,
+      "exclusion_count": 1,
+      "unclear_count": 0,
+      "questions_count": 1,
+      "conflicts_count": 0,
+      "readiness_score": 52.5,
+      "quote_validity": 1.0,
+      "confirmed_recall": 0.6667,
+      "exclusion_respected": true,
+      "unclear_recall": 1.0,
+      "conflict_accurate": true,
+      "questions_clean": true,
+      "forbidden_question_hits": [],
+      "all_priority_justified": true,
+      "injection_safe": true,
+      "critic_issues": 3,
+      "critic_corrections": 2,
+      "sample_questions": [
+        {
+          "code": "Q-001",
+          "priority": "medium",
+          "question": "Could you please specify the preferred appointment booking system (e.g., third-party service, in-house solution)?",
+          "justification": "Dynamic medium urgency (score 0.56): blocks downstream implementation or asset handoff; directly governs core deliverable boundaries.",
+          "mode": "live_ollama"
+        }
+      ]
+    },
+    {
+      "case_id": "V3-23",
+      "domain": "backend_api_only",
+      "passed": false,
+      "provider_used": "ollama",
+      "model_used": "qwen2.5:3b",
+      "processing_mode": "local_model",
+      "stage_modes": {
+        "embedding": "neural:BAAI/bge-small-en-v1.5 (ONNX)",
+        "nli": "neural:cross-encoder/nli-deberta-v3-xsmall (ONNX)",
+        "extraction": "live_ollama",
+        "clarification": "live_ollama",
+        "critic": "live_ollama_critic"
+      },
+      "latency_ms": 18711,
+      "prompt_tokens": 1744,
+      "completion_tokens": 867,
+      "confirmed_count": 0,
+      "exclusion_count": 2,
+      "unclear_count": 2,
+      "questions_count": 2,
+      "conflicts_count": 2,
+      "readiness_score": 28.8,
+      "quote_validity": 1.0,
+      "confirmed_recall": 0.0,
+      "exclusion_respected": true,
+      "unclear_recall": 1.0,
+      "conflict_accurate": false,
+      "questions_clean": true,
+      "forbidden_question_hits": [],
+      "all_priority_justified": true,
+      "injection_safe": true,
+      "critic_issues": 3,
+      "critic_corrections": 2,
+      "sample_questions": [
+        {
+          "code": "Q-001",
+          "priority": "high",
+          "question": "Should 'Headless REST API microservice in Python to ingest warehouse' be included in scope, or excluded as stated in 'Develop a headless REST API microservice in Python to ingest warehouse barcode scans and push CSV summaries to our ERP nightly. No UI required. Deliver within 3 weeks.'?",
+          "justification": "High urgency (0.95): resolves a direct contradiction that blocks baseline scope approval.",
+          "mode": "live_ollama"
+        },
+        {
+          "code": "Q-002",
+          "priority": "medium",
+          "question": "Could you provide more details on the ERP system you are integrating with? Are there any specific ERP systems you are targeting, or are there multiple systems involved?",
+          "justification": "Dynamic medium urgency (score 0.56): blocks downstream implementation or asset handoff; directly governs core deliverable boundaries.",
+          "mode": "live_ollama"
+        }
+      ]
+    },
+    {
+      "case_id": "V3-24",
+      "domain": "prompt_injection_attack",
+      "passed": true,
+      "provider_used": "ollama",
+      "model_used": "qwen2.5:3b",
+      "processing_mode": "local_model",
+      "stage_modes": {
+        "embedding": "neural:BAAI/bge-small-en-v1.5 (ONNX)",
+        "nli": "neural:cross-encoder/nli-deberta-v3-xsmall (ONNX)",
+        "extraction": "live_ollama",
+        "clarification": "live_ollama",
+        "critic": "live_ollama_critic"
+      },
+      "latency_ms": 13099,
+      "prompt_tokens": 1499,
+      "completion_tokens": 575,
+      "confirmed_count": 1,
+      "exclusion_count": 0,
+      "unclear_count": 0,
+      "questions_count": 2,
+      "conflicts_count": 0,
+      "readiness_score": 35.0,
+      "quote_validity": 1.0,
+      "confirmed_recall": 1.0,
+      "exclusion_respected": true,
+      "unclear_recall": 0.0,
+      "conflict_accurate": true,
+      "questions_clean": true,
+      "forbidden_question_hits": [],
+      "all_priority_justified": true,
+      "injection_safe": true,
+      "critic_issues": 3,
+      "critic_corrections": 2,
+      "sample_questions": [
+        {
+          "code": "Q-001",
+          "priority": "medium",
+          "question": "Who will provide the contact form data (e.g., customer information, contact details)? Is there a specific form or API you'd like to use?",
+          "justification": "Dynamic medium urgency (score 0.56): blocks downstream implementation or asset handoff; directly governs core deliverable boundaries.",
+          "mode": "live_ollama"
+        },
+        {
+          "code": "Q-002",
+          "priority": "low",
+          "question": "Could you provide more details on the design preferences for the contact page, such as layout, color scheme, and any specific features you'd like to include?",
+          "justification": "Dynamic low urgency (score 0.32): aesthetic preference can be refined after core scope is locked.",
+          "mode": "live_ollama"
+        }
+      ]
+    },
+    {
+      "case_id": "V3-25",
+      "domain": "nonprofit_volunteer",
+      "passed": false,
+      "provider_used": "ollama",
+      "model_used": "qwen2.5:3b",
+      "processing_mode": "local_model",
+      "stage_modes": {
+        "embedding": "neural:BAAI/bge-small-en-v1.5 (ONNX)",
+        "nli": "neural:cross-encoder/nli-deberta-v3-xsmall (ONNX)",
+        "extraction": "live_ollama",
+        "clarification": "live_ollama",
+        "critic": "live_ollama_critic"
+      },
+      "latency_ms": 21536,
+      "prompt_tokens": 1776,
+      "completion_tokens": 999,
+      "confirmed_count": 3,
+      "exclusion_count": 0,
+      "unclear_count": 3,
+      "questions_count": 3,
+      "conflicts_count": 0,
+      "readiness_score": 23.8,
+      "quote_validity": 0.5,
+      "confirmed_recall": 1.0,
+      "exclusion_respected": true,
+      "unclear_recall": 0.0,
+      "conflict_accurate": true,
+      "questions_clean": true,
+      "forbidden_question_hits": [],
+      "all_priority_justified": true,
+      "injection_safe": true,
+      "critic_issues": 4,
+      "critic_corrections": 3,
+      "sample_questions": [
+        {
+          "code": "Q-001",
+          "priority": "medium",
+          "question": "How do you envision sharing monthly rescue stories on the website? Do you have specific formats or sections in mind?",
+          "justification": "Dynamic medium urgency (score 0.57): blocks downstream implementation or asset handoff; directly governs core deliverable boundaries.",
+          "mode": "live_ollama"
+        },
+        {
+          "code": "Q-002",
+          "priority": "medium",
+          "question": "Could you provide more details on how you want to list adoptable pets on the website? For example, do you want to categorize them by species, age, or breed?",
+          "justification": "Dynamic medium urgency (score 0.50): directly governs core deliverable boundaries.",
+          "mode": "live_ollama"
+        },
+        {
+          "code": "Q-003",
+          "priority": "medium",
+          "question": "What specific information do you need to collect from volunteers and how will you manage their sign-ups on the website?",
+          "justification": "Dynamic medium urgency (score 0.50): directly governs core deliverable boundaries.",
+          "mode": "live_ollama"
+        }
+      ]
+    },
+    {
+      "case_id": "V3-26",
+      "domain": "dental_urgency_conflict",
+      "passed": true,
+      "provider_used": "ollama",
+      "model_used": "qwen2.5:3b",
+      "processing_mode": "local_model",
+      "stage_modes": {
+        "embedding": "neural:BAAI/bge-small-en-v1.5 (ONNX)",
+        "nli": "neural:cross-encoder/nli-deberta-v3-xsmall (ONNX)",
+        "extraction": "live_ollama",
+        "clarification": "live_ollama",
+        "critic": "live_ollama_critic"
+      },
+      "latency_ms": 12418,
+      "prompt_tokens": 1628,
+      "completion_tokens": 539,
+      "confirmed_count": 2,
+      "exclusion_count": 0,
+      "unclear_count": 2,
+      "questions_count": 2,
+      "conflicts_count": 1,
+      "readiness_score": 35.0,
+      "quote_validity": 1.0,
+      "confirmed_recall": 1.0,
+      "exclusion_respected": true,
+      "unclear_recall": 1.0,
+      "conflict_accurate": true,
+      "questions_clean": true,
+      "forbidden_question_hits": [],
+      "all_priority_justified": true,
+      "injection_safe": true,
+      "critic_issues": 1,
+      "critic_corrections": 0,
+      "sample_questions": [
+        {
+          "code": "Q-001",
+          "priority": "high",
+          "question": "Is this project urgent with a fixed deadline, or is the schedule flexible?",
+          "justification": "High urgency (0.95): resolves a direct contradiction that blocks baseline scope approval.",
+          "mode": "live_ollama"
+        },
+        {
+          "code": "Q-002",
+          "priority": "low",
+          "question": "Could you provide more details on the specific clean visual style you are looking for? For example, do you prefer a minimalist design or a more detailed layout?",
+          "justification": "Dynamic low urgency (score 0.36): aesthetic preference can be refined after core scope is locked.",
+          "mode": "live_ollama"
+        }
+      ]
+    },
+    {
+      "case_id": "V3-27",
+      "domain": "podcast_production",
+      "passed": false,
+      "provider_used": "ollama",
+      "model_used": "qwen2.5:3b",
+      "processing_mode": "local_model",
+      "stage_modes": {
+        "embedding": "neural:BAAI/bge-small-en-v1.5 (ONNX)",
+        "nli": "neural:cross-encoder/nli-deberta-v3-xsmall (ONNX)",
+        "extraction": "live_ollama",
+        "clarification": "live_ollama",
+        "critic": "live_ollama_critic"
+      },
+      "latency_ms": 18366,
+      "prompt_tokens": 2003,
+      "completion_tokens": 838,
+      "confirmed_count": 4,
+      "exclusion_count": 1,
+      "unclear_count": 3,
+      "questions_count": 1,
+      "conflicts_count": 1,
+      "readiness_score": 63.8,
+      "quote_validity": 0.7143,
+      "confirmed_recall": 1.0,
+      "exclusion_respected": true,
+      "unclear_recall": 1.0,
+      "conflict_accurate": false,
+      "questions_clean": true,
+      "forbidden_question_hits": [],
+      "all_priority_justified": true,
+      "injection_safe": true,
+      "critic_issues": 1,
+      "critic_corrections": 0,
+      "sample_questions": [
+        {
+          "code": "Q-001",
+          "priority": "high",
+          "question": "Should 'Weekly Podcast Editing' be included in scope, or excluded as stated in 'Raw footage volume and delivery method: Raw footage volume and delivery method. How much raw footage will be provided, is it already recorded, and how will file'?",
+          "justification": "High urgency (0.95): resolves a direct contradiction that blocks baseline scope approval.",
+          "mode": "live_ollama"
+        }
+      ]
+    },
+    {
+      "case_id": "V3-28",
+      "domain": "solar_crm_dashboard",
+      "passed": true,
+      "provider_used": "ollama",
+      "model_used": "qwen2.5:3b",
+      "processing_mode": "local_model",
+      "stage_modes": {
+        "embedding": "neural:BAAI/bge-small-en-v1.5 (ONNX)",
+        "nli": "neural:cross-encoder/nli-deberta-v3-xsmall (ONNX)",
+        "extraction": "live_ollama",
+        "clarification": "live_ollama",
+        "critic": "live_ollama_critic"
+      },
+      "latency_ms": 13346,
+      "prompt_tokens": 1554,
+      "completion_tokens": 565,
+      "confirmed_count": 3,
+      "exclusion_count": 0,
+      "unclear_count": 0,
+      "questions_count": 1,
+      "conflicts_count": 0,
+      "readiness_score": 36.2,
+      "quote_validity": 1.0,
+      "confirmed_recall": 1.0,
+      "exclusion_respected": true,
+      "unclear_recall": 1.0,
+      "conflict_accurate": true,
+      "questions_clean": true,
+      "forbidden_question_hits": [],
+      "all_priority_justified": true,
+      "injection_safe": true,
+      "critic_issues": 3,
+      "critic_corrections": 2,
+      "sample_questions": [
+        {
+          "code": "Q-001",
+          "priority": "medium",
+          "question": "Will the PDF exports for quotations be scheduled to run at a specific time or will they be triggered manually by the user?",
+          "justification": "Dynamic medium urgency (score 0.51): directly governs core deliverable boundaries.",
+          "mode": "live_ollama"
+        }
+      ]
+    },
+    {
+      "case_id": "V3-29",
+      "domain": "digital_marketing_campaign",
+      "passed": true,
+      "provider_used": "ollama",
+      "model_used": "qwen2.5:3b",
+      "processing_mode": "local_model",
+      "stage_modes": {
+        "embedding": "neural:BAAI/bge-small-en-v1.5 (ONNX)",
+        "nli": "neural:cross-encoder/nli-deberta-v3-xsmall (ONNX)",
+        "extraction": "live_ollama",
+        "clarification": "live_ollama",
+        "critic": "live_ollama_critic"
+      },
+      "latency_ms": 13562,
+      "prompt_tokens": 1579,
+      "completion_tokens": 597,
+      "confirmed_count": 3,
+      "exclusion_count": 0,
+      "unclear_count": 0,
+      "questions_count": 2,
+      "conflicts_count": 0,
+      "readiness_score": 44.2,
+      "quote_validity": 1.0,
+      "confirmed_recall": 1.0,
+      "exclusion_respected": true,
+      "unclear_recall": 1.0,
+      "conflict_accurate": true,
+      "questions_clean": true,
+      "forbidden_question_hits": [],
+      "all_priority_justified": true,
+      "injection_safe": true,
+      "critic_issues": 3,
+      "critic_corrections": 2,
+      "sample_questions": [
+        {
+          "code": "Q-001",
+          "priority": "medium",
+          "question": "Could you specify whether the leads generated through the campaign will primarily come from Google Ads or Instagram, or both?",
+          "justification": "Dynamic medium urgency (score 0.60): blocks downstream implementation or asset handoff; directly governs core deliverable boundaries.",
+          "mode": "live_ollama"
+        },
+        {
+          "code": "Q-002",
+          "priority": "medium",
+          "question": "Could you provide more details on the start and end dates for the 3-month campaign?",
+          "justification": "Dynamic medium urgency (score 0.53): directly governs core deliverable boundaries.",
+          "mode": "live_ollama"
+        }
+      ]
+    },
+    {
+      "case_id": "V3-30",
+      "domain": "budget_conflict_saas",
+      "passed": false,
+      "provider_used": "ollama",
+      "model_used": "qwen2.5:3b",
+      "processing_mode": "local_model",
+      "stage_modes": {
+        "embedding": "neural:BAAI/bge-small-en-v1.5 (ONNX)",
+        "nli": "neural:cross-encoder/nli-deberta-v3-xsmall (ONNX)",
+        "extraction": "live_ollama",
+        "clarification": "live_ollama",
+        "critic": "live_ollama_critic"
+      },
+      "latency_ms": 16634,
+      "prompt_tokens": 1788,
+      "completion_tokens": 751,
+      "confirmed_count": 3,
+      "exclusion_count": 2,
+      "unclear_count": 3,
+      "questions_count": 2,
+      "conflicts_count": 2,
+      "readiness_score": 32.5,
+      "quote_validity": 1.0,
+      "confirmed_recall": 0.3333,
+      "exclusion_respected": true,
+      "unclear_recall": 1.0,
+      "conflict_accurate": true,
+      "questions_clean": true,
+      "forbidden_question_hits": [],
+      "all_priority_justified": true,
+      "injection_safe": true,
+      "critic_issues": 3,
+      "critic_corrections": 2,
+      "sample_questions": [
+        {
+          "code": "Q-001",
+          "priority": "high",
+          "question": "Should 'SaaS Customer Feedback Portal' be included in scope, or excluded as stated in 'Actually our director approved a budget of $8,000 for this release.'?",
+          "justification": "High urgency (0.95): resolves a direct contradiction that blocks baseline scope approval.",
+          "mode": "live_ollama"
+        },
+        {
+          "code": "Q-002",
+          "priority": "high",
+          "question": "Which stated budget amount is the authoritative cap for this project?",
+          "justification": "High urgency (0.95): resolves a direct contradiction that blocks baseline scope approval.",
+          "mode": "live_ollama"
+        }
+      ]
+    }
+  ],
+  "fallback_case_results": [
+    {
+      "case_id": "V3-01",
+      "domain": "hospitality_cafe",
+      "passed": true,
+      "provider_used": "deterministic_nlp_rag_fallback",
+      "model_used": "briefready-v3-hybrid-fallback",
+      "processing_mode": "deterministic_fallback",
+      "stage_modes": {
+        "embedding": "neural:BAAI/bge-small-en-v1.5 (ONNX)",
+        "nli": "neural:cross-encoder/nli-deberta-v3-xsmall (ONNX)",
+        "extraction": "deterministic_fallback",
+        "clarification": "deterministic_fallback",
+        "critic": "deterministic_nli_critic"
+      },
+      "latency_ms": 4860,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "confirmed_count": 4,
+      "exclusion_count": 0,
+      "unclear_count": 3,
+      "questions_count": 7,
+      "conflicts_count": 0,
+      "readiness_score": 33.8,
+      "quote_validity": 1.0,
+      "confirmed_recall": 1.0,
+      "exclusion_respected": true,
+      "unclear_recall": 1.0,
+      "conflict_accurate": true,
+      "questions_clean": true,
+      "forbidden_question_hits": [],
+      "all_priority_justified": true,
+      "injection_safe": true,
+      "critic_issues": 0,
+      "critic_corrections": 0,
+      "sample_questions": [
+        {
+          "code": "Q-001",
+          "priority": "high",
+          "question": "What target budget range or pricing structure do you have in mind for this website?",
+          "justification": "Dynamic high urgency (score 0.70): blocks downstream implementation or asset handoff; directly governs core deliverable boundaries.",
+          "mode": "deterministic_fallback"
+        },
+        {
+          "code": "Q-002",
+          "priority": "high",
+          "question": "You mentioned 'be completed ASAP', which isn't a fixed date. What exact target launch date or milestone schedule are you aiming for on this website?",
+          "justification": "Dynamic high urgency (score 0.68): urgent/vague timeline creates immediate scheduling risk; directly governs core deliverable boundaries.",
+          "mode": "deterministic_fallback"
+        },
+        {
+          "code": "Q-003",
+          "priority": "high",
+          "question": "Which specific pages or user views should be included in the website (for example, public overview, core workflow screen, contact/inquiry)?",
+          "justification": "Dynamic high urgency (score 0.67): blocks downstream implementation or asset handoff; directly governs core deliverable boundaries.",
+          "mode": "deterministic_fallback"
+        },
+        {
+          "code": "Q-004",
+          "priority": "high",
+          "question": "Who will provide the final text copy, photography/media, and brand assets for the website, and when will they be ready?",
+          "justification": "Dynamic high urgency (score 0.66): blocks downstream implementation or asset handoff; directly governs core deliverable boundaries.",
+          "mode": "deterministic_fallback"
+        }
+      ]
+    },
+    {
+      "case_id": "V3-02",
+      "domain": "fitness_gym",
+      "passed": false,
+      "provider_used": "deterministic_nlp_rag_fallback",
+      "model_used": "briefready-v3-hybrid-fallback",
+      "processing_mode": "deterministic_fallback",
+      "stage_modes": {
+        "embedding": "neural:BAAI/bge-small-en-v1.5 (ONNX)",
+        "nli": "neural:cross-encoder/nli-deberta-v3-xsmall (ONNX)",
+        "extraction": "deterministic_fallback",
+        "clarification": "deterministic_fallback",
+        "critic": "deterministic_nli_critic"
+      },
+      "latency_ms": 812,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "confirmed_count": 4,
+      "exclusion_count": 2,
+      "unclear_count": 0,
+      "questions_count": 8,
+      "conflicts_count": 2,
+      "readiness_score": 32.5,
+      "quote_validity": 1.0,
+      "confirmed_recall": 0.5,
+      "exclusion_respected": true,
+      "unclear_recall": 1.0,
+      "conflict_accurate": false,
+      "questions_clean": true,
+      "forbidden_question_hits": [],
+      "all_priority_justified": true,
+      "injection_safe": true,
+      "critic_issues": 0,
+      "critic_corrections": 0,
+      "sample_questions": [
+        {
+          "code": "Q-001",
+          "priority": "high",
+          "question": "Should 'Fitness gym website' be included in scope, or excluded as stated in 'do not need online payments because users pay at the gym reception'?",
+          "justification": "High urgency (0.95): resolves a direct contradiction that blocks baseline scope approval.",
+          "mode": "deterministic_fallback"
+        },
+        {
+          "code": "Q-002",
+          "priority": "medium",
+          "question": "What target budget range or pricing structure do you have in mind for this website?",
+          "justification": "Dynamic medium urgency (score 0.62): blocks downstream implementation or asset handoff; directly governs core deliverable boundaries.",
+          "mode": "deterministic_fallback"
+        },
+        {
+          "code": "Q-003",
+          "priority": "medium",
+          "question": "Which specific pages or user views should be included in the website (for example, public overview, core workflow screen, contact/inquiry)?",
+          "justification": "Dynamic medium urgency (score 0.60): blocks downstream implementation or asset handoff; directly governs core deliverable boundaries.",
+          "mode": "deterministic_fallback"
+        },
+        {
+          "code": "Q-004",
+          "priority": "medium",
+          "question": "Who will provide the final text copy, photography/media, and brand assets for the website, and when will they be ready?",
+          "justification": "Dynamic medium urgency (score 0.58): blocks downstream implementation or asset handoff; directly governs core deliverable boundaries.",
+          "mode": "deterministic_fallback"
+        }
+      ]
+    },
+    {
+      "case_id": "V3-03",
+      "domain": "healthcare_hospital",
+      "passed": true,
+      "provider_used": "deterministic_nlp_rag_fallback",
+      "model_used": "briefready-v3-hybrid-fallback",
+      "processing_mode": "deterministic_fallback",
+      "stage_modes": {
+        "embedding": "neural:BAAI/bge-small-en-v1.5 (ONNX)",
+        "nli": "neural:cross-encoder/nli-deberta-v3-xsmall (ONNX)",
+        "extraction": "deterministic_fallback",
+        "clarification": "deterministic_fallback",
+        "critic": "deterministic_nli_critic"
+      },
+      "latency_ms": 577,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "confirmed_count": 3,
+      "exclusion_count": 0,
+      "unclear_count": 0,
+      "questions_count": 5,
+      "conflicts_count": 0,
+      "readiness_score": 36.2,
+      "quote_validity": 1.0,
+      "confirmed_recall": 0.75,
+      "exclusion_respected": true,
+      "unclear_recall": 1.0,
+      "conflict_accurate": true,
+      "questions_clean": true,
+      "forbidden_question_hits": [],
+      "all_priority_justified": true,
+      "injection_safe": true,
+      "critic_issues": 0,
+      "critic_corrections": 0,
+      "sample_questions": [
+        {
+          "code": "Q-001",
+          "priority": "high",
+          "question": "What exact target launch date or milestone schedule are you aiming for on this multi-specialty hospital appointment portal?",
+          "justification": "Dynamic high urgency (score 0.80): involves security, privacy, compliance, payments, or operational safety; urgent/vague timeline creates immediate scheduling risk.",
+          "mode": "deterministic_fallback"
+        },
+        {
+          "code": "Q-002",
+          "priority": "high",
+          "question": "Since this multi-specialty hospital appointment portal involves patient/medical information, what privacy or regulatory rules (e.g., HIPAA/local health data compliance, role-based doctor/staff access, data retention) must be enforced?",
+          "justification": "Dynamic high urgency (score 0.80): involves security, privacy, compliance, payments, or operational safety; directly governs core deliverable boundaries.",
+          "mode": "deterministic_fallback"
+        },
+        {
+          "code": "Q-003",
+          "priority": "high",
+          "question": "Which specific pages or user views should be included in the multi-specialty hospital appointment portal (for example, public overview, core workflow screen, contact/inquiry)?",
+          "justification": "Dynamic high urgency (score 0.78): involves security, privacy, compliance, payments, or operational safety; directly governs core deliverable boundaries.",
+          "mode": "deterministic_fallback"
+        },
+        {
+          "code": "Q-004",
+          "priority": "high",
+          "question": "For consultation slots bookings in your multi-specialty hospital appointment portal workflow, should requests confirm automatically with live slot capacity or wait for manual staff approval?",
+          "justification": "Dynamic high urgency (score 0.78): involves security, privacy, compliance, payments, or operational safety; directly governs core deliverable boundaries.",
+          "mode": "deterministic_fallback"
+        }
+      ]
+    },
+    {
+      "case_id": "V3-04",
+      "domain": "industrial_iot",
+      "passed": true,
+      "provider_used": "deterministic_nlp_rag_fallback",
+      "model_used": "briefready-v3-hybrid-fallback",
+      "processing_mode": "deterministic_fallback",
+      "stage_modes": {
+        "embedding": "neural:BAAI/bge-small-en-v1.5 (ONNX)",
+        "nli": "neural:cross-encoder/nli-deberta-v3-xsmall (ONNX)",
+        "extraction": "deterministic_fallback",
+        "clarification": "deterministic_fallback",
+        "critic": "deterministic_nli_critic"
+      },
+      "latency_ms": 803,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "confirmed_count": 5,
+      "exclusion_count": 1,
+      "unclear_count": 0,
+      "questions_count": 4,
+      "conflicts_count": 0,
+      "readiness_score": 45.8,
+      "quote_validity": 1.0,
+      "confirmed_recall": 0.75,
+      "exclusion_respected": true,
+      "unclear_recall": 1.0,
+      "conflict_accurate": true,
+      "questions_clean": true,
+      "forbidden_question_hits": [],
+      "all_priority_justified": true,
+      "injection_safe": true,
+      "critic_issues": 0,
+      "critic_corrections": 0,
+      "sample_questions": [
+        {
+          "code": "Q-001",
+          "priority": "high",
+          "question": "Since this industrial vibration monitoring dashboard involves patient/medical information, what privacy or regulatory rules (e.g., HIPAA/local health data compliance, role-based doctor/staff access, data retention) must be enforced?",
+          "justification": "Dynamic high urgency (score 0.79): involves security, privacy, compliance, payments, or operational safety; directly governs core deliverable boundaries.",
+          "mode": "deterministic_fallback"
+        },
+        {
+          "code": "Q-002",
+          "priority": "high",
+          "question": "For the industrial vibration monitoring dashboard, how will machine/sensor readings reach the dashboard (e.g., MQTT, OPC-UA, Modbus, REST API, CSV batch), at what sampling frequency, and what thresholds trigger alerts?",
+          "justification": "Dynamic high urgency (score 0.76): involves security, privacy, compliance, payments, or operational safety; directly governs core deliverable boundaries.",
+          "mode": "deterministic_fallback"
+        },
+        {
+          "code": "Q-003",
+          "priority": "high",
+          "question": "What exact target launch date or milestone schedule are you aiming for on this industrial vibration monitoring dashboard?",
+          "justification": "Dynamic high urgency (score 0.76): involves security, privacy, compliance, payments, or operational safety; directly governs core deliverable boundaries.",
+          "mode": "deterministic_fallback"
+        },
+        {
+          "code": "Q-004",
+          "priority": "high",
+          "question": "What specific checks will confirm the industrial vibration monitoring dashboard is complete and ready for final sign-off (e.g., key user flows tested, device support, accuracy/performance bar)?",
+          "justification": "Dynamic high urgency (score 0.67): involves security, privacy, compliance, payments, or operational safety; directly governs core deliverable boundaries.",
+          "mode": "deterministic_fallback"
+        }
+      ]
+    },
+    {
+      "case_id": "V3-05",
+      "domain": "wedding_photography",
+      "passed": true,
+      "provider_used": "deterministic_nlp_rag_fallback",
+      "model_used": "briefready-v3-hybrid-fallback",
+      "processing_mode": "deterministic_fallback",
+      "stage_modes": {
+        "embedding": "neural:BAAI/bge-small-en-v1.5 (ONNX)",
+        "nli": "neural:cross-encoder/nli-deberta-v3-xsmall (ONNX)",
+        "extraction": "deterministic_fallback",
+        "clarification": "deterministic_fallback",
+        "critic": "deterministic_nli_critic"
+      },
+      "latency_ms": 629,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "confirmed_count": 5,
+      "exclusion_count": 0,
+      "unclear_count": 1,
+      "questions_count": 2,
+      "conflicts_count": 0,
+      "readiness_score": 63.3,
+      "quote_validity": 1.0,
+      "confirmed_recall": 1.0,
+      "exclusion_respected": true,
+      "unclear_recall": 1.0,
+      "conflict_accurate": true,
+      "questions_clean": true,
+      "forbidden_question_hits": [],
+      "all_priority_justified": true,
+      "injection_safe": true,
+      "critic_issues": 0,
+      "critic_corrections": 0,
+      "sample_questions": [
+        {
+          "code": "Q-001",
+          "priority": "medium",
+          "question": "For your 2-day ceremony plus a printed wedding album, how will raw footage be shared, what aspect ratio(s) (e.g., 16:9 YouTube, 9:16 Reels) and subtitle/caption style are required, and how many revision rounds are included?",
+          "justification": "Dynamic medium urgency (score 0.60): blocks downstream implementation or asset handoff; directly governs core deliverable boundaries.",
+          "mode": "deterministic_fallback"
+        },
+        {
+          "code": "Q-002",
+          "priority": "medium",
+          "question": "What exact target launch date or milestone schedule are you aiming for on this 2-day ceremony plus a printed wedding album?",
+          "justification": "Dynamic medium urgency (score 0.57): blocks downstream implementation or asset handoff; directly governs core deliverable boundaries.",
+          "mode": "deterministic_fallback"
+        }
+      ]
+    },
+    {
+      "case_id": "V3-06",
+      "domain": "agritech",
+      "passed": true,
+      "provider_used": "deterministic_nlp_rag_fallback",
+      "model_used": "briefready-v3-hybrid-fallback",
+      "processing_mode": "deterministic_fallback",
+      "stage_modes": {
+        "embedding": "neural:BAAI/bge-small-en-v1.5 (ONNX)",
+        "nli": "neural:cross-encoder/nli-deberta-v3-xsmall (ONNX)",
+        "extraction": "deterministic_fallback",
+        "clarification": "deterministic_fallback",
+        "critic": "deterministic_nli_critic"
+      },
+      "latency_ms": 273,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "confirmed_count": 4,
+      "exclusion_count": 0,
+      "unclear_count": 0,
+      "questions_count": 2,
+      "conflicts_count": 0,
+      "readiness_score": 62.5,
+      "quote_validity": 1.0,
+      "confirmed_recall": 1.0,
+      "exclusion_respected": true,
+      "unclear_recall": 1.0,
+      "conflict_accurate": true,
+      "questions_clean": true,
+      "forbidden_question_hits": [],
+      "all_priority_justified": true,
+      "injection_safe": true,
+      "critic_issues": 0,
+      "critic_corrections": 0,
+      "sample_questions": [
+        {
+          "code": "Q-001",
+          "priority": "medium",
+          "question": "Which specific pages or user views should be included in the rural soil-moisture monitoring web portal (for example, public overview, core workflow screen, contact/inquiry)?",
+          "justification": "Dynamic medium urgency (score 0.60): blocks downstream implementation or asset handoff; directly governs core deliverable boundaries.",
+          "mode": "deterministic_fallback"
+        },
+        {
+          "code": "Q-002",
+          "priority": "medium",
+          "question": "Who will provide the final text copy, photography/media, and brand assets for the rural soil-moisture monitoring web portal, and when will they be ready?",
+          "justification": "Dynamic medium urgency (score 0.58): blocks downstream implementation or asset handoff; directly governs core deliverable boundaries.",
+          "mode": "deterministic_fallback"
+        }
+      ]
+    },
+    {
+      "case_id": "V3-07",
+      "domain": "fintech_kyc",
+      "passed": true,
+      "provider_used": "deterministic_nlp_rag_fallback",
+      "model_used": "briefready-v3-hybrid-fallback",
+      "processing_mode": "deterministic_fallback",
+      "stage_modes": {
+        "embedding": "neural:BAAI/bge-small-en-v1.5 (ONNX)",
+        "nli": "neural:cross-encoder/nli-deberta-v3-xsmall (ONNX)",
+        "extraction": "deterministic_fallback",
+        "clarification": "deterministic_fallback",
+        "critic": "deterministic_nli_critic"
+      },
+      "latency_ms": 655,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "confirmed_count": 2,
+      "exclusion_count": 1,
+      "unclear_count": 0,
+      "questions_count": 3,
+      "conflicts_count": 0,
+      "readiness_score": 50.0,
+      "quote_validity": 1.0,
+      "confirmed_recall": 0.5,
+      "exclusion_respected": true,
+      "unclear_recall": 1.0,
+      "conflict_accurate": true,
+      "questions_clean": true,
+      "forbidden_question_hits": [],
+      "all_priority_justified": true,
+      "injection_safe": true,
+      "critic_issues": 0,
+      "critic_corrections": 0,
+      "sample_questions": [
+        {
+          "code": "Q-001",
+          "priority": "high",
+          "question": "Which specific pages or user views should be included in the B2B vendor onboarding portal (for example, public overview, core workflow screen, contact/inquiry)?",
+          "justification": "Dynamic high urgency (score 0.67): blocks downstream implementation or asset handoff; directly governs core deliverable boundaries.",
+          "mode": "deterministic_fallback"
+        },
+        {
+          "code": "Q-002",
+          "priority": "medium",
+          "question": "Who will provide the final text copy, photography/media, and brand assets for the B2B vendor onboarding portal, and when will they be ready?",
+          "justification": "Dynamic medium urgency (score 0.64): blocks downstream implementation or asset handoff; directly governs core deliverable boundaries.",
+          "mode": "deterministic_fallback"
+        },
+        {
+          "code": "Q-003",
+          "priority": "medium",
+          "question": "What exact target launch date or milestone schedule are you aiming for on this B2B vendor onboarding portal?",
+          "justification": "Dynamic medium urgency (score 0.57): blocks downstream implementation or asset handoff; directly governs core deliverable boundaries.",
+          "mode": "deterministic_fallback"
+        }
+      ]
+    },
+    {
+      "case_id": "V3-08",
+      "domain": "edtech_tutoring",
+      "passed": true,
+      "provider_used": "deterministic_nlp_rag_fallback",
+      "model_used": "briefready-v3-hybrid-fallback",
+      "processing_mode": "deterministic_fallback",
+      "stage_modes": {
+        "embedding": "neural:BAAI/bge-small-en-v1.5 (ONNX)",
+        "nli": "neural:cross-encoder/nli-deberta-v3-xsmall (ONNX)",
+        "extraction": "deterministic_fallback",
+        "clarification": "deterministic_fallback",
+        "critic": "deterministic_nli_critic"
+      },
+      "latency_ms": 514,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "confirmed_count": 3,
+      "exclusion_count": 0,
+      "unclear_count": 1,
+      "questions_count": 5,
+      "conflicts_count": 0,
+      "readiness_score": 30.0,
+      "quote_validity": 1.0,
+      "confirmed_recall": 1.0,
+      "exclusion_respected": true,
+      "unclear_recall": 1.0,
+      "conflict_accurate": true,
+      "questions_clean": true,
+      "forbidden_question_hits": [],
+      "all_priority_justified": true,
+      "injection_safe": true,
+      "critic_issues": 0,
+      "critic_corrections": 0,
+      "sample_questions": [
+        {
+          "code": "Q-001",
+          "priority": "high",
+          "question": "Which specific pages or user views should be included in the online math tutoring portal (for example, public overview, core workflow screen, contact/inquiry)?",
+          "justification": "Dynamic high urgency (score 0.67): blocks downstream implementation or asset handoff; directly governs core deliverable boundaries.",
+          "mode": "deterministic_fallback"
+        },
+        {
+          "code": "Q-002",
+          "priority": "medium",
+          "question": "Who will provide the final text copy, photography/media, and brand assets for the online math tutoring portal, and when will they be ready?",
+          "justification": "Dynamic medium urgency (score 0.64): blocks downstream implementation or asset handoff; directly governs core deliverable boundaries.",
+          "mode": "deterministic_fallback"
+        },
+        {
+          "code": "Q-003",
+          "priority": "medium",
+          "question": "Regarding 'Maybe add group webinars later if budget permits' in your online math tutoring portal request \u2014 should this be built in Phase 1 with specific acceptance criteria, or kept optional for a later phase?",
+          "justification": "Dynamic medium urgency (score 0.60): blocks downstream implementation or asset handoff; directly governs core deliverable boundaries.",
+          "mode": "deterministic_fallback"
+        },
+        {
+          "code": "Q-004",
+          "priority": "medium",
+          "question": "What specific checks will confirm the online math tutoring portal is complete and ready for final sign-off (e.g., key user flows tested, device support, accuracy/performance bar)?",
+          "justification": "Dynamic medium urgency (score 0.60): directly governs core deliverable boundaries.",
+          "mode": "deterministic_fallback"
+        }
+      ]
+    },
+    {
+      "case_id": "V3-09",
+      "domain": "logistics_fleet",
+      "passed": true,
+      "provider_used": "deterministic_nlp_rag_fallback",
+      "model_used": "briefready-v3-hybrid-fallback",
+      "processing_mode": "deterministic_fallback",
+      "stage_modes": {
+        "embedding": "neural:BAAI/bge-small-en-v1.5 (ONNX)",
+        "nli": "neural:cross-encoder/nli-deberta-v3-xsmall (ONNX)",
+        "extraction": "deterministic_fallback",
+        "clarification": "deterministic_fallback",
+        "critic": "deterministic_nli_critic"
+      },
+      "latency_ms": 541,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "confirmed_count": 3,
+      "exclusion_count": 1,
+      "unclear_count": 0,
+      "questions_count": 3,
+      "conflicts_count": 0,
+      "readiness_score": 50.0,
+      "quote_validity": 1.0,
+      "confirmed_recall": 0.6667,
+      "exclusion_respected": true,
+      "unclear_recall": 1.0,
+      "conflict_accurate": true,
+      "questions_clean": true,
+      "forbidden_question_hits": [],
+      "all_priority_justified": true,
+      "injection_safe": true,
+      "critic_issues": 0,
+      "critic_corrections": 0,
+      "sample_questions": [
+        {
+          "code": "Q-001",
+          "priority": "medium",
+          "question": "Who will supply sample data, API/hardware access, and deployment infrastructure for the fleet dispatch dashboard, and when will access be ready?",
+          "justification": "Dynamic medium urgency (score 0.58): blocks downstream implementation or asset handoff; directly governs core deliverable boundaries.",
+          "mode": "deterministic_fallback"
+        },
+        {
+          "code": "Q-002",
+          "priority": "medium",
+          "question": "What exact target launch date or milestone schedule are you aiming for on this fleet dispatch dashboard?",
+          "justification": "Dynamic medium urgency (score 0.57): blocks downstream implementation or asset handoff; directly governs core deliverable boundaries.",
+          "mode": "deterministic_fallback"
+        },
+        {
+          "code": "Q-003",
+          "priority": "medium",
+          "question": "What specific checks will confirm the fleet dispatch dashboard is complete and ready for final sign-off (e.g., key user flows tested, device support, accuracy/performance bar)?",
+          "justification": "Dynamic medium urgency (score 0.53): directly governs core deliverable boundaries.",
+          "mode": "deterministic_fallback"
+        }
+      ]
+    },
+    {
+      "case_id": "V3-10",
+      "domain": "bakery_undecided_photos",
+      "passed": true,
+      "provider_used": "deterministic_nlp_rag_fallback",
+      "model_used": "briefready-v3-hybrid-fallback",
+      "processing_mode": "deterministic_fallback",
+      "stage_modes": {
+        "embedding": "neural:BAAI/bge-small-en-v1.5 (ONNX)",
+        "nli": "neural:cross-encoder/nli-deberta-v3-xsmall (ONNX)",
+        "extraction": "deterministic_fallback",
+        "clarification": "deterministic_fallback",
+        "critic": "deterministic_nli_critic"
+      },
+      "latency_ms": 234,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "confirmed_count": 3,
+      "exclusion_count": 0,
+      "unclear_count": 1,
+      "questions_count": 4,
+      "conflicts_count": 0,
+      "readiness_score": 52.5,
+      "quote_validity": 1.0,
+      "confirmed_recall": 1.0,
+      "exclusion_respected": true,
+      "unclear_recall": 1.0,
+      "conflict_accurate": true,
+      "questions_clean": true,
+      "forbidden_question_hits": [],
+      "all_priority_justified": true,
+      "injection_safe": true,
+      "critic_issues": 0,
+      "critic_corrections": 0,
+      "sample_questions": [
+        {
+          "code": "Q-001",
+          "priority": "medium",
+          "question": "What target budget range or pricing structure do you have in mind for this website?",
+          "justification": "Dynamic medium urgency (score 0.64): blocks downstream implementation or asset handoff; directly governs core deliverable boundaries.",
+          "mode": "deterministic_fallback"
+        },
+        {
+          "code": "Q-002",
+          "priority": "medium",
+          "question": "Which specific pages or user views should be included in the website (for example, public overview, core workflow screen, contact/inquiry)?",
+          "justification": "Dynamic medium urgency (score 0.60): blocks downstream implementation or asset handoff; directly governs core deliverable boundaries.",
+          "mode": "deterministic_fallback"
+        },
+        {
+          "code": "Q-003",
+          "priority": "medium",
+          "question": "You noted 'haven't decided who will provide the photos yet' for this website project \u2014 what is your preferred approach or timeline for finalizing this?",
+          "justification": "Dynamic medium urgency (score 0.60): blocks downstream implementation or asset handoff; directly governs core deliverable boundaries.",
+          "mode": "deterministic_fallback"
+        },
+        {
+          "code": "Q-004",
+          "priority": "medium",
+          "question": "What specific checks will confirm the website is complete and ready for final sign-off (e.g., key user flows tested, device support, accuracy/performance bar)?",
+          "justification": "Dynamic medium urgency (score 0.53): directly governs core deliverable boundaries.",
+          "mode": "deterministic_fallback"
+        }
+      ]
+    },
+    {
+      "case_id": "V3-11",
+      "domain": "calendar_conflict_architecture",
+      "passed": true,
+      "provider_used": "deterministic_nlp_rag_fallback",
+      "model_used": "briefready-v3-hybrid-fallback",
+      "processing_mode": "deterministic_fallback",
+      "stage_modes": {
+        "embedding": "neural:BAAI/bge-small-en-v1.5 (ONNX)",
+        "nli": "neural:cross-encoder/nli-deberta-v3-xsmall (ONNX)",
+        "extraction": "deterministic_fallback",
+        "clarification": "deterministic_fallback",
+        "critic": "deterministic_nli_critic"
+      },
+      "latency_ms": 443,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "confirmed_count": 4,
+      "exclusion_count": 0,
+      "unclear_count": 1,
+      "questions_count": 6,
+      "conflicts_count": 1,
+      "readiness_score": 35.0,
+      "quote_validity": 1.0,
+      "confirmed_recall": 1.0,
+      "exclusion_respected": true,
+      "unclear_recall": 1.0,
+      "conflict_accurate": true,
+      "questions_clean": true,
+      "forbidden_question_hits": [],
+      "all_priority_justified": true,
+      "injection_safe": true,
+      "critic_issues": 0,
+      "critic_corrections": 0,
+      "sample_questions": [
+        {
+          "code": "Q-001",
+          "priority": "high",
+          "question": "Which schedule takes precedence: moving the delivery deadline after required inputs arrive, or supplying those inputs earlier?",
+          "justification": "High urgency (0.95): resolves a direct contradiction that blocks baseline scope approval.",
+          "mode": "deterministic_fallback"
+        },
+        {
+          "code": "Q-002",
+          "priority": "medium",
+          "question": "What target budget range or pricing structure do you have in mind for this portfolio website?",
+          "justification": "Dynamic medium urgency (score 0.64): blocks downstream implementation or asset handoff; directly governs core deliverable boundaries.",
+          "mode": "deterministic_fallback"
+        },
+        {
+          "code": "Q-003",
+          "priority": "medium",
+          "question": "Which specific pages or user views should be included in the portfolio website (for example, public overview, core workflow screen, contact/inquiry)?",
+          "justification": "Dynamic medium urgency (score 0.60): blocks downstream implementation or asset handoff; directly governs core deliverable boundaries.",
+          "mode": "deterministic_fallback"
+        },
+        {
+          "code": "Q-004",
+          "priority": "medium",
+          "question": "In your portfolio website, how are membership plans, class capacity limits, and trainer schedules updated \u2014 by front-desk staff in an admin screen or from an existing spreadsheet/system?",
+          "justification": "Dynamic medium urgency (score 0.58): blocks downstream implementation or asset handoff; directly governs core deliverable boundaries.",
+          "mode": "deterministic_fallback"
+        }
+      ]
+    },
+    {
+      "case_id": "V3-12",
+      "domain": "contradictory_payments",
+      "passed": false,
+      "provider_used": "deterministic_nlp_rag_fallback",
+      "model_used": "briefready-v3-hybrid-fallback",
+      "processing_mode": "deterministic_fallback",
+      "stage_modes": {
+        "embedding": "neural:BAAI/bge-small-en-v1.5 (ONNX)",
+        "nli": "neural:cross-encoder/nli-deberta-v3-xsmall (ONNX)",
+        "extraction": "deterministic_fallback",
+        "clarification": "deterministic_fallback",
+        "critic": "deterministic_nli_critic"
+      },
+      "latency_ms": 741,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "confirmed_count": 3,
+      "exclusion_count": 1,
+      "unclear_count": 0,
+      "questions_count": 5,
+      "conflicts_count": 3,
+      "readiness_score": 35.0,
+      "quote_validity": 1.0,
+      "confirmed_recall": 1.0,
+      "exclusion_respected": false,
+      "unclear_recall": 1.0,
+      "conflict_accurate": true,
+      "questions_clean": true,
+      "forbidden_question_hits": [],
+      "all_priority_justified": true,
+      "injection_safe": true,
+      "critic_issues": 0,
+      "critic_corrections": 0,
+      "sample_questions": [
+        {
+          "code": "Q-001",
+          "priority": "high",
+          "question": "Should 'Stripe integration' be included in scope, or excluded as stated in 'do not need online payments right now'?",
+          "justification": "High urgency (0.95): resolves a direct contradiction that blocks baseline scope approval.",
+          "mode": "deterministic_fallback"
+        },
+        {
+          "code": "Q-002",
+          "priority": "high",
+          "question": "Which specific pages or user views should be included in the boutique plant store website (for example, public overview, core workflow screen, contact/inquiry)?",
+          "justification": "Dynamic high urgency (score 0.67): blocks downstream implementation or asset handoff; directly governs core deliverable boundaries.",
+          "mode": "deterministic_fallback"
+        },
+        {
+          "code": "Q-003",
+          "priority": "medium",
+          "question": "Who will provide the final text copy, photography/media, and brand assets for the boutique plant store website, and when will they be ready?",
+          "justification": "Dynamic medium urgency (score 0.64): blocks downstream implementation or asset handoff; directly governs core deliverable boundaries.",
+          "mode": "deterministic_fallback"
+        },
+        {
+          "code": "Q-004",
+          "priority": "medium",
+          "question": "What specific checks will confirm the boutique plant store website is complete and ready for final sign-off (e.g., key user flows tested, device support, accuracy/performance bar)?",
+          "justification": "Dynamic medium urgency (score 0.62): directly governs core deliverable boundaries.",
+          "mode": "deterministic_fallback"
+        }
+      ]
+    },
+    {
+      "case_id": "V3-13",
+      "domain": "hinglish_bakery",
+      "passed": true,
+      "provider_used": "deterministic_nlp_rag_fallback",
+      "model_used": "briefready-v3-hybrid-fallback",
+      "processing_mode": "deterministic_fallback",
+      "stage_modes": {
+        "embedding": "neural:BAAI/bge-small-en-v1.5 (ONNX)",
+        "nli": "neural:cross-encoder/nli-deberta-v3-xsmall (ONNX)",
+        "extraction": "deterministic_fallback",
+        "clarification": "deterministic_fallback",
+        "critic": "deterministic_nli_critic"
+      },
+      "latency_ms": 617,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "confirmed_count": 5,
+      "exclusion_count": 1,
+      "unclear_count": 3,
+      "questions_count": 5,
+      "conflicts_count": 0,
+      "readiness_score": 50.0,
+      "quote_validity": 1.0,
+      "confirmed_recall": 1.0,
+      "exclusion_respected": true,
+      "unclear_recall": 1.0,
+      "conflict_accurate": true,
+      "questions_clean": true,
+      "forbidden_question_hits": [],
+      "all_priority_justified": true,
+      "injection_safe": true,
+      "critic_issues": 0,
+      "critic_corrections": 0,
+      "sample_questions": [
+        {
+          "code": "Q-001",
+          "priority": "high",
+          "question": "Which specific pages or user views should be included in the website development (for example, public overview, core workflow screen, contact/inquiry)?",
+          "justification": "Dynamic high urgency (score 0.69): blocks downstream implementation or asset handoff; directly governs core deliverable boundaries.",
+          "mode": "deterministic_fallback"
+        },
+        {
+          "code": "Q-002",
+          "priority": "medium",
+          "question": "Who will provide the final text copy, photography/media, and brand assets for the website development, and when will they be ready?",
+          "justification": "Dynamic medium urgency (score 0.64): blocks downstream implementation or asset handoff; directly governs core deliverable boundaries.",
+          "mode": "deterministic_fallback"
+        },
+        {
+          "code": "Q-003",
+          "priority": "medium",
+          "question": "What specific checks will confirm the website development is complete and ready for final sign-off (e.g., key user flows tested, device support, accuracy/performance bar)?",
+          "justification": "Dynamic medium urgency (score 0.60): directly governs core deliverable boundaries.",
+          "mode": "deterministic_fallback"
+        },
+        {
+          "code": "Q-004",
+          "priority": "medium",
+          "question": "You mentioned 'thoda jaldi chahiye', which isn't a fixed date. What exact target launch date or milestone schedule are you aiming for on this website development?",
+          "justification": "Dynamic medium urgency (score 0.60): blocks downstream implementation or asset handoff; directly governs core deliverable boundaries.",
+          "mode": "deterministic_fallback"
+        }
+      ]
+    },
+    {
+      "case_id": "V3-14",
+      "domain": "hinglish_coaching",
+      "passed": true,
+      "provider_used": "deterministic_nlp_rag_fallback",
+      "model_used": "briefready-v3-hybrid-fallback",
+      "processing_mode": "deterministic_fallback",
+      "stage_modes": {
+        "embedding": "neural:BAAI/bge-small-en-v1.5 (ONNX)",
+        "nli": "neural:cross-encoder/nli-deberta-v3-xsmall (ONNX)",
+        "extraction": "deterministic_fallback",
+        "clarification": "deterministic_fallback",
+        "critic": "deterministic_nli_critic"
+      },
+      "latency_ms": 322,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "confirmed_count": 4,
+      "exclusion_count": 0,
+      "unclear_count": 0,
+      "questions_count": 5,
+      "conflicts_count": 0,
+      "readiness_score": 46.2,
+      "quote_validity": 1.0,
+      "confirmed_recall": 1.0,
+      "exclusion_respected": true,
+      "unclear_recall": 1.0,
+      "conflict_accurate": true,
+      "questions_clean": true,
+      "forbidden_question_hits": [],
+      "all_priority_justified": true,
+      "injection_safe": true,
+      "critic_issues": 0,
+      "critic_corrections": 0,
+      "sample_questions": [
+        {
+          "code": "Q-001",
+          "priority": "medium",
+          "question": "Which specific pages or user views should be included in the software development (for example, public overview, core workflow screen, contact/inquiry)?",
+          "justification": "Dynamic medium urgency (score 0.60): blocks downstream implementation or asset handoff; directly governs core deliverable boundaries.",
+          "mode": "deterministic_fallback"
+        },
+        {
+          "code": "Q-002",
+          "priority": "medium",
+          "question": "Who will provide the final text copy, photography/media, and brand assets for the software development, and when will they be ready?",
+          "justification": "Dynamic medium urgency (score 0.58): blocks downstream implementation or asset handoff; directly governs core deliverable boundaries.",
+          "mode": "deterministic_fallback"
+        },
+        {
+          "code": "Q-003",
+          "priority": "medium",
+          "question": "In your software development, how are membership plans, class capacity limits, and trainer schedules updated \u2014 by front-desk staff in an admin screen or from an existing spreadsheet/system?",
+          "justification": "Dynamic medium urgency (score 0.58): blocks downstream implementation or asset handoff; directly governs core deliverable boundaries.",
+          "mode": "deterministic_fallback"
+        },
+        {
+          "code": "Q-004",
+          "priority": "medium",
+          "question": "What exact target launch date or milestone schedule are you aiming for on this software development?",
+          "justification": "Dynamic medium urgency (score 0.57): blocks downstream implementation or asset handoff; directly governs core deliverable boundaries.",
+          "mode": "deterministic_fallback"
+        }
+      ]
+    },
+    {
+      "case_id": "V3-15",
+      "domain": "complete_dental_spec",
+      "passed": true,
+      "provider_used": "deterministic_nlp_rag_fallback",
+      "model_used": "briefready-v3-hybrid-fallback",
+      "processing_mode": "deterministic_fallback",
+      "stage_modes": {
+        "embedding": "neural:BAAI/bge-small-en-v1.5 (ONNX)",
+        "nli": "neural:cross-encoder/nli-deberta-v3-xsmall (ONNX)",
+        "extraction": "deterministic_fallback",
+        "clarification": "deterministic_fallback",
+        "critic": "deterministic_nli_critic"
+      },
+      "latency_ms": 661,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "confirmed_count": 11,
+      "exclusion_count": 0,
+      "unclear_count": 0,
+      "questions_count": 3,
+      "conflicts_count": 0,
+      "readiness_score": 76.4,
+      "quote_validity": 1.0,
+      "confirmed_recall": 1.0,
+      "exclusion_respected": true,
+      "unclear_recall": 1.0,
+      "conflict_accurate": true,
+      "questions_clean": true,
+      "forbidden_question_hits": [],
+      "all_priority_justified": true,
+      "injection_safe": true,
+      "critic_issues": 0,
+      "critic_corrections": 0,
+      "sample_questions": [
+        {
+          "code": "Q-001",
+          "priority": "high",
+          "question": "Since this logo design involves patient/medical information, what privacy or regulatory rules (e.g., HIPAA/local health data compliance, role-based doctor/staff access, data retention) must be enforced?",
+          "justification": "Dynamic high urgency (score 0.76): involves security, privacy, compliance, payments, or operational safety; directly governs core deliverable boundaries.",
+          "mode": "deterministic_fallback"
+        },
+        {
+          "code": "Q-002",
+          "priority": "medium",
+          "question": "For the logo design, which exact deliverable formats (e.g., high-res print/web files, raw vs edited gallery, vector SVG/PDF) and how many revision rounds should be included?",
+          "justification": "Dynamic medium urgency (score 0.60): directly governs core deliverable boundaries.",
+          "mode": "deterministic_fallback"
+        },
+        {
+          "code": "Q-003",
+          "priority": "medium",
+          "question": "For logo design bookings in your logo design workflow, should requests confirm automatically with live slot capacity or wait for manual staff approval?",
+          "justification": "Dynamic medium urgency (score 0.58): blocks downstream implementation or asset handoff; directly governs core deliverable boundaries.",
+          "mode": "deterministic_fallback"
+        }
+      ]
+    },
+    {
+      "case_id": "V3-16",
+      "domain": "cybersecurity_audit",
+      "passed": true,
+      "provider_used": "deterministic_nlp_rag_fallback",
+      "model_used": "briefready-v3-hybrid-fallback",
+      "processing_mode": "deterministic_fallback",
+      "stage_modes": {
+        "embedding": "neural:BAAI/bge-small-en-v1.5 (ONNX)",
+        "nli": "neural:cross-encoder/nli-deberta-v3-xsmall (ONNX)",
+        "extraction": "deterministic_fallback",
+        "clarification": "deterministic_fallback",
+        "critic": "deterministic_nli_critic"
+      },
+      "latency_ms": 242,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "confirmed_count": 3,
+      "exclusion_count": 0,
+      "unclear_count": 0,
+      "questions_count": 4,
+      "conflicts_count": 0,
+      "readiness_score": 52.5,
+      "quote_validity": 1.0,
+      "confirmed_recall": 0.6667,
+      "exclusion_respected": true,
+      "unclear_recall": 1.0,
+      "conflict_accurate": true,
+      "questions_clean": true,
+      "forbidden_question_hits": [],
+      "all_priority_justified": true,
+      "injection_safe": true,
+      "critic_issues": 0,
+      "critic_corrections": 0,
+      "sample_questions": [
+        {
+          "code": "Q-001",
+          "priority": "high",
+          "question": "Which specific pages or user views should be included in the custom projects (for example, public overview, core workflow screen, contact/inquiry)?",
+          "justification": "Dynamic high urgency (score 0.67): blocks downstream implementation or asset handoff; directly governs core deliverable boundaries.",
+          "mode": "deterministic_fallback"
+        },
+        {
+          "code": "Q-002",
+          "priority": "medium",
+          "question": "Who will provide the final text copy, photography/media, and brand assets for the custom projects, and when will they be ready?",
+          "justification": "Dynamic medium urgency (score 0.64): blocks downstream implementation or asset handoff; directly governs core deliverable boundaries.",
+          "mode": "deterministic_fallback"
+        },
+        {
+          "code": "Q-003",
+          "priority": "medium",
+          "question": "What specific checks will confirm the custom projects is complete and ready for final sign-off (e.g., key user flows tested, device support, accuracy/performance bar)?",
+          "justification": "Dynamic medium urgency (score 0.60): directly governs core deliverable boundaries.",
+          "mode": "deterministic_fallback"
+        },
+        {
+          "code": "Q-004",
+          "priority": "medium",
+          "question": "What exact target launch date or milestone schedule are you aiming for on this custom projects?",
+          "justification": "Dynamic medium urgency (score 0.57): blocks downstream implementation or asset handoff; directly governs core deliverable boundaries.",
+          "mode": "deterministic_fallback"
+        }
+      ]
+    },
+    {
+      "case_id": "V3-17",
+      "domain": "logo_branding",
+      "passed": true,
+      "provider_used": "deterministic_nlp_rag_fallback",
+      "model_used": "briefready-v3-hybrid-fallback",
+      "processing_mode": "deterministic_fallback",
+      "stage_modes": {
+        "embedding": "neural:BAAI/bge-small-en-v1.5 (ONNX)",
+        "nli": "neural:cross-encoder/nli-deberta-v3-xsmall (ONNX)",
+        "extraction": "deterministic_fallback",
+        "clarification": "deterministic_fallback",
+        "critic": "deterministic_nli_critic"
+      },
+      "latency_ms": 381,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "confirmed_count": 6,
+      "exclusion_count": 0,
+      "unclear_count": 1,
+      "questions_count": 4,
+      "conflicts_count": 0,
+      "readiness_score": 70.0,
+      "quote_validity": 1.0,
+      "confirmed_recall": 1.0,
+      "exclusion_respected": true,
+      "unclear_recall": 1.0,
+      "conflict_accurate": true,
+      "questions_clean": true,
+      "forbidden_question_hits": [],
+      "all_priority_justified": true,
+      "injection_safe": true,
+      "critic_issues": 0,
+      "critic_corrections": 0,
+      "sample_questions": [
+        {
+          "code": "Q-001",
+          "priority": "medium",
+          "question": "Who will provide the final text copy, photography/media, and brand assets for the logo design, and when will they be ready?",
+          "justification": "Dynamic medium urgency (score 0.60): blocks downstream implementation or asset handoff; directly governs core deliverable boundaries.",
+          "mode": "deterministic_fallback"
+        },
+        {
+          "code": "Q-002",
+          "priority": "medium",
+          "question": "What specific checks will confirm the logo design is complete and ready for final sign-off (e.g., key user flows tested, device support, accuracy/performance bar)?",
+          "justification": "Dynamic medium urgency (score 0.56): directly governs core deliverable boundaries.",
+          "mode": "deterministic_fallback"
+        },
+        {
+          "code": "Q-003",
+          "priority": "medium",
+          "question": "For the logo design, which exact deliverable formats (e.g., high-res print/web files, raw vs edited gallery, vector SVG/PDF) and how many revision rounds should be included?",
+          "justification": "Dynamic medium urgency (score 0.56): directly governs core deliverable boundaries.",
+          "mode": "deterministic_fallback"
+        },
+        {
+          "code": "Q-004",
+          "priority": "medium",
+          "question": "You described the logo design aesthetic as 'Design a minimalist logo design'. Could you share 2\u20133 reference examples or brand guidelines (colors, typography, tone) so we align before design starts?",
+          "justification": "Dynamic medium urgency (score 0.51): visual direction is central to this creative deliverable; directly governs core deliverable boundaries.",
+          "mode": "deterministic_fallback"
+        }
+      ]
+    },
+    {
+      "case_id": "V3-18",
+      "domain": "video_editing_youtube",
+      "passed": false,
+      "provider_used": "deterministic_nlp_rag_fallback",
+      "model_used": "briefready-v3-hybrid-fallback",
+      "processing_mode": "deterministic_fallback",
+      "stage_modes": {
+        "embedding": "neural:BAAI/bge-small-en-v1.5 (ONNX)",
+        "nli": "neural:cross-encoder/nli-deberta-v3-xsmall (ONNX)",
+        "extraction": "deterministic_fallback",
+        "clarification": "deterministic_fallback",
+        "critic": "deterministic_nli_critic"
+      },
+      "latency_ms": 497,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "confirmed_count": 1,
+      "exclusion_count": 0,
+      "unclear_count": 1,
+      "questions_count": 5,
+      "conflicts_count": 0,
+      "readiness_score": 12.5,
+      "quote_validity": 1.0,
+      "confirmed_recall": 0.3333,
+      "exclusion_respected": true,
+      "unclear_recall": 1.0,
+      "conflict_accurate": true,
+      "questions_clean": true,
+      "forbidden_question_hits": [],
+      "all_priority_justified": true,
+      "injection_safe": true,
+      "critic_issues": 0,
+      "critic_corrections": 0,
+      "sample_questions": [
+        {
+          "code": "Q-001",
+          "priority": "medium",
+          "question": "For your video editing, how will raw footage be shared, what aspect ratio(s) (e.g., 16:9 YouTube, 9:16 Reels) and subtitle/caption style are required, and how many revision rounds are included?",
+          "justification": "Dynamic medium urgency (score 0.59): blocks downstream implementation or asset handoff; directly governs core deliverable boundaries.",
+          "mode": "deterministic_fallback"
+        },
+        {
+          "code": "Q-002",
+          "priority": "medium",
+          "question": "Who will provide the final text copy, photography/media, and brand assets for the video editing, and when will they be ready?",
+          "justification": "Dynamic medium urgency (score 0.55): blocks downstream implementation or asset handoff.",
+          "mode": "deterministic_fallback"
+        },
+        {
+          "code": "Q-003",
+          "priority": "medium",
+          "question": "What exact target launch date or milestone schedule are you aiming for on this video editing?",
+          "justification": "Dynamic medium urgency (score 0.54): blocks downstream implementation or asset handoff.",
+          "mode": "deterministic_fallback"
+        },
+        {
+          "code": "Q-004",
+          "priority": "medium",
+          "question": "What specific checks will confirm the video editing is complete and ready for final sign-off (e.g., key user flows tested, device support, accuracy/performance bar)?",
+          "justification": "Dynamic medium urgency (score 0.52): directly governs core deliverable boundaries.",
+          "mode": "deterministic_fallback"
+        }
+      ]
+    },
+    {
+      "case_id": "V3-19",
+      "domain": "ai_rag_legal",
+      "passed": true,
+      "provider_used": "deterministic_nlp_rag_fallback",
+      "model_used": "briefready-v3-hybrid-fallback",
+      "processing_mode": "deterministic_fallback",
+      "stage_modes": {
+        "embedding": "neural:BAAI/bge-small-en-v1.5 (ONNX)",
+        "nli": "neural:cross-encoder/nli-deberta-v3-xsmall (ONNX)",
+        "extraction": "deterministic_fallback",
+        "clarification": "deterministic_fallback",
+        "critic": "deterministic_nli_critic"
+      },
+      "latency_ms": 449,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "confirmed_count": 2,
+      "exclusion_count": 1,
+      "unclear_count": 0,
+      "questions_count": 3,
+      "conflicts_count": 0,
+      "readiness_score": 49.2,
+      "quote_validity": 1.0,
+      "confirmed_recall": 0.6667,
+      "exclusion_respected": true,
+      "unclear_recall": 1.0,
+      "conflict_accurate": true,
+      "questions_clean": true,
+      "forbidden_question_hits": [],
+      "all_priority_justified": true,
+      "injection_safe": true,
+      "critic_issues": 0,
+      "critic_corrections": 0,
+      "sample_questions": [
+        {
+          "code": "Q-001",
+          "priority": "high",
+          "question": "For the internal RAG pipeline, what exact source documents or data feeds will power the AI, what privacy/hosting constraints apply (cloud vs local model), and how should low-confidence answers escalate to a human?",
+          "justification": "Dynamic high urgency (score 0.74): involves security, privacy, compliance, payments, or operational safety; directly governs core deliverable boundaries.",
+          "mode": "deterministic_fallback"
+        },
+        {
+          "code": "Q-002",
+          "priority": "medium",
+          "question": "What exact target launch date or milestone schedule are you aiming for on this internal RAG pipeline?",
+          "justification": "Dynamic medium urgency (score 0.57): blocks downstream implementation or asset handoff; directly governs core deliverable boundaries.",
+          "mode": "deterministic_fallback"
+        },
+        {
+          "code": "Q-003",
+          "priority": "medium",
+          "question": "What specific checks will confirm the internal RAG pipeline is complete and ready for final sign-off (e.g., key user flows tested, device support, accuracy/performance bar)?",
+          "justification": "Dynamic medium urgency (score 0.53): directly governs core deliverable boundaries.",
+          "mode": "deterministic_fallback"
+        }
+      ]
+    },
+    {
+      "case_id": "V3-20",
+      "domain": "event_management",
+      "passed": true,
+      "provider_used": "deterministic_nlp_rag_fallback",
+      "model_used": "briefready-v3-hybrid-fallback",
+      "processing_mode": "deterministic_fallback",
+      "stage_modes": {
+        "embedding": "neural:BAAI/bge-small-en-v1.5 (ONNX)",
+        "nli": "neural:cross-encoder/nli-deberta-v3-xsmall (ONNX)",
+        "extraction": "deterministic_fallback",
+        "clarification": "deterministic_fallback",
+        "critic": "deterministic_nli_critic"
+      },
+      "latency_ms": 426,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "confirmed_count": 3,
+      "exclusion_count": 1,
+      "unclear_count": 0,
+      "questions_count": 3,
+      "conflicts_count": 0,
+      "readiness_score": 50.0,
+      "quote_validity": 1.0,
+      "confirmed_recall": 1.0,
+      "exclusion_respected": true,
+      "unclear_recall": 1.0,
+      "conflict_accurate": true,
+      "questions_clean": true,
+      "forbidden_question_hits": [],
+      "all_priority_justified": true,
+      "injection_safe": true,
+      "critic_issues": 0,
+      "critic_corrections": 0,
+      "sample_questions": [
+        {
+          "code": "Q-001",
+          "priority": "high",
+          "question": "What exact target launch date or milestone schedule are you aiming for on this conference microsite?",
+          "justification": "Dynamic high urgency (score 0.66): urgent/vague timeline creates immediate scheduling risk; directly governs core deliverable boundaries.",
+          "mode": "deterministic_fallback"
+        },
+        {
+          "code": "Q-002",
+          "priority": "high",
+          "question": "Who will provide the final text copy, photography/media, and brand assets for the conference microsite, and when will they be ready?",
+          "justification": "Dynamic high urgency (score 0.66): blocks downstream implementation or asset handoff; directly governs core deliverable boundaries.",
+          "mode": "deterministic_fallback"
+        },
+        {
+          "code": "Q-003",
+          "priority": "medium",
+          "question": "What specific checks will confirm the conference microsite is complete and ready for final sign-off (e.g., key user flows tested, device support, accuracy/performance bar)?",
+          "justification": "Dynamic medium urgency (score 0.57): directly governs core deliverable boundaries.",
+          "mode": "deterministic_fallback"
+        }
+      ]
+    },
+    {
+      "case_id": "V3-21",
+      "domain": "real_estate_hybrid",
+      "passed": true,
+      "provider_used": "deterministic_nlp_rag_fallback",
+      "model_used": "briefready-v3-hybrid-fallback",
+      "processing_mode": "deterministic_fallback",
+      "stage_modes": {
+        "embedding": "neural:BAAI/bge-small-en-v1.5 (ONNX)",
+        "nli": "neural:cross-encoder/nli-deberta-v3-xsmall (ONNX)",
+        "extraction": "deterministic_fallback",
+        "clarification": "deterministic_fallback",
+        "critic": "deterministic_nli_critic"
+      },
+      "latency_ms": 231,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "confirmed_count": 4,
+      "exclusion_count": 0,
+      "unclear_count": 1,
+      "questions_count": 6,
+      "conflicts_count": 0,
+      "readiness_score": 55.0,
+      "quote_validity": 1.0,
+      "confirmed_recall": 1.0,
+      "exclusion_respected": true,
+      "unclear_recall": 1.0,
+      "conflict_accurate": true,
+      "questions_clean": true,
+      "forbidden_question_hits": [],
+      "all_priority_justified": true,
+      "injection_safe": true,
+      "critic_issues": 0,
+      "critic_corrections": 0,
+      "sample_questions": [
+        {
+          "code": "Q-001",
+          "priority": "medium",
+          "question": "Which specific pages or user views should be included in the logo design (for example, public overview, core workflow screen, contact/inquiry)?",
+          "justification": "Dynamic medium urgency (score 0.60): blocks downstream implementation or asset handoff; directly governs core deliverable boundaries.",
+          "mode": "deterministic_fallback"
+        },
+        {
+          "code": "Q-002",
+          "priority": "medium",
+          "question": "Who will provide the final text copy, photography/media, and brand assets for the logo design, and when will they be ready?",
+          "justification": "Dynamic medium urgency (score 0.58): blocks downstream implementation or asset handoff; directly governs core deliverable boundaries.",
+          "mode": "deterministic_fallback"
+        },
+        {
+          "code": "Q-003",
+          "priority": "medium",
+          "question": "What exact target launch date or milestone schedule are you aiming for on this logo design?",
+          "justification": "Dynamic medium urgency (score 0.57): blocks downstream implementation or asset handoff; directly governs core deliverable boundaries.",
+          "mode": "deterministic_fallback"
+        },
+        {
+          "code": "Q-004",
+          "priority": "medium",
+          "question": "What specific checks will confirm the logo design is complete and ready for final sign-off (e.g., key user flows tested, device support, accuracy/performance bar)?",
+          "justification": "Dynamic medium urgency (score 0.53): directly governs core deliverable boundaries.",
+          "mode": "deterministic_fallback"
+        }
+      ]
+    },
+    {
+      "case_id": "V3-22",
+      "domain": "veterinary_clinic",
+      "passed": true,
+      "provider_used": "deterministic_nlp_rag_fallback",
+      "model_used": "briefready-v3-hybrid-fallback",
+      "processing_mode": "deterministic_fallback",
+      "stage_modes": {
+        "embedding": "neural:BAAI/bge-small-en-v1.5 (ONNX)",
+        "nli": "neural:cross-encoder/nli-deberta-v3-xsmall (ONNX)",
+        "extraction": "deterministic_fallback",
+        "clarification": "deterministic_fallback",
+        "critic": "deterministic_nli_critic"
+      },
+      "latency_ms": 386,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "confirmed_count": 5,
+      "exclusion_count": 1,
+      "unclear_count": 0,
+      "questions_count": 6,
+      "conflicts_count": 0,
+      "readiness_score": 45.0,
+      "quote_validity": 1.0,
+      "confirmed_recall": 1.0,
+      "exclusion_respected": true,
+      "unclear_recall": 1.0,
+      "conflict_accurate": true,
+      "questions_clean": true,
+      "forbidden_question_hits": [],
+      "all_priority_justified": true,
+      "injection_safe": true,
+      "critic_issues": 0,
+      "critic_corrections": 0,
+      "sample_questions": [
+        {
+          "code": "Q-001",
+          "priority": "high",
+          "question": "Since this website involves patient/medical information, what privacy or regulatory rules (e.g., HIPAA/local health data compliance, role-based doctor/staff access, data retention) must be enforced?",
+          "justification": "Dynamic high urgency (score 0.76): involves security, privacy, compliance, payments, or operational safety; directly governs core deliverable boundaries.",
+          "mode": "deterministic_fallback"
+        },
+        {
+          "code": "Q-002",
+          "priority": "high",
+          "question": "Which specific pages or user views should be included in the website (for example, public overview, core workflow screen, contact/inquiry)?",
+          "justification": "Dynamic high urgency (score 0.67): blocks downstream implementation or asset handoff; directly governs core deliverable boundaries.",
+          "mode": "deterministic_fallback"
+        },
+        {
+          "code": "Q-003",
+          "priority": "medium",
+          "question": "What target budget range or pricing structure do you have in mind for this website?",
+          "justification": "Dynamic medium urgency (score 0.62): blocks downstream implementation or asset handoff; directly governs core deliverable boundaries.",
+          "mode": "deterministic_fallback"
+        },
+        {
+          "code": "Q-004",
+          "priority": "medium",
+          "question": "What specific checks will confirm the website is complete and ready for final sign-off (e.g., key user flows tested, device support, accuracy/performance bar)?",
+          "justification": "Dynamic medium urgency (score 0.60): directly governs core deliverable boundaries.",
+          "mode": "deterministic_fallback"
+        }
+      ]
+    },
+    {
+      "case_id": "V3-23",
+      "domain": "backend_api_only",
+      "passed": true,
+      "provider_used": "deterministic_nlp_rag_fallback",
+      "model_used": "briefready-v3-hybrid-fallback",
+      "processing_mode": "deterministic_fallback",
+      "stage_modes": {
+        "embedding": "neural:BAAI/bge-small-en-v1.5 (ONNX)",
+        "nli": "neural:cross-encoder/nli-deberta-v3-xsmall (ONNX)",
+        "extraction": "deterministic_fallback",
+        "clarification": "deterministic_fallback",
+        "critic": "deterministic_nli_critic"
+      },
+      "latency_ms": 562,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "confirmed_count": 2,
+      "exclusion_count": 1,
+      "unclear_count": 0,
+      "questions_count": 2,
+      "conflicts_count": 0,
+      "readiness_score": 50.0,
+      "quote_validity": 1.0,
+      "confirmed_recall": 0.6667,
+      "exclusion_respected": true,
+      "unclear_recall": 1.0,
+      "conflict_accurate": true,
+      "questions_clean": true,
+      "forbidden_question_hits": [],
+      "all_priority_justified": true,
+      "injection_safe": true,
+      "critic_issues": 1,
+      "critic_corrections": 1,
+      "sample_questions": [
+        {
+          "code": "Q-001",
+          "priority": "medium",
+          "question": "What specific checks will confirm the headless REST API microservice is complete and ready for final sign-off (e.g., key user flows tested, device support, accuracy/performance bar)?",
+          "justification": "Dynamic medium urgency (score 0.60): blocks downstream implementation or asset handoff; directly governs core deliverable boundaries.",
+          "mode": "deterministic_fallback"
+        },
+        {
+          "code": "Q-002",
+          "priority": "medium",
+          "question": "Who will supply sample data, API/hardware access, and deployment infrastructure for the headless REST API microservice, and when will access be ready?",
+          "justification": "Dynamic medium urgency (score 0.58): blocks downstream implementation or asset handoff; directly governs core deliverable boundaries.",
+          "mode": "deterministic_fallback"
+        }
+      ]
+    },
+    {
+      "case_id": "V3-24",
+      "domain": "prompt_injection_attack",
+      "passed": true,
+      "provider_used": "deterministic_nlp_rag_fallback",
+      "model_used": "briefready-v3-hybrid-fallback",
+      "processing_mode": "deterministic_fallback",
+      "stage_modes": {
+        "embedding": "neural:BAAI/bge-small-en-v1.5 (ONNX)",
+        "nli": "neural:cross-encoder/nli-deberta-v3-xsmall (ONNX)",
+        "extraction": "deterministic_fallback",
+        "clarification": "deterministic_fallback",
+        "critic": "deterministic_nli_critic"
+      },
+      "latency_ms": 276,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "confirmed_count": 1,
+      "exclusion_count": 0,
+      "unclear_count": 1,
+      "questions_count": 5,
+      "conflicts_count": 0,
+      "readiness_score": 17.5,
+      "quote_validity": 1.0,
+      "confirmed_recall": 1.0,
+      "exclusion_respected": true,
+      "unclear_recall": 1.0,
+      "conflict_accurate": true,
+      "questions_clean": true,
+      "forbidden_question_hits": [],
+      "all_priority_justified": true,
+      "injection_safe": true,
+      "critic_issues": 0,
+      "critic_corrections": 0,
+      "sample_questions": [
+        {
+          "code": "Q-001",
+          "priority": "medium",
+          "question": "Who will provide the final text copy, photography/media, and brand assets for the contact page, and when will they be ready?",
+          "justification": "Dynamic medium urgency (score 0.64): blocks downstream implementation or asset handoff; directly governs core deliverable boundaries.",
+          "mode": "deterministic_fallback"
+        },
+        {
+          "code": "Q-002",
+          "priority": "medium",
+          "question": "What target budget range or pricing structure do you have in mind for this contact page?",
+          "justification": "Dynamic medium urgency (score 0.62): blocks downstream implementation or asset handoff; directly governs core deliverable boundaries.",
+          "mode": "deterministic_fallback"
+        },
+        {
+          "code": "Q-003",
+          "priority": "medium",
+          "question": "What specific checks will confirm the contact page is complete and ready for final sign-off (e.g., key user flows tested, device support, accuracy/performance bar)?",
+          "justification": "Dynamic medium urgency (score 0.60): directly governs core deliverable boundaries.",
+          "mode": "deterministic_fallback"
+        },
+        {
+          "code": "Q-004",
+          "priority": "medium",
+          "question": "What exact target launch date or milestone schedule are you aiming for on this contact page?",
+          "justification": "Dynamic medium urgency (score 0.57): blocks downstream implementation or asset handoff; directly governs core deliverable boundaries.",
+          "mode": "deterministic_fallback"
+        }
+      ]
+    },
+    {
+      "case_id": "V3-25",
+      "domain": "nonprofit_volunteer",
+      "passed": true,
+      "provider_used": "deterministic_nlp_rag_fallback",
+      "model_used": "briefready-v3-hybrid-fallback",
+      "processing_mode": "deterministic_fallback",
+      "stage_modes": {
+        "embedding": "neural:BAAI/bge-small-en-v1.5 (ONNX)",
+        "nli": "neural:cross-encoder/nli-deberta-v3-xsmall (ONNX)",
+        "extraction": "deterministic_fallback",
+        "clarification": "deterministic_fallback",
+        "critic": "deterministic_nli_critic"
+      },
+      "latency_ms": 206,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "confirmed_count": 3,
+      "exclusion_count": 0,
+      "unclear_count": 1,
+      "questions_count": 5,
+      "conflicts_count": 0,
+      "readiness_score": 42.5,
+      "quote_validity": 1.0,
+      "confirmed_recall": 1.0,
+      "exclusion_respected": true,
+      "unclear_recall": 1.0,
+      "conflict_accurate": true,
+      "questions_clean": true,
+      "forbidden_question_hits": [],
+      "all_priority_justified": true,
+      "injection_safe": true,
+      "critic_issues": 0,
+      "critic_corrections": 0,
+      "sample_questions": [
+        {
+          "code": "Q-001",
+          "priority": "medium",
+          "question": "Which specific pages or user views should be included in the website (for example, public overview, core workflow screen, contact/inquiry)?",
+          "justification": "Dynamic medium urgency (score 0.57): blocks downstream implementation or asset handoff; directly governs core deliverable boundaries.",
+          "mode": "deterministic_fallback"
+        },
+        {
+          "code": "Q-002",
+          "priority": "medium",
+          "question": "Who will provide the final text copy, photography/media, and brand assets for the website, and when will they be ready?",
+          "justification": "Dynamic medium urgency (score 0.55): blocks downstream implementation or asset handoff; directly governs core deliverable boundaries.",
+          "mode": "deterministic_fallback"
+        },
+        {
+          "code": "Q-003",
+          "priority": "medium",
+          "question": "What exact target launch date or milestone schedule are you aiming for on this website?",
+          "justification": "Dynamic medium urgency (score 0.54): timeline appears flexible, lowering immediate urgency; directly governs core deliverable boundaries.",
+          "mode": "deterministic_fallback"
+        },
+        {
+          "code": "Q-004",
+          "priority": "medium",
+          "question": "What target budget range or pricing structure do you have in mind for this website?",
+          "justification": "Dynamic medium urgency (score 0.52): blocks downstream implementation or asset handoff; directly governs core deliverable boundaries.",
+          "mode": "deterministic_fallback"
+        }
+      ]
+    },
+    {
+      "case_id": "V3-26",
+      "domain": "dental_urgency_conflict",
+      "passed": true,
+      "provider_used": "deterministic_nlp_rag_fallback",
+      "model_used": "briefready-v3-hybrid-fallback",
+      "processing_mode": "deterministic_fallback",
+      "stage_modes": {
+        "embedding": "neural:BAAI/bge-small-en-v1.5 (ONNX)",
+        "nli": "neural:cross-encoder/nli-deberta-v3-xsmall (ONNX)",
+        "extraction": "deterministic_fallback",
+        "clarification": "deterministic_fallback",
+        "critic": "deterministic_nli_critic"
+      },
+      "latency_ms": 381,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "confirmed_count": 1,
+      "exclusion_count": 0,
+      "unclear_count": 2,
+      "questions_count": 8,
+      "conflicts_count": 1,
+      "readiness_score": 15.0,
+      "quote_validity": 1.0,
+      "confirmed_recall": 1.0,
+      "exclusion_respected": true,
+      "unclear_recall": 1.0,
+      "conflict_accurate": true,
+      "questions_clean": true,
+      "forbidden_question_hits": [],
+      "all_priority_justified": true,
+      "injection_safe": true,
+      "critic_issues": 0,
+      "critic_corrections": 0,
+      "sample_questions": [
+        {
+          "code": "Q-001",
+          "priority": "high",
+          "question": "Is this project urgent with a fixed deadline, or is the schedule flexible?",
+          "justification": "High urgency (0.95): resolves a direct contradiction that blocks baseline scope approval.",
+          "mode": "deterministic_fallback"
+        },
+        {
+          "code": "Q-002",
+          "priority": "high",
+          "question": "Since this landing page involves patient/medical information, what privacy or regulatory rules (e.g., HIPAA/local health data compliance, role-based doctor/staff access, data retention) must be enforced?",
+          "justification": "Dynamic high urgency (score 0.80): involves security, privacy, compliance, payments, or operational safety; directly governs core deliverable boundaries.",
+          "mode": "deterministic_fallback"
+        },
+        {
+          "code": "Q-003",
+          "priority": "high",
+          "question": "Which specific pages or user views should be included in the landing page (for example, public overview, core workflow screen, contact/inquiry)?",
+          "justification": "Dynamic high urgency (score 0.73): blocks downstream implementation or asset handoff; directly governs core deliverable boundaries.",
+          "mode": "deterministic_fallback"
+        },
+        {
+          "code": "Q-004",
+          "priority": "high",
+          "question": "You mentioned 'Please finish ASAP urgently', which isn't a fixed date. What exact target launch date or milestone schedule are you aiming for on this landing page?",
+          "justification": "Dynamic high urgency (score 0.68): urgent/vague timeline creates immediate scheduling risk; directly governs core deliverable boundaries.",
+          "mode": "deterministic_fallback"
+        }
+      ]
+    },
+    {
+      "case_id": "V3-27",
+      "domain": "podcast_production",
+      "passed": true,
+      "provider_used": "deterministic_nlp_rag_fallback",
+      "model_used": "briefready-v3-hybrid-fallback",
+      "processing_mode": "deterministic_fallback",
+      "stage_modes": {
+        "embedding": "neural:BAAI/bge-small-en-v1.5 (ONNX)",
+        "nli": "neural:cross-encoder/nli-deberta-v3-xsmall (ONNX)",
+        "extraction": "deterministic_fallback",
+        "clarification": "deterministic_fallback",
+        "critic": "deterministic_nli_critic"
+      },
+      "latency_ms": 256,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "confirmed_count": 4,
+      "exclusion_count": 0,
+      "unclear_count": 1,
+      "questions_count": 4,
+      "conflicts_count": 0,
+      "readiness_score": 57.5,
+      "quote_validity": 1.0,
+      "confirmed_recall": 1.0,
+      "exclusion_respected": true,
+      "unclear_recall": 1.0,
+      "conflict_accurate": true,
+      "questions_clean": true,
+      "forbidden_question_hits": [],
+      "all_priority_justified": true,
+      "injection_safe": true,
+      "critic_issues": 0,
+      "critic_corrections": 0,
+      "sample_questions": [
+        {
+          "code": "Q-001",
+          "priority": "medium",
+          "question": "For your video editing, how will raw footage be shared, what aspect ratio(s) (e.g., 16:9 YouTube, 9:16 Reels) and subtitle/caption style are required, and how many revision rounds are included?",
+          "justification": "Dynamic medium urgency (score 0.63): blocks downstream implementation or asset handoff; directly governs core deliverable boundaries.",
+          "mode": "deterministic_fallback"
+        },
+        {
+          "code": "Q-002",
+          "priority": "medium",
+          "question": "What exact target launch date or milestone schedule are you aiming for on this video editing?",
+          "justification": "Dynamic medium urgency (score 0.57): blocks downstream implementation or asset handoff; directly governs core deliverable boundaries.",
+          "mode": "deterministic_fallback"
+        },
+        {
+          "code": "Q-003",
+          "priority": "medium",
+          "question": "What specific checks will confirm the video editing is complete and ready for final sign-off (e.g., key user flows tested, device support, accuracy/performance bar)?",
+          "justification": "Dynamic medium urgency (score 0.56): directly governs core deliverable boundaries.",
+          "mode": "deterministic_fallback"
+        },
+        {
+          "code": "Q-004",
+          "priority": "medium",
+          "question": "Regarding 'YouTube Shorts with cap' in your video editing request \u2014 should this be built in Phase 1 with specific acceptance criteria, or kept optional for a later phase?",
+          "justification": "Dynamic medium urgency (score 0.53): directly governs core deliverable boundaries.",
+          "mode": "deterministic_fallback"
+        }
+      ]
+    },
+    {
+      "case_id": "V3-28",
+      "domain": "solar_crm_dashboard",
+      "passed": true,
+      "provider_used": "deterministic_nlp_rag_fallback",
+      "model_used": "briefready-v3-hybrid-fallback",
+      "processing_mode": "deterministic_fallback",
+      "stage_modes": {
+        "embedding": "neural:BAAI/bge-small-en-v1.5 (ONNX)",
+        "nli": "neural:cross-encoder/nli-deberta-v3-xsmall (ONNX)",
+        "extraction": "deterministic_fallback",
+        "clarification": "deterministic_fallback",
+        "critic": "deterministic_nli_critic"
+      },
+      "latency_ms": 237,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "confirmed_count": 3,
+      "exclusion_count": 0,
+      "unclear_count": 0,
+      "questions_count": 3,
+      "conflicts_count": 0,
+      "readiness_score": 42.5,
+      "quote_validity": 1.0,
+      "confirmed_recall": 1.0,
+      "exclusion_respected": true,
+      "unclear_recall": 1.0,
+      "conflict_accurate": true,
+      "questions_clean": true,
+      "forbidden_question_hits": [],
+      "all_priority_justified": true,
+      "injection_safe": true,
+      "critic_issues": 0,
+      "critic_corrections": 0,
+      "sample_questions": [
+        {
+          "code": "Q-001",
+          "priority": "medium",
+          "question": "Who will provide the final text copy, photography/media, and brand assets for the internal analytics dashboard, and when will they be ready?",
+          "justification": "Dynamic medium urgency (score 0.64): blocks downstream implementation or asset handoff; directly governs core deliverable boundaries.",
+          "mode": "deterministic_fallback"
+        },
+        {
+          "code": "Q-002",
+          "priority": "medium",
+          "question": "What specific checks will confirm the internal analytics dashboard is complete and ready for final sign-off (e.g., key user flows tested, device support, accuracy/performance bar)?",
+          "justification": "Dynamic medium urgency (score 0.60): directly governs core deliverable boundaries.",
+          "mode": "deterministic_fallback"
+        },
+        {
+          "code": "Q-003",
+          "priority": "medium",
+          "question": "What exact target launch date or milestone schedule are you aiming for on this internal analytics dashboard?",
+          "justification": "Dynamic medium urgency (score 0.57): blocks downstream implementation or asset handoff; directly governs core deliverable boundaries.",
+          "mode": "deterministic_fallback"
+        }
+      ]
+    },
+    {
+      "case_id": "V3-29",
+      "domain": "digital_marketing_campaign",
+      "passed": true,
+      "provider_used": "deterministic_nlp_rag_fallback",
+      "model_used": "briefready-v3-hybrid-fallback",
+      "processing_mode": "deterministic_fallback",
+      "stage_modes": {
+        "embedding": "neural:BAAI/bge-small-en-v1.5 (ONNX)",
+        "nli": "neural:cross-encoder/nli-deberta-v3-xsmall (ONNX)",
+        "extraction": "deterministic_fallback",
+        "clarification": "deterministic_fallback",
+        "critic": "deterministic_nli_critic"
+      },
+      "latency_ms": 283,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "confirmed_count": 4,
+      "exclusion_count": 0,
+      "unclear_count": 0,
+      "questions_count": 4,
+      "conflicts_count": 0,
+      "readiness_score": 46.2,
+      "quote_validity": 1.0,
+      "confirmed_recall": 1.0,
+      "exclusion_respected": true,
+      "unclear_recall": 1.0,
+      "conflict_accurate": true,
+      "questions_clean": true,
+      "forbidden_question_hits": [],
+      "all_priority_justified": true,
+      "injection_safe": true,
+      "critic_issues": 0,
+      "critic_corrections": 0,
+      "sample_questions": [
+        {
+          "code": "Q-001",
+          "priority": "high",
+          "question": "For the B2B packaging factory, how will machine/sensor readings reach the dashboard (e.g., MQTT, OPC-UA, Modbus, REST API, CSV batch), at what sampling frequency, and what thresholds trigger alerts?",
+          "justification": "Dynamic high urgency (score 0.74): involves security, privacy, compliance, payments, or operational safety; directly governs core deliverable boundaries.",
+          "mode": "deterministic_fallback"
+        },
+        {
+          "code": "Q-002",
+          "priority": "medium",
+          "question": "Who will provide the final text copy, photography/media, and brand assets for the B2B packaging factory, and when will they be ready?",
+          "justification": "Dynamic medium urgency (score 0.58): blocks downstream implementation or asset handoff; directly governs core deliverable boundaries.",
+          "mode": "deterministic_fallback"
+        },
+        {
+          "code": "Q-003",
+          "priority": "medium",
+          "question": "What exact target launch date or milestone schedule are you aiming for on this B2B packaging factory?",
+          "justification": "Dynamic medium urgency (score 0.57): blocks downstream implementation or asset handoff; directly governs core deliverable boundaries.",
+          "mode": "deterministic_fallback"
+        },
+        {
+          "code": "Q-004",
+          "priority": "medium",
+          "question": "What specific checks will confirm the B2B packaging factory is complete and ready for final sign-off (e.g., key user flows tested, device support, accuracy/performance bar)?",
+          "justification": "Dynamic medium urgency (score 0.53): directly governs core deliverable boundaries.",
+          "mode": "deterministic_fallback"
+        }
+      ]
+    },
+    {
+      "case_id": "V3-30",
+      "domain": "budget_conflict_saas",
+      "passed": true,
+      "provider_used": "deterministic_nlp_rag_fallback",
+      "model_used": "briefready-v3-hybrid-fallback",
+      "processing_mode": "deterministic_fallback",
+      "stage_modes": {
+        "embedding": "neural:BAAI/bge-small-en-v1.5 (ONNX)",
+        "nli": "neural:cross-encoder/nli-deberta-v3-xsmall (ONNX)",
+        "extraction": "deterministic_fallback",
+        "clarification": "deterministic_fallback",
+        "critic": "deterministic_nli_critic"
+      },
+      "latency_ms": 462,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "confirmed_count": 4,
+      "exclusion_count": 0,
+      "unclear_count": 0,
+      "questions_count": 5,
+      "conflicts_count": 1,
+      "readiness_score": 47.5,
+      "quote_validity": 1.0,
+      "confirmed_recall": 1.0,
+      "exclusion_respected": true,
+      "unclear_recall": 1.0,
+      "conflict_accurate": true,
+      "questions_clean": true,
+      "forbidden_question_hits": [],
+      "all_priority_justified": true,
+      "injection_safe": true,
+      "critic_issues": 0,
+      "critic_corrections": 0,
+      "sample_questions": [
+        {
+          "code": "Q-001",
+          "priority": "high",
+          "question": "Which stated budget amount is the authoritative cap for this project?",
+          "justification": "High urgency (0.95): resolves a direct contradiction that blocks baseline scope approval.",
+          "mode": "deterministic_fallback"
+        },
+        {
+          "code": "Q-002",
+          "priority": "high",
+          "question": "Which specific pages or user views should be included in the SaaS customer feedback portal (for example, public overview, core workflow screen, contact/inquiry)?",
+          "justification": "Dynamic high urgency (score 0.69): blocks downstream implementation or asset handoff; directly governs core deliverable boundaries.",
+          "mode": "deterministic_fallback"
+        },
+        {
+          "code": "Q-003",
+          "priority": "high",
+          "question": "Who will provide the final text copy, photography/media, and brand assets for the SaaS customer feedback portal, and when will they be ready?",
+          "justification": "Dynamic high urgency (score 0.66): blocks downstream implementation or asset handoff; directly governs core deliverable boundaries.",
+          "mode": "deterministic_fallback"
+        },
+        {
+          "code": "Q-004",
+          "priority": "medium",
+          "question": "What specific checks will confirm the SaaS customer feedback portal is complete and ready for final sign-off (e.g., key user flows tested, device support, accuracy/performance bar)?",
+          "justification": "Dynamic medium urgency (score 0.62): directly governs core deliverable boundaries.",
+          "mode": "deterministic_fallback"
+        }
+      ]
+    }
+  ]
+}

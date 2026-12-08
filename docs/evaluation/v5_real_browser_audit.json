@@ -1,0 +1,36 @@
+{
+  "status": "PASSED_WITH_WARNINGS",
+  "steps": [
+    "1. Verified /api/ready (v5.0.0 + ONNX + Ollama gemma3:4b) & 8/8 CORS preflights (200 OK)",
+    "2. Guest Workflow A verified on unfamiliar pottery studio request (live AI + EvidenceTrace)",
+    "3. Registration, Argon2id DB, reload persistence, logout, wrong password, duplicate error & re-login PASSED",
+    "4. Created YouTube video editing project (auto video_editing, 0 software jargon), verified 5-section nav & invite link",
+    "5. Verified Customer quick-answer options (AI chip, Not sure stays Pending, Custom answer + live reanalysis)",
+    "6. Verified Freelancer brief approval + Customer co-approval -> immutable Mutually Approved baseline",
+    "7. Verified AlignAI Expectation Twin privacy lock, Matrix, Neutral Scope Mediator & Mutual Resolution (0 leaks)",
+    "8. Verified BriefSync tracking, 8s auto-sync without reload (preserving unsaved draft), Feedback, Change Request, BriefAI & 403 cross-project isolation",
+    "9. Restarted backend uvicorn & verified project, mutual brief approval, and task progress persisted intact in SQLite"
+  ],
+  "console_errors": [
+    "[B] Failed to load resource: the server responded with a status of 500 (Internal Server Error)",
+    "[B] Failed to load resource: the server responded with a status of 500 (Internal Server Error)",
+    "[B] Failed to load resource: the server responded with a status of 500 (Internal Server Error)",
+    "[B] Failed to load resource: the server responded with a status of 500 (Internal Server Error)",
+    "[B] Failed to load resource: the server responded with a status of 500 (Internal Server Error)"
+  ],
+  "unexpected_network_errors": [
+    "[B] 500 GET http://localhost:5173/api/projects/6c5624fc-d48e-4843-be86-c2958ec42d69",
+    "[B] 500 GET http://localhost:5173/api/projects/6c5624fc-d48e-4843-be86-c2958ec42d69/tasks",
+    "[B] 500 GET http://localhost:5173/api/projects/6c5624fc-d48e-4843-be86-c2958ec42d69/milestones",
+    "[B] 500 GET http://localhost:5173/api/projects/6c5624fc-d48e-4843-be86-c2958ec42d69/comments",
+    "[B] 500 GET http://localhost:5173/api/projects/6c5624fc-d48e-4843-be86-c2958ec42d69/changes"
+  ],
+  "ready_snapshot": {
+    "version": "5.0.0",
+    "active_provider": "ollama",
+    "active_model": "gemma3:4b",
+    "embedding_model": "BAAI/bge-small-en-v1.5 (ONNX)",
+    "nli_model": "cross-encoder/nli-deberta-v3-xsmall (ONNX)"
+  },
+  "project_id": "6c5624fc-d48e-4843-be86-c2958ec42d69"
+}

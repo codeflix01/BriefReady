@@ -1,0 +1,192 @@
+{
+  "category": "software_development",
+  "label": "Software Development",
+  "keywords": [
+    "software",
+    "saas",
+    "api",
+    "backend",
+    "crm",
+    "erp",
+    "dashboard",
+    "automation",
+    "desktop app",
+    "python",
+    "node",
+    "database",
+    "integration",
+    "portal",
+    "microservices"
+  ],
+  "common_dimensions": [
+    "project_objectives",
+    "functional_requirements",
+    "deliverables_acceptance",
+    "constraints_responsibilities",
+    "timeline",
+    "budget",
+    "design_preferences"
+  ],
+  "important_decisions": [
+    {
+      "id": "sw_users_roles",
+      "title": "User roles, permissions, and authentication",
+      "dimension": "functional_requirements",
+      "critical": true,
+      "patterns": [
+        "role",
+        "admin",
+        "rbac",
+        "permissions",
+        "sso",
+        "login",
+        "multi-tenant",
+        "users"
+      ],
+      "question": "What distinct user roles and permission boundaries must the software enforce?",
+      "simple_question": "Who will use this software and what should each type of user be allowed to see or do?",
+      "reason": "Access control shapes the entire data model and API security architecture.",
+      "options": [
+        "Single user / internal tool",
+        "Admin + standard users",
+        "Multi-role / multi-tenant"
+      ]
+    },
+    {
+      "id": "sw_integrations",
+      "title": "External systems, APIs, and data migration",
+      "dimension": "functional_requirements",
+      "critical": true,
+      "patterns": [
+        "integration",
+        "api",
+        "webhook",
+        "stripe",
+        "salesforce",
+        "csv import",
+        "migration",
+        "legacy"
+      ],
+      "question": "Must the software integrate with existing APIs/databases or migrate legacy data?",
+      "simple_question": "Does this software need to connect to any other tools you already use or import old data?",
+      "reason": "Third-party API quirks and data migrations are major risk drivers.",
+      "options": [
+        "Standalone system",
+        "Integrate with 1-2 tools",
+        "Data migration + multiple integrations"
+      ]
+    },
+    {
+      "id": "sw_deployment",
+      "title": "Hosting environment, source ownership, and handover",
+      "dimension": "constraints_responsibilities",
+      "critical": true,
+      "patterns": [
+        "aws",
+        "azure",
+        "gcp",
+        "docker",
+        "on-premise",
+        "github",
+        "source code",
+        "ci/cd"
+      ],
+      "question": "Where will the software be deployed and what repository/documentation handover is expected?",
+      "simple_question": "Where should the software run (cloud or your own servers) and how should the code be handed over?",
+      "reason": "Infrastructure and DevOps effort varies sharply by target environment.",
+      "options": [
+        "Managed cloud (Render/Vercel/Railway)",
+        "AWS/GCP/Azure + Docker",
+        "On-premise server",
+        "Need recommendation"
+      ]
+    },
+    {
+      "id": "sw_timeline",
+      "title": "Milestone dates and MVP target",
+      "dimension": "timeline",
+      "critical": true,
+      "patterns": [
+        "deadline",
+        "milestone",
+        "mvp",
+        "weeks",
+        "months",
+        "by "
+      ],
+      "question": "What is the target date for an MVP demo and production release?",
+      "simple_question": "When do you need a working first version and final launch?",
+      "reason": "Enables phased delivery and realistic engineering estimation.",
+      "options": [
+        "2-4 weeks (MVP)",
+        "1-3 months",
+        "Phased roadmap"
+      ]
+    },
+    {
+      "id": "sw_budget",
+      "title": "Engineering budget",
+      "dimension": "budget",
+      "critical": true,
+      "patterns": [
+        "budget",
+        "$",
+        "usd",
+        "inr",
+        "rs"
+      ],
+      "question": "What is the budget envelope for initial development and post-launch support?",
+      "simple_question": "What budget range is allocated for building this software?",
+      "reason": "Guides build-vs-buy and architectural trade-offs.",
+      "options": [
+        "$2,000 - $5,000",
+        "$5,000 - $15,000",
+        "$15,000+",
+        "Need technical estimate"
+      ]
+    },
+    {
+      "id": "sw_acceptance",
+      "title": "Testing, performance, and acceptance criteria",
+      "dimension": "deliverables_acceptance",
+      "critical": true,
+      "patterns": [
+        "tests",
+        "acceptance",
+        "sla",
+        "uptime",
+        "security",
+        "gdpr",
+        "hipaa",
+        "sign-off"
+      ],
+      "question": "What automated tests, security requirements, or acceptance scenarios define completion?",
+      "simple_question": "What tests or checks must pass before you sign off on the software?",
+      "reason": "Aligns quality engineering expectations upfront.",
+      "options": [
+        "Core workflow tests + UAT demo",
+        "Full CI test suite + security checklist",
+        "Compliance-specific requirements"
+      ]
+    }
+  ],
+  "ambiguity_examples": [
+    "scalable",
+    "enterprise-grade",
+    "secure",
+    "fast",
+    "seamless",
+    "smart",
+    "automated",
+    "asap"
+  ],
+  "common_contradictions": [
+    "Requiring strict offline/on-prem isolation while mandating cloud SaaS APIs"
+  ],
+  "acceptance_guidance": [
+    "Passing automated test suite, documented API & deployment guide, clean repository handover"
+  ],
+  "typical_dependencies": [
+    "Third-party API credentials required before integration testing"
+  ]
+}

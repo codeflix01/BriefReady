@@ -1,0 +1,52 @@
+# Secrets & environment
+.env
+.env.local
+.env.production
+*.pem
+*.key
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.pytest_cache/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite3
+*.sqlite3-journal
+*.sqlite3-wal
+*.sqlite3-shm
+*.log
+BriefReady_V2_FINAL_DELIVERY/
+
+# Node / Frontend
+node_modules/
+frontend/dist/
+frontend/build/
+frontend/.vite/
+frontend/coverage/
+frontend/playwright-report/
+frontend/test-results/
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Temporary artifacts
+_qa_pages/
+_br_prof_*/
+BriefReady_Final_Delivery/
+
+BriefReady_V3_FINAL_DELIVERY/
+BriefReady_V4_PRODUCTION_FINAL/
+BriefReady_FINAL_ROUND2_DELIVERY/
+BriefReady_V5_FINAL_ROUND2_SUBMISSION/
+_brv4_pdf_*/
+_brv5_pdf_*/
+*.pdf
+*.docx

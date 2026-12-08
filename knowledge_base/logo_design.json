@@ -1,0 +1,158 @@
+{
+  "category": "logo_design",
+  "label": "Logo Design",
+  "keywords": [
+    "logo",
+    "brand mark",
+    "monogram",
+    "wordmark",
+    "emblem",
+    "brand identity",
+    "favicon",
+    "mascot"
+  ],
+  "common_dimensions": [
+    "project_objectives",
+    "functional_requirements",
+    "deliverables_acceptance",
+    "constraints_responsibilities",
+    "timeline",
+    "budget",
+    "design_preferences"
+  ],
+  "important_decisions": [
+    {
+      "id": "logo_style",
+      "title": "Logo type and visual direction",
+      "dimension": "design_preferences",
+      "critical": true,
+      "patterns": [
+        "wordmark",
+        "icon",
+        "monogram",
+        "emblem",
+        "mascot",
+        "minimalist",
+        "vintage",
+        "geometric",
+        "colors"
+      ],
+      "question": "What logo style fits your brand (wordmark, icon + text, monogram, emblem) and are there colors to use or avoid?",
+      "simple_question": "Should the logo be text-only, an icon with text, or initials — and what colors do you prefer?",
+      "reason": "Narrows creative exploration to relevant brand territories.",
+      "options": [
+        "Icon + text",
+        "Text / wordmark only",
+        "Monogram / initials",
+        "Open to concepts"
+      ]
+    },
+    {
+      "id": "logo_usage",
+      "title": "Primary usage contexts and required variations",
+      "dimension": "deliverables_acceptance",
+      "critical": true,
+      "patterns": [
+        "website",
+        "signage",
+        "merch",
+        "embroidery",
+        "favicon",
+        "monochrome",
+        "dark background",
+        "vector",
+        "svg"
+      ],
+      "question": "Where will the logo be used (website, packaging, signage, merchandise), and do you need dark/light and icon-only variants?",
+      "simple_question": "Where will you put the logo (website, shop sign, cups, social media)?",
+      "reason": "Physical printing or tiny favicons constrain fine line detail and color gradients.",
+      "options": [
+        "Digital & social media",
+        "Print, packaging & signage",
+        "All of the above (full vector kit)"
+      ]
+    },
+    {
+      "id": "logo_concepts",
+      "title": "Number of initial concepts and revision rounds",
+      "dimension": "deliverables_acceptance",
+      "critical": true,
+      "patterns": [
+        "concepts",
+        "options",
+        "revisions",
+        "rounds"
+      ],
+      "question": "How many initial logo concepts and revision rounds should be included?",
+      "simple_question": "How many different logo ideas would you like to choose from initially?",
+      "reason": "Prevents unbounded creative iterations.",
+      "options": [
+        "2 concepts + 2 revisions",
+        "3 concepts + 3 revisions",
+        "Full brand identity package"
+      ]
+    },
+    {
+      "id": "logo_deadline",
+      "title": "Target completion date",
+      "dimension": "timeline",
+      "critical": true,
+      "patterns": [
+        "deadline",
+        "by ",
+        "launch",
+        "weeks",
+        "days"
+      ],
+      "question": "When do you need final logo vector files delivered?",
+      "simple_question": "By what date do you need the finished logo?",
+      "reason": "Allows time for concept exploration and feedback.",
+      "options": [
+        "1 week",
+        "2-3 weeks",
+        "Flexible"
+      ]
+    },
+    {
+      "id": "logo_budget",
+      "title": "Budget range",
+      "dimension": "budget",
+      "critical": true,
+      "patterns": [
+        "budget",
+        "$",
+        "usd",
+        "inr",
+        "rs"
+      ],
+      "question": "What budget range is allocated for the logo project?",
+      "simple_question": "What is your budget range for this logo?",
+      "reason": "Aligns scope between a standalone mark vs full brand guidelines.",
+      "options": [
+        "Under $500",
+        "$500 - $1,500",
+        "$1,500+",
+        "Need quote"
+      ]
+    }
+  ],
+  "ambiguity_examples": [
+    "iconic",
+    "timeless",
+    "modern",
+    "memorable",
+    "luxury",
+    "premium",
+    "simple",
+    "asap"
+  ],
+  "common_contradictions": [
+    "Asking for ultra-minimal flat logo while also requesting intricate 3D illustration"
+  ],
+  "acceptance_guidance": [
+    "Delivered in SVG, EPS/PDF vector, transparent PNG (light/dark/monochrome)"
+  ],
+  "typical_dependencies": [
+    "Brand name and tagline must be finalized before typography work"
+  ]
+}

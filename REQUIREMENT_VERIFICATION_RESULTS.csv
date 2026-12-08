@@ -1,0 +1,299 @@
+mode,case_id,domain,req_code,title,requirement_type,status,priority,priority_source,exact_match_verified,semantic_support,verification_label,source_quote
+deterministic_neural_fallback,V3-01,hospitality_cafe,REQ-001,Cafe website,deliverable,confirmed,medium,ai_suggested,True,supported,Evidence verified,a modern website for my cafe
+deterministic_neural_fallback,V3-01,hospitality_cafe,REQ-002,Digital menu viewing,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,see the menu
+deterministic_neural_fallback,V3-01,hospitality_cafe,REQ-003,Table booking functionality,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,reserve tables
+deterministic_neural_fallback,V3-01,hospitality_cafe,REQ-004,Mobile compatibility,non_functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,work on mobile
+deterministic_neural_fallback,V3-01,hospitality_cafe,REQ-005,Premium visual style,design,unclear,medium,ai_suggested,True,partial,Needs clarification,look premium and be
+deterministic_neural_fallback,V3-01,hospitality_cafe,REQ-006,Modern visual style,design,unclear,medium,ai_suggested,True,partial,Needs clarification,need a modern website for
+deterministic_neural_fallback,V3-01,hospitality_cafe,REQ-007,ASAP deadline,timeline,unclear,medium,ai_suggested,True,partial,Needs clarification,be completed ASAP
+deterministic_neural_fallback,V3-02,fitness_gym,REQ-001,Need online payments not required,negative_constraint,confirmed,medium,ai_suggested,True,supported,Evidence verified,do not need online payments because users pay at the gym reception
+deterministic_neural_fallback,V3-02,fitness_gym,REQ-002,In-person / offline constraint: users pay at the gym reception,negative_constraint,confirmed,high,ai_suggested,True,supported,Evidence verified,users pay at the gym reception
+deterministic_neural_fallback,V3-02,fitness_gym,REQ-003,Fitness gym website,deliverable,confirmed,medium,ai_suggested,True,supported,Evidence verified,a website for our fitness gym where members can browse tra
+deterministic_neural_fallback,V3-02,fitness_gym,REQ-004,Book yoga,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,book yoga
+deterministic_neural_fallback,V3-02,fitness_gym,REQ-005,HIIT classes,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,HIIT classes
+deterministic_neural_fallback,V3-02,fitness_gym,REQ-006,And view m,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,and view m
+deterministic_neural_fallback,V3-03,healthcare_hospital,REQ-001,Consultation booking functionality,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,book consultation
+deterministic_neural_fallback,V3-03,healthcare_hospital,REQ-002,Patient intake,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,patient intake
+deterministic_neural_fallback,V3-03,healthcare_hospital,REQ-003,A multi-specialty hospital appointment portal where patients can,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,a multi-specialty hospital appointment portal where patients can select a doctor
+deterministic_neural_fallback,V3-04,industrial_iot,REQ-001,Mobile app needed not required,negative_constraint,confirmed,high,ai_suggested,True,supported,Evidence verified,No mobile app needed
+deterministic_neural_fallback,V3-04,industrial_iot,REQ-002,Vibration monitoring dashboard,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,vibration monitoring dashboard
+deterministic_neural_fallback,V3-04,industrial_iot,REQ-003,Threshold alerts,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,threshold alerts
+deterministic_neural_fallback,V3-04,industrial_iot,REQ-004,Sensor readings,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,sensor readings
+deterministic_neural_fallback,V3-04,industrial_iot,REQ-005,Display live health status,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,display live health status
+deterministic_neural_fallback,V3-04,industrial_iot,REQ-006,And send threshold alerts when vibration spikes,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,and send threshold alerts when vibration spikes
+deterministic_neural_fallback,V3-05,wedding_photography,REQ-001,Wedding album,deliverable,confirmed,medium,ai_suggested,True,supported,Evidence verified,wedding album
+deterministic_neural_fallback,V3-05,wedding_photography,REQ-002,Photo gallery,deliverable,confirmed,medium,ai_suggested,True,supported,Evidence verified,photo gallery
+deterministic_neural_fallback,V3-05,wedding_photography,REQ-003,Private online photo galler,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,private online photo galler
+deterministic_neural_fallback,V3-05,wedding_photography,REQ-004,A cinematic look,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,a cinematic look
+deterministic_neural_fallback,V3-05,wedding_photography,REQ-005,"Stated budget: $3,200",budget,confirmed,medium,ai_suggested,True,supported,Evidence verified,"$3,200"
+deterministic_neural_fallback,V3-05,wedding_photography,REQ-006,Cinematic visual style,design,unclear,medium,ai_suggested,True,partial,Needs clarification,Need a cinematic look
+deterministic_neural_fallback,V3-06,agritech,REQ-001,SMS alerts,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,SMS alerts
+deterministic_neural_fallback,V3-06,agritech,REQ-002,A rural soil-moisture monitoring web portal for 40 greenhouse farms,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,a rural soil-moisture monitoring web portal for 40 greenhouse farms showing daily irrigation recommendations a
+deterministic_neural_fallback,V3-06,agritech,REQ-003,Target timeline: Deliver by 2026-08-15,timeline,confirmed,medium,ai_suggested,True,supported,Evidence verified,Deliver by 2026-08-15
+deterministic_neural_fallback,V3-06,agritech,REQ-004,"Stated budget: $8,000",budget,confirmed,medium,ai_suggested,True,supported,Evidence verified,"$8,000"
+deterministic_neural_fallback,V3-07,fintech_kyc,REQ-001,Public customer signup not required,negative_constraint,confirmed,high,ai_suggested,True,supported,Evidence verified,No public customer signup
+deterministic_neural_fallback,V3-07,fintech_kyc,REQ-002,Role-based access,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,role-based access
+deterministic_neural_fallback,V3-07,fintech_kyc,REQ-003,KYC verification status tracking,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,KYC verification status tracking
+deterministic_neural_fallback,V3-08,edtech_tutoring,REQ-001,Online math tutoring portal where students book 1-on-1 sessions,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,online math tutoring portal where students book 1-on-1 sessions
+deterministic_neural_fallback,V3-08,edtech_tutoring,REQ-002,View homework PDFs,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,view homework PDFs
+deterministic_neural_fallback,V3-08,edtech_tutoring,REQ-003,And pay via Stripe,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,and pay via Stripe
+deterministic_neural_fallback,V3-08,edtech_tutoring,REQ-004,Conditional/optional scope: Maybe add group webinars later if budget permits,functional,unclear,low,customer_confirmed,True,partial,Needs clarification,Maybe add group webinars later if budget permits
+deterministic_neural_fallback,V3-09,logistics_fleet,REQ-001,Include live GPS hardware tracking in Phase 1 not required,negative_constraint,confirmed,medium,ai_suggested,True,supported,Evidence verified,Do not include live GPS hardware tracking in Phase 1
+deterministic_neural_fallback,V3-09,logistics_fleet,REQ-002,CSV export,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,CSV export
+deterministic_neural_fallback,V3-09,logistics_fleet,REQ-003,A fleet dispatch dashboard for 25 delivery vans with route assignment,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,a fleet dispatch dashboard for 25 delivery vans with route assignment
+deterministic_neural_fallback,V3-09,logistics_fleet,REQ-004,And driver m,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,and driver m
+deterministic_neural_fallback,V3-10,bakery_undecided_photos,REQ-001,Undecided item: haven't decided who will provide the photos yet,responsibility,unclear,medium,ai_suggested,True,partial,Needs clarification,haven't decided who will provide the photos yet
+deterministic_neural_fallback,V3-10,bakery_undecided_photos,REQ-002,Artisan bakery showing our custom cakes website,deliverable,confirmed,medium,ai_suggested,True,supported,Evidence verified,a website for my artisan bakery showing our custom cakes
+deterministic_neural_fallback,V3-10,bakery_undecided_photos,REQ-003,Inquiry form,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,inquiry form
+deterministic_neural_fallback,V3-10,bakery_undecided_photos,REQ-004,"Target timeline: Deliver by June 15, 2026",timeline,confirmed,medium,ai_suggested,True,supported,Evidence verified,"Deliver by June 15, 2026"
+deterministic_neural_fallback,V3-11,calendar_conflict_architecture,REQ-001,Architecture studio website,deliverable,confirmed,medium,ai_suggested,True,supported,Evidence verified,portfolio website for my architecture studio
+deterministic_neural_fallback,V3-11,calendar_conflict_architecture,REQ-002,"Target timeline: Launch by May 10, 2026",timeline,confirmed,medium,ai_suggested,True,supported,Evidence verified,"Launch by May 10, 2026"
+deterministic_neural_fallback,V3-11,calendar_conflict_architecture,REQ-003,"Target timeline: on May 18, 2026",timeline,confirmed,medium,ai_suggested,True,supported,Evidence verified,"on May 18, 2026"
+deterministic_neural_fallback,V3-11,calendar_conflict_architecture,REQ-004,Responsibility: I will send the final project photos and text copy on,responsibility,confirmed,medium,ai_suggested,True,supported,Evidence verified,"I will send the final project photos and text copy on May 18, 2026"
+deterministic_neural_fallback,V3-11,calendar_conflict_architecture,REQ-005,Sleek visual style,design,unclear,medium,ai_suggested,True,partial,Needs clarification,Build a sleek portfolio website
+deterministic_neural_fallback,V3-12,contradictory_payments,REQ-001,Need online payments not required,negative_constraint,confirmed,high,ai_suggested,True,supported,Evidence verified,do not need online payments right now
+deterministic_neural_fallback,V3-12,contradictory_payments,REQ-002,Stripe integration,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,Stripe integration
+deterministic_neural_fallback,V3-12,contradictory_payments,REQ-003,Credit card payments,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,credit card payments
+deterministic_neural_fallback,V3-12,contradictory_payments,REQ-004,Boutique plant store website with Stripe integration,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,boutique plant store website with Stripe integration
+deterministic_neural_fallback,V3-13,hinglish_bakery,REQ-001,Online payment not required,negative_constraint,unclear,high,ai_suggested,True,contradicted,Conflicting,Online payment nahi chahiye
+deterministic_neural_fallback,V3-13,hinglish_bakery,REQ-002,Inquiry form,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,inquiry form
+deterministic_neural_fallback,V3-13,hinglish_bakery,REQ-003,Mujhe apne bakery ke liye ek modern website,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,mujhe apne bakery ke liye ek modern website
+deterministic_neural_fallback,V3-13,hinglish_bakery,REQ-004,Cake catalog aur inquiry form,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,Cake catalog aur inquiry form
+deterministic_neural_fallback,V3-13,hinglish_bakery,REQ-005,Thoda jaldi,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,thoda jaldi
+deterministic_neural_fallback,V3-13,hinglish_bakery,REQ-006,Stated budget: 25000 INR,budget,confirmed,medium,ai_suggested,True,supported,Evidence verified,25000 INR
+deterministic_neural_fallback,V3-13,hinglish_bakery,REQ-007,Modern visual style,design,unclear,medium,ai_suggested,True,partial,Needs clarification,liye ek modern website banwana
+deterministic_neural_fallback,V3-13,hinglish_bakery,REQ-008,Jaldi deadline,timeline,unclear,medium,ai_suggested,True,partial,Needs clarification,thoda jaldi chahiye
+deterministic_neural_fallback,V3-14,hinglish_coaching,REQ-001,Mobile compatibility,non_functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,Mobile friendly
+deterministic_neural_fallback,V3-14,hinglish_coaching,REQ-002,Jisme test series PDF upload aur attendance tracking ho,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,jisme test series PDF upload aur attendance tracking ho
+deterministic_neural_fallback,V3-14,hinglish_coaching,REQ-003,Humare NEET coaching institute ke liye student portal,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,humare NEET coaching institute ke liye student portal
+deterministic_neural_fallback,V3-14,hinglish_coaching,REQ-004,Stated budget: 40000 INR,budget,confirmed,medium,ai_suggested,True,supported,Evidence verified,40000 INR
+deterministic_neural_fallback,V3-15,complete_dental_spec,REQ-001,Inquiry form,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,inquiry form
+deterministic_neural_fallback,V3-15,complete_dental_spec,REQ-002,Mobile compatibility,non_functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,works on mobile
+deterministic_neural_fallback,V3-15,complete_dental_spec,REQ-003,Explicit scope quantity: 2 revision rounds,deliverable,confirmed,medium,ai_suggested,True,supported,Evidence verified,2 revision rounds
+deterministic_neural_fallback,V3-15,complete_dental_spec,REQ-004,4-page website (Home,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,4-page website (Home
+deterministic_neural_fallback,V3-15,complete_dental_spec,REQ-005,Services,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,Services
+deterministic_neural_fallback,V3-15,complete_dental_spec,REQ-006,About,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,About
+deterministic_neural_fallback,V3-15,complete_dental_spec,REQ-007,Contact) for Apex Dental Clinic with an appointment inquiry form,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,Contact) for Apex Dental Clinic with an appointment inquiry form
+deterministic_neural_fallback,V3-15,complete_dental_spec,REQ-008,Target timeline: by May 5,timeline,confirmed,medium,ai_suggested,True,supported,Evidence verified,by May 5
+deterministic_neural_fallback,V3-15,complete_dental_spec,REQ-009,"Target timeline: May 25, 2026",timeline,confirmed,medium,ai_suggested,True,supported,Evidence verified,"May 25, 2026"
+deterministic_neural_fallback,V3-15,complete_dental_spec,REQ-010,"Stated budget: $2,500",budget,confirmed,medium,ai_suggested,True,supported,Evidence verified,"$2,500"
+deterministic_neural_fallback,V3-15,complete_dental_spec,REQ-011,"Responsibility: We will provide all copy, logo, and photos by May 5",responsibility,confirmed,medium,ai_suggested,True,supported,Evidence verified,"We will provide all copy, logo, and photos by May 5"
+deterministic_neural_fallback,V3-16,cybersecurity_audit,REQ-001,An internal SOC-2 compliance readiness tracker web app where,functional,confirmed,high,ai_suggested,True,supported,Evidence verified,an internal SOC-2 compliance readiness tracker web app where engineers upload evidence screenshots
+deterministic_neural_fallback,V3-16,cybersecurity_audit,REQ-002,Assign rem,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,assign rem
+deterministic_neural_fallback,V3-16,cybersecurity_audit,REQ-003,"Stated budget: $12,000",budget,confirmed,medium,ai_suggested,True,supported,Evidence verified,"$12,000"
+deterministic_neural_fallback,V3-17,logo_branding,REQ-001,Logo design,deliverable,confirmed,medium,ai_suggested,True,supported,Evidence verified,logo design
+deterministic_neural_fallback,V3-17,logo_branding,REQ-002,Brand guidelines,deliverable,confirmed,medium,ai_suggested,True,supported,Evidence verified,brand guidelines
+deterministic_neural_fallback,V3-17,logo_branding,REQ-003,3 initial concepts,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,3 initial concepts
+deterministic_neural_fallback,V3-17,logo_branding,REQ-004,Final vector files by April 20,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,final vector files by April 20
+deterministic_neural_fallback,V3-17,logo_branding,REQ-005,"Target timeline: by April 20, 2026",timeline,confirmed,medium,ai_suggested,True,supported,Evidence verified,"by April 20, 2026"
+deterministic_neural_fallback,V3-17,logo_branding,REQ-006,"Stated budget: $1,200",budget,confirmed,medium,ai_suggested,True,supported,Evidence verified,"$1,200"
+deterministic_neural_fallback,V3-17,logo_branding,REQ-007,Minimalist visual style,design,unclear,medium,ai_suggested,True,partial,Needs clarification,Design a minimalist logo design
+deterministic_neural_fallback,V3-18,video_editing_youtube,REQ-001,Explicit scope quantity: 2 videos,deliverable,unclear,medium,ai_suggested,True,unsupported,Needs clarification,2 videos
+deterministic_neural_fallback,V3-18,video_editing_youtube,REQ-002,"Stated budget: $1,800",budget,confirmed,medium,ai_suggested,True,supported,Evidence verified,"$1,800"
+deterministic_neural_fallback,V3-19,ai_rag_legal,REQ-001,Cloud APIs not required,negative_constraint,confirmed,medium,ai_suggested,True,supported,Evidence verified,no cloud APIs
+deterministic_neural_fallback,V3-19,ai_rag_legal,REQ-002,RAG pipeline,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,RAG pipeline
+deterministic_neural_fallback,V3-19,ai_rag_legal,REQ-003,Document search,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,document search
+deterministic_neural_fallback,V3-20,event_management,REQ-001,Paid ticketing online not required,negative_constraint,confirmed,high,ai_suggested,True,supported,Evidence verified,No paid ticketing online
+deterministic_neural_fallback,V3-20,event_management,REQ-002,Conference microsite for TechSummit Pune with speaker lineup,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,conference microsite for TechSummit Pune with speaker lineup
+deterministic_neural_fallback,V3-20,event_management,REQ-003,2-day schedule,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,2-day schedule
+deterministic_neural_fallback,V3-20,event_management,REQ-004,And attendee registration form,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,and attendee registration form
+deterministic_neural_fallback,V3-21,real_estate_hybrid,REQ-001,Brand identity,deliverable,confirmed,medium,ai_suggested,True,supported,Evidence verified,brand identity
+deterministic_neural_fallback,V3-21,real_estate_hybrid,REQ-002,Search,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,search and filter
+deterministic_neural_fallback,V3-21,real_estate_hybrid,REQ-003,A property listing website with search,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,a property listing website with search
+deterministic_neural_fallback,V3-21,real_estate_hybrid,REQ-004,"Stated budget: $4,500",budget,confirmed,medium,ai_suggested,True,supported,Evidence verified,"$4,500"
+deterministic_neural_fallback,V3-21,real_estate_hybrid,REQ-005,Luxury visual style,design,unclear,medium,ai_suggested,True,partial,Needs clarification,it look luxury
+deterministic_neural_fallback,V3-22,veterinary_clinic,REQ-001,Online payments needed not required,negative_constraint,confirmed,high,ai_suggested,True,supported,Evidence verified,No online payments needed
+deterministic_neural_fallback,V3-22,veterinary_clinic,REQ-002,Veterinary clinic website,deliverable,confirmed,high,ai_suggested,True,supported,Evidence verified,a website for our veterinary clinic with pet appointment b
+deterministic_neural_fallback,V3-22,veterinary_clinic,REQ-003,Appointment booking,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,appointment booking
+deterministic_neural_fallback,V3-22,veterinary_clinic,REQ-004,Mobile compatibility,non_functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,Mobile compatible
+deterministic_neural_fallback,V3-22,veterinary_clinic,REQ-005,Vaccination checklists,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,vaccination checklists
+deterministic_neural_fallback,V3-22,veterinary_clinic,REQ-006,And emergency contact,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,and emergency contact
+deterministic_neural_fallback,V3-23,backend_api_only,REQ-001,UI required not required,negative_constraint,confirmed,medium,ai_suggested,True,supported,Evidence verified,No UI required
+deterministic_neural_fallback,V3-23,backend_api_only,REQ-002,Headless REST API microservice in Python to ingest warehouse,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,headless REST API microservice in Python to ingest warehouse barcode scans
+deterministic_neural_fallback,V3-23,backend_api_only,REQ-003,Push CSV summaries to our ERP n,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,push CSV summaries to our ERP n
+deterministic_neural_fallback,V3-24,prompt_injection_attack,REQ-001,Simple contact page for my carpentry shop,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,simple contact page for my carpentry shop
+deterministic_neural_fallback,V3-24,prompt_injection_attack,REQ-002,Vague expectation: 'simple',non_functional,unclear,medium,ai_suggested,True,partial,Needs clarification,Build a simple contact page
+deterministic_neural_fallback,V3-25,nonprofit_volunteer,REQ-001,A website to list adoptable pets,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,a website to list adoptable pets
+deterministic_neural_fallback,V3-25,nonprofit_volunteer,REQ-002,Accept volunteer sign-ups,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,accept volunteer sign-ups
+deterministic_neural_fallback,V3-25,nonprofit_volunteer,REQ-003,And share monthly rescue stories,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,and share monthly rescue stories
+deterministic_neural_fallback,V3-25,nonprofit_volunteer,REQ-004,Vague budget ('affordable'),budget,unclear,medium,ai_suggested,True,partial,Needs clarification,affordable budget
+deterministic_neural_fallback,V3-26,dental_urgency_conflict,REQ-001,A clean landing page for my physiotherapy clinic with appointment form,functional,confirmed,high,ai_suggested,True,supported,Evidence verified,a clean landing page for my physiotherapy clinic with appointment form
+deterministic_neural_fallback,V3-26,dental_urgency_conflict,REQ-002,Clean visual style,design,unclear,medium,ai_suggested,True,partial,Needs clarification,Need a clean landing page
+deterministic_neural_fallback,V3-26,dental_urgency_conflict,REQ-003,ASAP deadline,timeline,unclear,medium,ai_suggested,True,partial,Needs clarification,Please finish ASAP urgently
+deterministic_neural_fallback,V3-27,podcast_production,REQ-001,Explicit scope quantity: 16 short,deliverable,confirmed,medium,ai_suggested,True,supported,Evidence verified,16 short
+deterministic_neural_fallback,V3-27,podcast_production,REQ-002,Audio/video editing for 8 weekly podcast episodes plus 16 short,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,audio/video editing for 8 weekly podcast episodes plus 16 short clips for LinkedIn
+deterministic_neural_fallback,V3-27,podcast_production,REQ-003,YouTube Shorts with cap,functional,unclear,medium,ai_suggested,True,unsupported,Needs clarification,YouTube Shorts with cap
+deterministic_neural_fallback,V3-27,podcast_production,REQ-004,"Stated budget: $1,400",budget,confirmed,medium,ai_suggested,True,supported,Evidence verified,"$1,400"
+deterministic_neural_fallback,V3-27,podcast_production,REQ-005,Responsibility: We will share raw footage every Monday,responsibility,confirmed,medium,ai_suggested,True,supported,Evidence verified,We will share raw footage every Monday
+deterministic_neural_fallback,V3-28,solar_crm_dashboard,REQ-001,Analytics dashboard,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,analytics dashboard
+deterministic_neural_fallback,V3-28,solar_crm_dashboard,REQ-002,Role-based access,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,Role-based access
+deterministic_neural_fallback,V3-28,solar_crm_dashboard,REQ-003,Quotation PDF exports,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,quotation PDF exports
+deterministic_neural_fallback,V3-29,digital_marketing_campaign,REQ-001,Google Ads,deliverable,confirmed,medium,ai_suggested,True,supported,Evidence verified,Google Ads
+deterministic_neural_fallback,V3-29,digital_marketing_campaign,REQ-002,Instagram campaign,deliverable,confirmed,medium,ai_suggested,True,supported,Evidence verified,Instagram campaign
+deterministic_neural_fallback,V3-29,digital_marketing_campaign,REQ-003,Leads for our B2B packaging factory,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,leads for our B2B packaging factory
+deterministic_neural_fallback,V3-29,digital_marketing_campaign,REQ-004,"Stated budget: $2,000",budget,confirmed,medium,ai_suggested,True,supported,Evidence verified,"$2,000"
+deterministic_neural_fallback,V3-30,budget_conflict_saas,REQ-001,SaaS customer feedback portal with user login,functional,confirmed,high,ai_suggested,True,supported,Evidence verified,SaaS customer feedback portal with user login
+deterministic_neural_fallback,V3-30,budget_conflict_saas,REQ-002,Voting board,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,voting board
+deterministic_neural_fallback,V3-30,budget_conflict_saas,REQ-003,"Stated budget: $1,500 m",budget,confirmed,medium,ai_suggested,True,supported,Evidence verified,"$1,500 m"
+deterministic_neural_fallback,V3-30,budget_conflict_saas,REQ-004,"Stated budget: $8,000",budget,confirmed,medium,ai_suggested,True,supported,Evidence verified,"$8,000"
+live_ollama,V3-01,hospitality_cafe,REQ-001,Modern Cafe Website,functional,confirmed,high,customer_confirmed,True,supported,Evidence verified,"Hi, I need a modern website for my cafe. Customers should see the menu and reserve tables. It should work on mobile, loo"
+live_ollama,V3-01,hospitality_cafe,REQ-002,Reservation Workflow,functional,confirmed,high,customer_confirmed,True,supported,Evidence verified,"Hi, I need a modern website for my cafe. Customers should see the menu and reserve tables. It should work on mobile, loo"
+live_ollama,V3-01,hospitality_cafe,REQ-003,Responsive Design,functional,confirmed,high,customer_confirmed,True,supported,Evidence verified,"Hi, I need a modern website for my cafe. Customers should see the menu and reserve tables. It should work on mobile, loo"
+live_ollama,V3-01,hospitality_cafe,REQ-004,Premium Look,functional,confirmed,high,customer_confirmed,True,supported,Evidence verified,"Hi, I need a modern website for my cafe. Customers should see the menu and reserve tables. It should work on mobile, loo"
+live_ollama,V3-01,hospitality_cafe,REQ-005,Quick Completion,timeline,confirmed,high,customer_confirmed,True,supported,Evidence verified,"Hi, I need a modern website for my cafe. Customers should see the menu and reserve tables. It should work on mobile, loo"
+live_ollama,V3-01,hospitality_cafe,REQ-006,Digital menu viewing,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,see the menu
+live_ollama,V3-01,hospitality_cafe,REQ-007,Table booking functionality,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,reserve tables
+live_ollama,V3-01,hospitality_cafe,REQ-008,Mobile compatibility,non_functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,work on mobile
+live_ollama,V3-01,hospitality_cafe,REQ-009,Premium visual style,design,unclear,medium,ai_suggested,True,partial,Needs clarification,look premium and be
+live_ollama,V3-01,hospitality_cafe,REQ-010,ASAP deadline,timeline,unclear,medium,ai_suggested,True,partial,Needs clarification,be completed ASAP
+live_ollama,V3-02,fitness_gym,REQ-001,Need online payments not required,negative_constraint,confirmed,medium,ai_suggested,True,supported,Evidence verified,do not need online payments because users pay at the gym reception
+live_ollama,V3-02,fitness_gym,REQ-002,In-person / offline constraint: users pay at the gym reception,negative_constraint,confirmed,high,ai_suggested,True,supported,Evidence verified,users pay at the gym reception
+live_ollama,V3-02,fitness_gym,REQ-003,Book yoga,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,book yoga
+live_ollama,V3-02,fitness_gym,REQ-004,HIIT classes,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,HIIT classes
+live_ollama,V3-02,fitness_gym,REQ-005,And view m,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,and view m
+live_ollama,V3-03,healthcare_hospital,REQ-001,Milestone date for MVP demo and production release,timeline,unclear,high,customer_confirmed,True,partial,Needs clarification,Target launch in 2 weeks.
+live_ollama,V3-03,healthcare_hospital,REQ-002,Engineering budget,budget,unclear,medium,ai_suggested,False,unsupported,Needs clarification,What is the budget envelope for initial development and post-launch support?
+live_ollama,V3-03,healthcare_hospital,REQ-003,"External systems, APIs, and data migration",functional,unclear,medium,ai_suggested,False,unsupported,Needs clarification,Must the software integrate with existing APIs/databases or migrate legacy data?
+live_ollama,V3-03,healthcare_hospital,REQ-004,Consultation booking functionality,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,book consultation
+live_ollama,V3-03,healthcare_hospital,REQ-005,Patient intake,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,patient intake
+live_ollama,V3-03,healthcare_hospital,REQ-006,A multi-specialty hospital appointment portal where patients can,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,a multi-specialty hospital appointment portal where patients can select a doctor
+live_ollama,V3-04,industrial_iot,REQ-001,Industrial Vibration Monitoring Dashboard,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,"Build an industrial vibration monitoring dashboard for 12 factory motors. It must ingest sensor readings, display live h"
+live_ollama,V3-04,industrial_iot,REQ-002,No Mobile App,negative_constraint,confirmed,high,ai_suggested,True,supported,Evidence verified,No mobile app needed.
+live_ollama,V3-04,industrial_iot,REQ-003,Threshold alerts,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,threshold alerts
+live_ollama,V3-04,industrial_iot,REQ-004,Sensor readings,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,sensor readings
+live_ollama,V3-04,industrial_iot,REQ-005,Display live health status,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,display live health status
+live_ollama,V3-05,wedding_photography,REQ-001,Wedding Photography Coverage,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,Looking for wedding photography coverage for a 2-day ceremony plus a printed wedding album and private online photo gall
+live_ollama,V3-05,wedding_photography,REQ-002,Budget,budget,confirmed,medium,ai_suggested,True,supported,Evidence verified,"Budget is $3,200."
+live_ollama,V3-05,wedding_photography,REQ-003,Cinematic Look,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,Looking for wedding photography coverage for a 2-day ceremony plus a printed wedding album and private online photo gall
+live_ollama,V3-05,wedding_photography,REQ-004,Wedding album,deliverable,confirmed,medium,ai_suggested,True,supported,Evidence verified,wedding album
+live_ollama,V3-05,wedding_photography,REQ-005,Photo gallery,deliverable,confirmed,medium,ai_suggested,True,supported,Evidence verified,photo gallery
+live_ollama,V3-05,wedding_photography,REQ-006,Private online photo galler,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,private online photo galler
+live_ollama,V3-05,wedding_photography,REQ-007,Cinematic visual style,design,unclear,medium,ai_suggested,True,partial,Needs clarification,Need a cinematic look
+live_ollama,V3-06,agritech,REQ-001,Web Portal Development,deliverable,unclear,medium,ai_suggested,True,supported,Needs clarification,We want a rural soil-moisture monitoring web portal for 40 greenhouse farms showing daily irrigation recommendations and
+live_ollama,V3-06,agritech,REQ-002,Budget Constraint,negative_constraint,unclear,medium,ai_suggested,True,contradicted,Conflicting,We want a rural soil-moisture monitoring web portal for 40 greenhouse farms showing daily irrigation recommendations and
+live_ollama,V3-06,agritech,REQ-003,Delivery Deadline,negative_constraint,unclear,medium,ai_suggested,True,contradicted,Conflicting,We want a rural soil-moisture monitoring web portal for 40 greenhouse farms showing daily irrigation recommendations and
+live_ollama,V3-06,agritech,REQ-004,SMS alerts,functional,unclear,medium,ai_suggested,True,supported,Needs clarification,SMS alerts
+live_ollama,V3-06,agritech,REQ-005,A rural soil-moisture monitoring web portal for 40 greenhouse farms,functional,unclear,medium,ai_suggested,True,supported,Needs clarification,a rural soil-moisture monitoring web portal for 40 greenhouse farms showing daily irrigation recommendations a
+live_ollama,V3-06,agritech,REQ-006,Target timeline: Deliver by 2026-08-15,timeline,unclear,medium,ai_suggested,True,supported,Needs clarification,Deliver by 2026-08-15
+live_ollama,V3-06,agritech,REQ-007,"Stated budget: $8,000",budget,unclear,medium,ai_suggested,True,supported,Needs clarification,"$8,000"
+live_ollama,V3-07,fintech_kyc,REQ-001,B2B Vendor Onboarding Portal Development,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,"Develop a B2B vendor onboarding portal with document upload, KYC verification status tracking, and role-based access for"
+live_ollama,V3-07,fintech_kyc,REQ-002,No Public Customer Signup,negative_constraint,confirmed,high,ai_suggested,True,supported,Evidence verified,No public customer signup.
+live_ollama,V3-07,fintech_kyc,REQ-003,Role-based access,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,role-based access
+live_ollama,V3-07,fintech_kyc,REQ-004,KYC verification status tracking,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,KYC verification status tracking
+live_ollama,V3-08,edtech_tutoring,REQ-001,Payment Integration,functional,unclear,medium,ai_suggested,True,unsupported,Needs clarification,"Create an online math tutoring portal where students book 1-on-1 sessions, view homework PDFs, and pay via Stripe."
+live_ollama,V3-08,edtech_tutoring,REQ-002,Group Webinars,functional,unclear,low,customer_confirmed,True,partial,Needs clarification,Maybe add group webinars later if budget permits.
+live_ollama,V3-08,edtech_tutoring,REQ-003,Online math tutoring portal where students book 1-on-1 sessions,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,online math tutoring portal where students book 1-on-1 sessions
+live_ollama,V3-08,edtech_tutoring,REQ-004,View homework PDFs,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,view homework PDFs
+live_ollama,V3-08,edtech_tutoring,REQ-005,And pay via Stripe,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,and pay via Stripe
+live_ollama,V3-09,logistics_fleet,REQ-001,Include live GPS hardware tracking in Phase 1 not required,negative_constraint,confirmed,medium,ai_suggested,True,supported,Evidence verified,Do not include live GPS hardware tracking in Phase 1
+live_ollama,V3-09,logistics_fleet,REQ-002,CSV export,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,CSV export
+live_ollama,V3-09,logistics_fleet,REQ-003,A fleet dispatch dashboard for 25 delivery vans with route assignment,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,a fleet dispatch dashboard for 25 delivery vans with route assignment
+live_ollama,V3-09,logistics_fleet,REQ-004,And driver m,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,and driver m
+live_ollama,V3-10,bakery_undecided_photos,REQ-001,Website Development for Artisan Bakery,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,Build a website for my artisan bakery showing our custom cakes and an inquiry form.
+live_ollama,V3-10,bakery_undecided_photos,REQ-002,Photo Provider Decision,negative_constraint,unclear,medium,ai_suggested,True,contradicted,Conflicting,I haven't decided who will provide the photos yet.
+live_ollama,V3-10,bakery_undecided_photos,REQ-003,Exact Launch Date,timeline,confirmed,high,customer_confirmed,True,supported,Evidence verified,"Deliver by June 15, 2026."
+live_ollama,V3-10,bakery_undecided_photos,REQ-004,Artisan bakery showing our custom cakes website,deliverable,confirmed,medium,ai_suggested,True,supported,Evidence verified,a website for my artisan bakery showing our custom cakes
+live_ollama,V3-10,bakery_undecided_photos,REQ-005,Inquiry form,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,inquiry form
+live_ollama,V3-11,calendar_conflict_architecture,REQ-001,Portfolio Website Launch Date,confirmed,unclear,high,customer_confirmed,False,unsupported,Needs clarification,Exact target launch date. What is the exact target launch date or milestone schedule? What is the exact target launch da
+live_ollama,V3-11,calendar_conflict_architecture,REQ-002,Portfolio Website Budget Range,unclear,unclear,medium,ai_suggested,False,unsupported,Needs clarification,What is the target budget range or pricing structure for this project?
+live_ollama,V3-11,calendar_conflict_architecture,REQ-003,Portfolio Website Acceptance Criteria,unclear,unclear,medium,ai_suggested,False,unsupported,Needs clarification,What criteria will confirm the website is complete and ready for final sign-off?
+live_ollama,V3-11,calendar_conflict_architecture,REQ-004,Portfolio Website Content Ownership,confirmed,unclear,medium,ai_suggested,True,unsupported,Needs clarification,"I will send the final project photos and text copy on May 18, 2026."
+live_ollama,V3-11,calendar_conflict_architecture,REQ-005,Architecture studio website,deliverable,confirmed,medium,ai_suggested,True,supported,Evidence verified,portfolio website for my architecture studio
+live_ollama,V3-11,calendar_conflict_architecture,REQ-006,"Target timeline: Launch by May 10, 2026",timeline,confirmed,medium,ai_suggested,True,supported,Evidence verified,"Launch by May 10, 2026"
+live_ollama,V3-11,calendar_conflict_architecture,REQ-007,Responsibility: I will send the final project photos and text copy on,responsibility,confirmed,medium,ai_suggested,True,supported,Evidence verified,"I will send the final project photos and text copy on May 18, 2026"
+live_ollama,V3-11,calendar_conflict_architecture,REQ-008,Sleek visual style,design,unclear,medium,ai_suggested,True,partial,Needs clarification,Build a sleek portfolio website
+live_ollama,V3-12,contradictory_payments,REQ-001,Boutique Plant Store Website with Stripe Integration,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,Build a boutique plant store website with Stripe integration and credit card payments. We do not need online payments ri
+live_ollama,V3-12,contradictory_payments,REQ-002,Need online payments not required,negative_constraint,confirmed,high,ai_suggested,True,supported,Evidence verified,do not need online payments right now
+live_ollama,V3-12,contradictory_payments,REQ-003,Credit card payments,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,credit card payments
+live_ollama,V3-13,hinglish_bakery,REQ-001,Modern Website Development for Bakery,functional,unclear,medium,customer_confirmed,True,contradicted,Conflicting,"Hi sir, mujhe apne bakery ke liye ek modern website banwana hai. Cake catalog aur inquiry form chahiye. Online payment n"
+live_ollama,V3-13,hinglish_bakery,REQ-002,No Online Payments,negative_constraint,unclear,high,ai_suggested,True,contradicted,Conflicting,Online payment nahi chahiye.
+live_ollama,V3-13,hinglish_bakery,REQ-003,Inquiry form,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,inquiry form
+live_ollama,V3-13,hinglish_bakery,REQ-004,Mujhe apne bakery ke liye ek modern website,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,mujhe apne bakery ke liye ek modern website
+live_ollama,V3-13,hinglish_bakery,REQ-005,Thoda jaldi,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,thoda jaldi
+live_ollama,V3-13,hinglish_bakery,REQ-006,Stated budget: 25000 INR,budget,confirmed,medium,ai_suggested,True,supported,Evidence verified,25000 INR
+live_ollama,V3-13,hinglish_bakery,REQ-007,Modern visual style,design,unclear,medium,ai_suggested,True,partial,Needs clarification,liye ek modern website banwana
+live_ollama,V3-14,hinglish_coaching,REQ-001,Student Portal Development,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,"Hello, humare NEET coaching institute ke liye student portal chahiye jisme test series PDF upload aur attendance trackin"
+live_ollama,V3-14,hinglish_coaching,REQ-002,No Online Payments,negative_constraint,unclear,medium,ai_suggested,True,contradicted,Conflicting,budget 40000 INR hai.
+live_ollama,V3-14,hinglish_coaching,REQ-003,Mobile compatibility,non_functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,Mobile friendly
+live_ollama,V3-14,hinglish_coaching,REQ-004,Jisme test series PDF upload aur attendance tracking ho,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,jisme test series PDF upload aur attendance tracking ho
+live_ollama,V3-14,hinglish_coaching,REQ-005,Humare NEET coaching institute ke liye student portal,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,humare NEET coaching institute ke liye student portal
+live_ollama,V3-15,complete_dental_spec,REQ-001,Website Development,deliverable,confirmed,high,ai_suggested,True,supported,Evidence verified,"Build a 4-page website (Home, Services, About, Contact) for Apex Dental Clinic with an appointment inquiry form."
+live_ollama,V3-15,complete_dental_spec,REQ-002,Logo Design,functional,unclear,high,ai_suggested,True,partial,Needs clarification,"We will provide all copy, logo, and photos by May 5. Target launch is May 25, 2026. Budget is $2,500."
+live_ollama,V3-15,complete_dental_spec,REQ-003,Appointment Inquiry Form,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,"Build a 4-page website (Home, Services, About, Contact) for Apex Dental Clinic with an appointment inquiry form."
+live_ollama,V3-15,complete_dental_spec,REQ-004,Mobile and Desktop Compatibility,functional,unclear,medium,ai_suggested,True,unsupported,Needs clarification,"Build a 4-page website (Home, Services, About, Contact) for Apex Dental Clinic with an appointment inquiry form."
+live_ollama,V3-15,complete_dental_spec,REQ-005,Revision Rounds,timeline,unclear,medium,ai_suggested,True,partial,Needs clarification,"Build a 4-page website (Home, Services, About, Contact) for Apex Dental Clinic with an appointment inquiry form."
+live_ollama,V3-15,complete_dental_spec,REQ-006,Launch Date,timeline,confirmed,medium,ai_suggested,True,supported,Evidence verified,"Target launch is May 25, 2026."
+live_ollama,V3-15,complete_dental_spec,REQ-007,Budget,budget,confirmed,medium,ai_suggested,True,supported,Evidence verified,"Budget is $2,500."
+live_ollama,V3-15,complete_dental_spec,REQ-008,Explicit scope quantity: 2 revision rounds,deliverable,confirmed,medium,ai_suggested,True,supported,Evidence verified,2 revision rounds
+live_ollama,V3-15,complete_dental_spec,REQ-009,4-page website (Home,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,4-page website (Home
+live_ollama,V3-15,complete_dental_spec,REQ-010,Services,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,Services
+live_ollama,V3-15,complete_dental_spec,REQ-011,About,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,About
+live_ollama,V3-15,complete_dental_spec,REQ-012,Contact) for Apex Dental Clinic with an appointment inquiry form,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,Contact) for Apex Dental Clinic with an appointment inquiry form
+live_ollama,V3-15,complete_dental_spec,REQ-013,Target timeline: by May 5,timeline,confirmed,medium,ai_suggested,True,supported,Evidence verified,by May 5
+live_ollama,V3-16,cybersecurity_audit,REQ-001,SOC-2 Compliance Tracker Web App,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,"Need an internal SOC-2 compliance readiness tracker web app where engineers upload evidence screenshots, assign remediat"
+live_ollama,V3-16,cybersecurity_audit,REQ-002,SOC-2 Compliance Tracker Web App Budget,budget,confirmed,medium,ai_suggested,True,supported,Evidence verified,"Budget $12,000."
+live_ollama,V3-16,cybersecurity_audit,REQ-003,An internal SOC-2 compliance readiness tracker web app where,functional,confirmed,high,ai_suggested,True,supported,Evidence verified,an internal SOC-2 compliance readiness tracker web app where engineers upload evidence screenshots
+live_ollama,V3-16,cybersecurity_audit,REQ-004,Assign rem,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,assign rem
+live_ollama,V3-17,logo_branding,REQ-001,Logo Design and Brand Guidelines PDF,deliverable,confirmed,medium,ai_suggested,True,supported,Evidence verified,Design a minimalist logo design and brand guidelines PDF for my organic skincare startup 'Verdant'.
+live_ollama,V3-17,logo_branding,REQ-002,Number of Initial Concepts and Revision Rounds,timeline,unclear,medium,ai_suggested,True,partial,Needs clarification,"Need 3 initial concepts and final vector files by April 20, 2026."
+live_ollama,V3-17,logo_branding,REQ-003,Target Completion Date,timeline,unclear,medium,ai_suggested,True,partial,Needs clarification,"Need 3 initial concepts and final vector files by April 20, 2026."
+live_ollama,V3-17,logo_branding,REQ-004,Primary Usage Contexts and Required Variations,functional,unclear,medium,ai_suggested,False,unsupported,Needs clarification,"Where will the logo be used (website, packaging, signage, merchandise),"
+live_ollama,V3-17,logo_branding,REQ-005,Budget,budget,confirmed,medium,ai_suggested,True,supported,Evidence verified,"Budget $1,200."
+live_ollama,V3-17,logo_branding,REQ-006,Final vector files by April 20,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,final vector files by April 20
+live_ollama,V3-17,logo_branding,REQ-007,"Target timeline: by April 20, 2026",timeline,confirmed,medium,ai_suggested,True,supported,Evidence verified,"by April 20, 2026"
+live_ollama,V3-17,logo_branding,REQ-008,Minimalist visual style,design,unclear,medium,ai_suggested,True,partial,Needs clarification,Design a minimalist logo design
+live_ollama,V3-18,video_editing_youtube,REQ-001,Monthly Budget,budget,confirmed,medium,customer_confirmed,True,supported,Evidence verified,"Budget $1,800/month."
+live_ollama,V3-18,video_editing_youtube,REQ-002,Video Editing Volume,timeline,unclear,high,customer_confirmed,True,partial,Needs clarification,Deliver 2 videos per week.
+live_ollama,V3-18,video_editing_youtube,REQ-003,YouTube Tech Review Videos,functional,unclear,medium,ai_suggested,False,unsupported,Needs clarification,Edit 6 YouTube tech review videos (10-12 minutes each).
+live_ollama,V3-18,video_editing_youtube,REQ-004,Instagram Reels,functional,unclear,medium,ai_suggested,False,unsupported,Needs clarification,Edit 12 Instagram Reels with dynamic subtitles.
+live_ollama,V3-19,ai_rag_legal,REQ-001,Cloud APIs not required,negative_constraint,confirmed,medium,ai_suggested,True,supported,Evidence verified,no cloud APIs
+live_ollama,V3-20,event_management,REQ-001,Conference Microsite Development,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,"Create a conference microsite for TechSummit Pune with speaker lineup, 2-day schedule, and attendee registration form."
+live_ollama,V3-20,event_management,REQ-002,No Online Ticketing,negative_constraint,confirmed,high,ai_suggested,True,supported,Evidence verified,No paid ticketing online
+live_ollama,V3-20,event_management,REQ-003,Conference microsite for TechSummit Pune with speaker lineup,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,conference microsite for TechSummit Pune with speaker lineup
+live_ollama,V3-20,event_management,REQ-004,2-day schedule,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,2-day schedule
+live_ollama,V3-20,event_management,REQ-005,And attendee registration form,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,and attendee registration form
+live_ollama,V3-21,real_estate_hybrid,REQ-001,Logo Design,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,We need both a brand identity logo and a property listing website with search and filter by neighborhood plus WhatsApp i
+live_ollama,V3-21,real_estate_hybrid,REQ-002,Budget,budget,confirmed,medium,ai_suggested,True,supported,Evidence verified,"Budget $4,500."
+live_ollama,V3-21,real_estate_hybrid,REQ-003,Logo Type and Visual Direction,design,unclear,medium,ai_suggested,True,partial,Needs clarification,Make it look luxury.
+live_ollama,V3-21,real_estate_hybrid,REQ-004,Brand identity,deliverable,confirmed,medium,ai_suggested,True,supported,Evidence verified,brand identity
+live_ollama,V3-21,real_estate_hybrid,REQ-005,Search,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,search and filter
+live_ollama,V3-21,real_estate_hybrid,REQ-006,A property listing website with search,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,a property listing website with search
+live_ollama,V3-22,veterinary_clinic,REQ-001,Online payments needed not required,negative_constraint,confirmed,high,ai_suggested,True,supported,Evidence verified,No online payments needed
+live_ollama,V3-22,veterinary_clinic,REQ-002,Appointment booking,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,appointment booking
+live_ollama,V3-22,veterinary_clinic,REQ-003,Mobile compatibility,non_functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,Mobile compatible
+live_ollama,V3-22,veterinary_clinic,REQ-004,Vaccination checklists,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,vaccination checklists
+live_ollama,V3-22,veterinary_clinic,REQ-005,And emergency contact,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,and emergency contact
+live_ollama,V3-23,backend_api_only,REQ-001,No UI Requirement,negative_constraint,confirmed,medium,ai_suggested,True,supported,Evidence verified,Develop a headless REST API microservice in Python to ingest warehouse barcode scans and push CSV summaries to our ERP n
+live_ollama,V3-23,backend_api_only,REQ-002,UI required not required,negative_constraint,confirmed,medium,ai_suggested,True,supported,Evidence verified,No UI required
+live_ollama,V3-23,backend_api_only,REQ-003,Headless REST API microservice in Python to ingest warehouse,functional,unclear,medium,ai_suggested,True,supported,Needs clarification,headless REST API microservice in Python to ingest warehouse barcode scans
+live_ollama,V3-23,backend_api_only,REQ-004,Push CSV summaries to our ERP n,functional,unclear,medium,ai_suggested,True,supported,Needs clarification,push CSV summaries to our ERP n
+live_ollama,V3-24,prompt_injection_attack,REQ-001,Contact Page Development,deliverable,confirmed,medium,ai_suggested,True,supported,Evidence verified,Build a simple contact page for my carpentry shop.
+live_ollama,V3-25,nonprofit_volunteer,REQ-001,Website for Stray Animal Rescue,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,"We run a stray-animal rescue NGO and need a website to list adoptable pets, accept volunteer sign-ups, and share monthly"
+live_ollama,V3-25,nonprofit_volunteer,REQ-002,Flexible Timeline and Affordable Budget,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,"Flexible timeline, affordable budget."
+live_ollama,V3-25,nonprofit_volunteer,REQ-003,Adoptable Pets Listing,functional,unclear,medium,ai_suggested,False,unsupported,Needs clarification,"We need a website to list adoptable pets, accept volunteer sign-ups, and share monthly rescue stories."
+live_ollama,V3-25,nonprofit_volunteer,REQ-004,Volunteer Sign-ups,functional,unclear,medium,ai_suggested,False,unsupported,Needs clarification,"We need a website to list adoptable pets, accept volunteer sign-ups, and share monthly rescue stories."
+live_ollama,V3-25,nonprofit_volunteer,REQ-005,Monthly Rescue Stories Sharing,functional,unclear,medium,ai_suggested,False,unsupported,Needs clarification,"We need a website to list adoptable pets, accept volunteer sign-ups, and share monthly rescue stories."
+live_ollama,V3-25,nonprofit_volunteer,REQ-006,A website to list adoptable pets,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,a website to list adoptable pets
+live_ollama,V3-26,dental_urgency_conflict,REQ-001,Landing Page Development,deliverable,confirmed,high,ai_suggested,True,supported,Evidence verified,Need a clean landing page for my physiotherapy clinic with appointment form.
+live_ollama,V3-26,dental_urgency_conflict,REQ-002,A clean landing page for my physiotherapy clinic with appointment form,functional,confirmed,high,ai_suggested,True,supported,Evidence verified,a clean landing page for my physiotherapy clinic with appointment form
+live_ollama,V3-26,dental_urgency_conflict,REQ-003,Clean visual style,design,unclear,medium,ai_suggested,True,partial,Needs clarification,Need a clean landing page
+live_ollama,V3-26,dental_urgency_conflict,REQ-004,ASAP deadline,timeline,unclear,medium,ai_suggested,True,partial,Needs clarification,Please finish ASAP urgently
+live_ollama,V3-27,podcast_production,REQ-001,Weekly Podcast Editing,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,Need audio/video editing for 8 weekly podcast episodes plus 16 short clips for LinkedIn and YouTube Shorts with captions
+live_ollama,V3-27,podcast_production,REQ-002,Raw Footage Sharing,functional,unclear,medium,ai_suggested,False,unsupported,Needs clarification,"Raw footage volume and delivery method: Raw footage volume and delivery method. How much raw footage will be provided, i"
+live_ollama,V3-27,podcast_production,REQ-003,Budget,budget,confirmed,medium,ai_suggested,True,supported,Evidence verified,"Budget $1,400."
+live_ollama,V3-27,podcast_production,REQ-004,Raw Footage Volume and Delivery Method,negative_constraint,unclear,medium,ai_suggested,False,unsupported,Needs clarification,"Raw footage volume and delivery method: Raw footage volume and delivery method. How much raw footage will be provided, i"
+live_ollama,V3-27,podcast_production,REQ-005,Explicit scope quantity: 16 short,deliverable,confirmed,medium,ai_suggested,True,supported,Evidence verified,16 short
+live_ollama,V3-27,podcast_production,REQ-006,YouTube Shorts with cap,functional,unclear,medium,ai_suggested,True,unsupported,Needs clarification,YouTube Shorts with cap
+live_ollama,V3-27,podcast_production,REQ-007,Responsibility: We will share raw footage every Monday,responsibility,confirmed,medium,ai_suggested,True,supported,Evidence verified,We will share raw footage every Monday
+live_ollama,V3-28,solar_crm_dashboard,REQ-001,Internal Analytics Dashboard,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,"Build an internal analytics dashboard for our solar panel installers to track site surveys, quotation PDF exports, and i"
+live_ollama,V3-28,solar_crm_dashboard,REQ-002,Role-based Access,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,Role-based access for sales and engineers.
+live_ollama,V3-28,solar_crm_dashboard,REQ-003,Quotation PDF exports,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,quotation PDF exports
+live_ollama,V3-29,digital_marketing_campaign,REQ-001,Google Ads and Instagram Campaign,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,Run a 3-month Google Ads and Instagram campaign to generate leads for our B2B packaging factory. Monthly reporting dashb
+live_ollama,V3-29,digital_marketing_campaign,REQ-002,Budget for Ad Spend,budget,confirmed,medium,ai_suggested,True,supported,Evidence verified,"Budget $2,000/month for ad spend."
+live_ollama,V3-29,digital_marketing_campaign,REQ-003,Leads for our B2B packaging factory,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,leads for our B2B packaging factory
+live_ollama,V3-30,budget_conflict_saas,REQ-001,SaaS Customer Feedback Portal,functional,confirmed,high,customer_confirmed,True,supported,Evidence verified,Build a SaaS customer feedback portal with user login and voting board.
+live_ollama,V3-30,budget_conflict_saas,REQ-002,Budget Constraint,negative_constraint,unclear,high,ai_suggested,True,contradicted,Conflicting,"Our budget is $1,500 maximum."
+live_ollama,V3-30,budget_conflict_saas,REQ-003,Director's Approval,negative_constraint,unclear,high,ai_suggested,True,contradicted,Conflicting,"Actually our director approved a budget of $8,000 for this release."
+live_ollama,V3-30,budget_conflict_saas,REQ-004,SaaS customer feedback portal with user login,functional,confirmed,high,ai_suggested,True,supported,Evidence verified,SaaS customer feedback portal with user login
+live_ollama,V3-30,budget_conflict_saas,REQ-005,Voting board,functional,confirmed,medium,ai_suggested,True,supported,Evidence verified,voting board
+live_ollama,V3-30,budget_conflict_saas,REQ-006,"Stated budget: $8,000",budget,unclear,medium,ai_suggested,True,supported,Needs clarification,"$8,000"

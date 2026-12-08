@@ -1,0 +1,320 @@
+{
+  "category": "website_development",
+  "label": "Website Development",
+  "keywords": [
+    "website",
+    "web app",
+    "landing page",
+    "homepage",
+    "cafe",
+    "restaurant",
+    "portfolio",
+    "menu",
+    "booking",
+    "reservation",
+    "wordpress",
+    "shopify",
+    "e-commerce",
+    "ecommerce",
+    "responsive",
+    "mobile friendly",
+    "seo",
+    "domain",
+    "hosting",
+    "cms",
+    "blog",
+    "contact form",
+    "pages"
+  ],
+  "common_dimensions": [
+    "project_objectives",
+    "functional_requirements",
+    "deliverables_acceptance",
+    "constraints_responsibilities",
+    "timeline",
+    "budget",
+    "design_preferences"
+  ],
+  "important_decisions": [
+    {
+      "id": "web_pages",
+      "title": "Exact page list and site structure",
+      "dimension": "deliverables_acceptance",
+      "critical": true,
+      "patterns": [
+        "page",
+        "pages",
+        "home",
+        "about",
+        "contact",
+        "sitemap",
+        "sections"
+      ],
+      "question": "Which exact pages or sections should be included in the website (e.g., Home, Menu, Reservations, About, Contact)?",
+      "simple_question": "What pages should your website have (for example: Home, Menu, Contact)?",
+      "reason": "Page count directly determines design, development effort, and acceptance scope.",
+      "options": [
+        "1-page site",
+        "3-5 core pages",
+        "5+ pages with subpages",
+        "To be decided together"
+      ]
+    },
+    {
+      "id": "web_content_ownership",
+      "title": "Content ownership (copy, photos, brand assets)",
+      "dimension": "constraints_responsibilities",
+      "critical": true,
+      "patterns": [
+        "provide content",
+        "copywriting",
+        "photos",
+        "images",
+        "brand assets",
+        "we will provide",
+        "text ready"
+      ],
+      "question": "Who will provide the final text copy, photography, logo, and brand assets, and when will they be ready?",
+      "simple_question": "Will you provide the photos, text, and logo, or should the freelancer create them?",
+      "reason": "Missing content is the most common cause of website delivery delays.",
+      "options": [
+        "Customer provides all content",
+        "Freelancer writes/sources content",
+        "Shared responsibility",
+        "Not sure yet"
+      ]
+    },
+    {
+      "id": "web_deadline",
+      "title": "Exact target launch date",
+      "dimension": "timeline",
+      "critical": true,
+      "patterns": [
+        "by ",
+        "deadline",
+        "launch date",
+        "weeks",
+        "days",
+        "january",
+        "february",
+        "march",
+        "april",
+        "may",
+        "june",
+        "july",
+        "august",
+        "september",
+        "october",
+        "november",
+        "december",
+        "2026",
+        "2027"
+      ],
+      "question": "What is the exact target launch date or milestone schedule?",
+      "simple_question": "By what exact date do you need the website live?",
+      "reason": "Vague phrases like 'ASAP' cannot be scheduled or verified against dependencies.",
+      "options": [
+        "Within 2 weeks",
+        "Within 1 month",
+        "Within 2-3 months",
+        "Flexible — need estimate"
+      ]
+    },
+    {
+      "id": "web_budget",
+      "title": "Approved budget range",
+      "dimension": "budget",
+      "critical": true,
+      "patterns": [
+        "budget",
+        "$",
+        "usd",
+        "inr",
+        "rs",
+        "eur",
+        "£",
+        "€",
+        "₹",
+        "cost",
+        "price"
+      ],
+      "question": "What is the target budget range or pricing structure for this project?",
+      "simple_question": "What budget range do you have in mind for this website?",
+      "reason": "Budget determines whether custom engineering, templates, or third-party tools are feasible.",
+      "options": [
+        "Under $1,000",
+        "$1,000 - $3,000",
+        "$3,000 - $7,500",
+        "Need a quote based on scope"
+      ]
+    },
+    {
+      "id": "web_booking_workflow",
+      "title": "Reservation / booking approval workflow",
+      "dimension": "functional_requirements",
+      "critical": true,
+      "trigger_keywords": [
+        "reserve",
+        "reservation",
+        "book",
+        "booking",
+        "appointment",
+        "table"
+      ],
+      "patterns": [
+        "instant confirmation",
+        "staff approval",
+        "manual approval",
+        "auto-confirm",
+        "email notification",
+        "opentable",
+        "calendly"
+      ],
+      "question": "Should table reservations be confirmed instantly or require manual approval by staff?",
+      "simple_question": "When a customer requests a reservation, should it confirm right away or wait for your staff to approve it?",
+      "reason": "The confirmation workflow dictates whether a simple inquiry form, calendar tool, or live capacity system is needed.",
+      "options": [
+        "Instant automatic confirmation",
+        "Staff approves manually",
+        "Link to existing booking tool",
+        "Not sure — recommend best option"
+      ]
+    },
+    {
+      "id": "web_menu_updates",
+      "title": "Menu / content update ownership",
+      "dimension": "functional_requirements",
+      "critical": false,
+      "trigger_keywords": [
+        "menu",
+        "catalog",
+        "products",
+        "listings",
+        "blog"
+      ],
+      "patterns": [
+        "cms",
+        "edit myself",
+        "self-editable",
+        "pdf menu",
+        "static menu",
+        "admin panel"
+      ],
+      "question": "Do you need to edit the menu or content yourself via a CMS, or will updates be infrequent?",
+      "simple_question": "Do you want to change menu items and prices yourself anytime, or will it rarely change?",
+      "reason": "Self-editing requires a content management system rather than static pages.",
+      "options": [
+        "Yes, easy self-editing needed",
+        "No, static / rare updates",
+        "Upload a PDF menu",
+        "Not sure"
+      ]
+    },
+    {
+      "id": "web_hosting_domain",
+      "title": "Domain name and hosting responsibility",
+      "dimension": "constraints_responsibilities",
+      "critical": false,
+      "patterns": [
+        "domain",
+        "hosting",
+        "vercel",
+        "netlify",
+        "aws",
+        "godaddy",
+        "cloudflare",
+        "server"
+      ],
+      "question": "Do you already own a domain and hosting account, or should deployment setup be included?",
+      "simple_question": "Do you already have a website address (domain) and hosting, or do you need help setting them up?",
+      "reason": "Clarifies recurring hosting costs and launch handover responsibilities.",
+      "options": [
+        "Already have domain & hosting",
+        "Have domain only",
+        "Need help setting up both",
+        "Not sure"
+      ]
+    },
+    {
+      "id": "web_acceptance",
+      "title": "Acceptance criteria and definition of done",
+      "dimension": "deliverables_acceptance",
+      "critical": true,
+      "patterns": [
+        "acceptance criteria",
+        "definition of done",
+        "sign-off",
+        "sign off",
+        "lighthouse",
+        "wcag",
+        "browser support",
+        "tested on"
+      ],
+      "question": "What criteria will confirm the website is complete and ready for final sign-off (e.g., mobile testing, speed targets, revision rounds)?",
+      "simple_question": "How will you decide that the finished website is ready to approve and launch?",
+      "reason": "Clear acceptance criteria prevent end-of-project disputes over completion.",
+      "options": [
+        "Works on mobile & desktop + 2 revision rounds",
+        "Specific speed/accessibility checklist",
+        "Walkthrough demo approval",
+        "Let freelancer propose standard criteria"
+      ]
+    },
+    {
+      "id": "web_design_refs",
+      "title": "Concrete visual references and brand guidelines",
+      "dimension": "design_preferences",
+      "critical": false,
+      "patterns": [
+        "brand guide",
+        "figma",
+        "color palette",
+        "colours",
+        "colors",
+        "reference site",
+        "inspiration",
+        "font"
+      ],
+      "question": "Can you share 2-3 reference websites or brand guidelines (colours, fonts, tone) that represent your desired look?",
+      "simple_question": "Are there 2 or 3 websites whose look and feel you really like?",
+      "reason": "Translates subjective words like 'modern' or 'premium' into concrete visual direction.",
+      "options": [
+        "Will share reference links",
+        "Have brand guidelines ready",
+        "Need freelancer to propose concepts",
+        "Open to suggestions"
+      ]
+    }
+  ],
+  "ambiguity_examples": [
+    "modern",
+    "premium",
+    "simple",
+    "clean",
+    "sleek",
+    "asap",
+    "fast",
+    "user-friendly",
+    "professional",
+    "nice",
+    "intuitive",
+    "responsive everywhere",
+    "best practices"
+  ],
+  "common_contradictions": [
+    "Launch deadline occurs before customer content or brand assets are delivered",
+    "Request asks for 'no online payments' while also mentioning 'checkout' or 'paid bookings'",
+    "Tight low budget combined with complex custom integrations"
+  ],
+  "acceptance_guidance": [
+    "Responsive layout verified on mobile (375px), tablet (768px), and desktop (1440px)",
+    "All confirmed interactive flows tested end-to-end without console errors",
+    "WCAG 2.1 AA baseline contrast, keyboard navigation, and accessible form labels",
+    "Agreed number of revision rounds before final deployment"
+  ],
+  "typical_dependencies": [
+    "Final copy and photography must be supplied before final page assembly",
+    "Domain DNS access is required before production SSL launch",
+    "Design direction approval is required before full frontend implementation"
+  ]
+}

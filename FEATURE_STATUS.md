@@ -1,0 +1,18 @@
+# BriefReady V3 — Feature Implementation Status (Honest Audit)
+
+| Capability | Status | Implementation Details |
+|---|---|---|
+| **Guest Instant Review (Workflow A — No Login)** | **Complete & Verified** | `/api/analyse`, `/api/analyse/clarify`, `LandingReviewPage.tsx`, EvidenceTrace split canvas, dynamic priority rationales, editable brief & checklist, copyable Markdown |
+| **9-Stage Dynamic Agentic Orchestrator** | **Complete & Verified** | `backend/app/ai/orchestrator.py` — Validation, NLP/Hybrid Domain Profile, Hybrid RAG, Dynamic Extraction + Priority Engine, EvidenceTrace Neural NLI, Semantic Conflict Detection, Dynamic ClarityEngine, Independent Critic & Bounded 1-Round Correction, Readiness & Confirmed-Only Brief |
+| **Pretrained Neural Semantic Embeddings** | **Complete & Verified** | `BAAI/bge-small-en-v1.5` (384-dim ONNX Runtime, `is_neural=True`) + Okapi BM25 + RRF (`k=60`) |
+| **Pretrained Neural NLI Entailment & Contradiction** | **Complete & Verified** | `cross-encoder/nli-deberta-v3-xsmall` (3-class ONNX Runtime, `is_neural=True`) + deterministic negation-polarity & exact-substring guards |
+| **Dynamic Context-Aware Clarification Engine** | **Complete & Verified** | `clarity_agent.py` + `decision_state_agent.py` — live LLM-first + domain-agnostic dynamic fallback, persistent `decision_id`, undecided-clause handling, negative-exclusion awareness, zero verbatim KB questionnaires |
+| **Dynamic Priority Engine** | **Complete & Verified** | `priority_engine.py` — 6-factor contextual impact scoring separating `customer_confirmed` vs `ai_suggested` priority with explicit `priority_justification` |
+| **Independent Critic & Bounded Correction** | **Complete & Verified** | `critic_agent.py` — Stages 7–8 audit catching unverified quotes, vague leakage, excluded-topic questions, and semantic duplicates (`max_correction_rounds = 1`) |
+| **Dynamic Execution Planning & DAG Validation** | **Complete & Verified** | `planning_agent.py` — Live LLM-first + domain-adaptive phase-aware planner with tailored milestones, multi-hop dependencies validated via `networkx.is_directed_acyclic_graph()`, `estimated_effort`, `assumptions` |
+| **Multimodal Document Extraction & Real OCR** | **Complete & Verified** | `document_agent.py` — PyMuPDF (PDF), `python-docx` (DOCX), TXT/MD, and `rapidocr-onnxruntime` (PaddleOCR v4 ONNX) for PNG/JPG screenshots & scanned PDFs |
+| **BriefSync Collaboration (Freelancer + Customer)** | **Complete & Verified** | 22 normalized SQLAlchemy tables, Alembic V3 migrations, Argon2id + revocable DB sessions, single-use HMAC-SHA256 invitations, 6-digit Email OTP challenge, dual approval, immutable brief versions, SSE live updates, role-scoped private notes, BriefAI Assistant |
+| **Live Local LLM Execution (Free / Open-Source)** | **Complete & Verified** | Tested live on local Ollama (`qwen2.5:3b`) across 30 diverse cases; Gemini free-tier REST integration implemented and ready via `GEMINI_API_KEY` |
+| **Outbound SMTP Email Delivery for OTP** | **Implemented — Credentials Pending** | SMTP sender code implemented in `invitations_router.py`; returns explicit `delivery_mode: "development_preview"` when `SMTP_HOST` is unconfigured |
+| **Adaption AI Dataset/Adaptation API** | **Client Implemented — Key Pending** | `adaption_client.py` wired to `https://api.prod.adaptionlabs.ai/api/v1/datasets`; `/api/adaption/status` honestly reports `configured: false` until API key is provided |
+| **Public Cloud Deployment (Render/Vercel/Neon)** | **Configs Ready — Not Deployed Yet** | `render.yaml`, `vercel.json`, `docker-compose.yml`, and `Dockerfile`s included and validated; requires cloud account credentials to publish live URLs |

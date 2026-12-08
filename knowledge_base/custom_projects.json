@@ -1,0 +1,148 @@
+{
+  "category": "custom_projects",
+  "label": "Custom Project",
+  "keywords": [
+    "custom",
+    "project",
+    "consulting",
+    "workshop",
+    "strategy",
+    "audit",
+    "research",
+    "service"
+  ],
+  "common_dimensions": [
+    "project_objectives",
+    "functional_requirements",
+    "deliverables_acceptance",
+    "constraints_responsibilities",
+    "timeline",
+    "budget",
+    "design_preferences"
+  ],
+  "important_decisions": [
+    {
+      "id": "cust_deliverables",
+      "title": "Exact list of final deliverables",
+      "dimension": "deliverables_acceptance",
+      "critical": true,
+      "patterns": [
+        "deliverable",
+        "output",
+        "report",
+        "files",
+        "handover"
+      ],
+      "question": "What exact tangible deliverables should be handed over at completion?",
+      "simple_question": "What specific files, results, or outputs do you expect to receive at the end?",
+      "reason": "Defines clear boundaries of completion.",
+      "options": [
+        "Written report / document",
+        "Working digital asset",
+        "Live session / workshop",
+        "Other"
+      ]
+    },
+    {
+      "id": "cust_responsibilities",
+      "title": "Customer vs freelancer responsibilities",
+      "dimension": "constraints_responsibilities",
+      "critical": true,
+      "patterns": [
+        "responsible",
+        "provide",
+        "supply",
+        "owner",
+        "access"
+      ],
+      "question": "What inputs, access, or decisions will the customer supply before work starts?",
+      "simple_question": "What materials or information will you provide to get started?",
+      "reason": "Prevents blocked execution.",
+      "options": [
+        "Customer supplies source material",
+        "Freelancer handles end-to-end",
+        "Joint collaboration"
+      ]
+    },
+    {
+      "id": "cust_deadline",
+      "title": "Target completion date",
+      "dimension": "timeline",
+      "critical": true,
+      "patterns": [
+        "deadline",
+        "by ",
+        "date",
+        "weeks",
+        "days"
+      ],
+      "question": "What is the exact target completion date and key review milestones?",
+      "simple_question": "By what date do you need this finished?",
+      "reason": "Establishes realistic scheduling.",
+      "options": [
+        "Within 1-2 weeks",
+        "Within 1 month",
+        "Flexible"
+      ]
+    },
+    {
+      "id": "cust_budget",
+      "title": "Approved budget",
+      "dimension": "budget",
+      "critical": true,
+      "patterns": [
+        "budget",
+        "$",
+        "usd",
+        "inr",
+        "rs"
+      ],
+      "question": "What is the approved budget range for this engagement?",
+      "simple_question": "What budget range do you have in mind?",
+      "reason": "Aligns depth of effort.",
+      "options": [
+        "Fixed fee",
+        "Hourly",
+        "Need quote"
+      ]
+    },
+    {
+      "id": "cust_acceptance",
+      "title": "Acceptance criteria",
+      "dimension": "deliverables_acceptance",
+      "critical": true,
+      "patterns": [
+        "acceptance",
+        "sign-off",
+        "definition of done",
+        "criteria"
+      ],
+      "question": "How will both parties confirm that the deliverables meet expectations?",
+      "simple_question": "How will we know the project is complete and ready to sign off?",
+      "reason": "Prevents ambiguity at handover.",
+      "options": [
+        "Review meeting sign-off",
+        "Written checklist approval",
+        "Agreed revision rounds"
+      ]
+    }
+  ],
+  "ambiguity_examples": [
+    "good quality",
+    "professional",
+    "fast",
+    "asap",
+    "best",
+    "modern",
+    "simple"
+  ],
+  "common_contradictions": [
+    "Conflicting timelines or mutually exclusive scope statements"
+  ],
+  "acceptance_guidance": [
+    "Deliverables verified against agreed checklist with explicit sign-off"
+  ],
+  "typical_dependencies": [
+    "Required client inputs delivered before execution phase"
+  ]
+}

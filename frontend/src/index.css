@@ -1,0 +1,67 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --br-canvas: #F8F7F2;
+    --br-ink: #171717;
+    --br-surface: #FFFFFF;
+    --br-blue: #4565EF;
+    --br-orange: #FF793E;
+    --br-green: #5AC484;
+    --br-yellow: #FFC83D;
+    --br-lilac: #C287D8;
+    --br-muted: #646464;
+    --br-border: #E3E1DC;
+    --font-display: 'Space Grotesk', 'Inter', -apple-system, sans-serif;
+    --font-sans: 'DM Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  }
+
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    background-color: var(--br-canvas);
+    color: var(--br-ink);
+    font-size: 16px;
+    line-height: 1.55;
+  }
+
+  h1, h2, h3, h4 {
+    font-family: var(--font-display);
+    letter-spacing: -0.025em;
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  textarea:focus-visible,
+  select:focus-visible {
+    outline: 2.5px solid #4565EF;
+    outline-offset: 2px;
+  }
+}
+
+.warm-ambient {
+  background:
+    radial-gradient(circle at 82% 18%, rgba(255, 121, 62, 0.14), transparent 42%),
+    radial-gradient(circle at 14% 28%, rgba(194, 135, 216, 0.12), transparent 38%),
+    radial-gradient(circle at 60% 85%, rgba(90, 196, 132, 0.10), transparent 40%),
+    #F8F7F2;
+}
+
+.editorial-card {
+  background: #FFFFFF;
+  border: 1.5px solid #E3E1DC;
+  border-radius: 1.5rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

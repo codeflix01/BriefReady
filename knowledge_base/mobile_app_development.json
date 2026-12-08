@@ -1,0 +1,193 @@
+{
+  "category": "mobile_app_development",
+  "label": "Mobile Application Development",
+  "keywords": [
+    "mobile app",
+    "ios",
+    "android",
+    "flutter",
+    "react native",
+    "app store",
+    "play store",
+    "push notification",
+    "offline mode",
+    "swift",
+    "kotlin",
+    "phone app"
+  ],
+  "common_dimensions": [
+    "project_objectives",
+    "functional_requirements",
+    "deliverables_acceptance",
+    "constraints_responsibilities",
+    "timeline",
+    "budget",
+    "design_preferences"
+  ],
+  "important_decisions": [
+    {
+      "id": "mob_platforms",
+      "title": "Target mobile platforms (iOS, Android, or both)",
+      "dimension": "functional_requirements",
+      "critical": true,
+      "patterns": [
+        "ios",
+        "android",
+        "both platforms",
+        "cross-platform",
+        "flutter",
+        "react native",
+        "iphone"
+      ],
+      "question": "Should the mobile app launch on iOS, Android, or both platforms?",
+      "simple_question": "Does your app need to work on iPhones, Android phones, or both?",
+      "reason": "Platform scope controls framework selection, testing devices, and store submission effort.",
+      "options": [
+        "iOS and Android",
+        "iOS only",
+        "Android only",
+        "Start with one, expand later"
+      ]
+    },
+    {
+      "id": "mob_auth",
+      "title": "User accounts and sign-in requirements",
+      "dimension": "functional_requirements",
+      "critical": true,
+      "patterns": [
+        "login",
+        "sign in",
+        "account",
+        "authentication",
+        "guest mode",
+        "no account",
+        "otp",
+        "google login"
+      ],
+      "question": "Do users need to create accounts to use the app, and which sign-in methods are required?",
+      "simple_question": "Should users create an account before using the app, or can they use it without logging in?",
+      "reason": "Authentication impacts backend data model, privacy disclosures, and app store review.",
+      "options": [
+        "Email & password",
+        "Phone OTP / Social sign-in",
+        "No account needed",
+        "Optional account"
+      ]
+    },
+    {
+      "id": "mob_store",
+      "title": "App Store / Play Store publishing accounts",
+      "dimension": "constraints_responsibilities",
+      "critical": true,
+      "patterns": [
+        "app store",
+        "play store",
+        "apple developer",
+        "google play",
+        "store submission",
+        "testflight"
+      ],
+      "question": "Who owns the Apple Developer and Google Play publisher accounts and handles store submission?",
+      "simple_question": "Will the app be published under your own Apple/Google developer account?",
+      "reason": "Store account verification and review can add 1-2 weeks to launch timelines.",
+      "options": [
+        "Customer has accounts",
+        "Customer will register accounts",
+        "Internal / beta distribution only",
+        "Need guidance"
+      ]
+    },
+    {
+      "id": "mob_deadline",
+      "title": "Target release date and beta schedule",
+      "dimension": "timeline",
+      "critical": true,
+      "patterns": [
+        "deadline",
+        "release date",
+        "weeks",
+        "months",
+        "by ",
+        "2026",
+        "2027"
+      ],
+      "question": "What is the target date for beta testing and public app release?",
+      "simple_question": "When do you want to test the first version and launch the app?",
+      "reason": "Mobile builds require explicit time for store review and device QA.",
+      "options": [
+        "4-6 weeks (MVP)",
+        "2-3 months",
+        "3-6 months",
+        "Flexible"
+      ]
+    },
+    {
+      "id": "mob_budget",
+      "title": "Development and infrastructure budget",
+      "dimension": "budget",
+      "critical": true,
+      "patterns": [
+        "budget",
+        "$",
+        "usd",
+        "inr",
+        "rs",
+        "eur",
+        "£",
+        "€",
+        "₹"
+      ],
+      "question": "What is the approved budget range for app development and ongoing backend hosting?",
+      "simple_question": "What budget range are you planning for building the app?",
+      "reason": "Budget governs whether native, cross-platform, or MVP phasing is appropriate.",
+      "options": [
+        "$2,000 - $5,000",
+        "$5,000 - $15,000",
+        "$15,000+",
+        "Need phased estimate"
+      ]
+    },
+    {
+      "id": "mob_acceptance",
+      "title": "Device support and acceptance criteria",
+      "dimension": "deliverables_acceptance",
+      "critical": true,
+      "patterns": [
+        "acceptance",
+        "supported devices",
+        "os version",
+        "sign-off",
+        "crash-free"
+      ],
+      "question": "Which OS versions and acceptance checks define a ready-to-launch build?",
+      "simple_question": "How will we verify the app is complete and ready to release?",
+      "reason": "Establishes objective QA boundaries before final sign-off.",
+      "options": [
+        "Latest 2 iOS/Android versions via TestFlight/APK",
+        "Full store approval",
+        "Agreed feature demo checklist"
+      ]
+    }
+  ],
+  "ambiguity_examples": [
+    "seamless",
+    "fast",
+    "native feel",
+    "modern",
+    "like uber",
+    "asap",
+    "scalable",
+    "intuitive"
+  ],
+  "common_contradictions": [
+    "Offline-first requirement paired with real-time live inventory without sync rules"
+  ],
+  "acceptance_guidance": [
+    "Tested on physical iOS and Android devices",
+    "Store compliance metadata and privacy policy verified"
+  ],
+  "typical_dependencies": [
+    "Backend API schema must stabilize before mobile integration",
+    "Developer store accounts must be approved before release"
+  ]
+}

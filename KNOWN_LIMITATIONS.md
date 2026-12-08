@@ -1,0 +1,25 @@
+# BriefReady V6 — Known Limitations & Honest Engineering Disclosure
+
+BriefReady V6 (`6.0.0`) is evaluated strictly against real execution—never simulated outputs, cherry-picked prompts, or fabricated accuracy metrics. The following limitations are explicitly disclosed:
+
+1. **No Universal 100% Natural-Language AI Accuracy Guarantee:**
+   - Although V5 eliminates every known V4 critical accuracy, evidence, privacy, idempotency, stale-version, and truncation defect and evaluates strictly with independent Precision, Recall, and F1 across 50 diverse cases (`V5_LIVE_BENCHMARK.json`), natural-language understanding remains probabilistic on highly implicit, heavily idiomatic, or ambiguous human messages.
+   - BriefReady protects scope integrity by refusing to fabricate quotes, keeping unsupported or conflicting claims out of the Confirmed Deliverables Checklist, surfacing transparent `verification_complete` / `complete_coverage` telemetry, and requiring explicit mutual human approval for every brief and AlignAI resolution.
+2. **External Cloud Hosting, Outbound SMTP & Hosted LLM Credentials Not Provisioned Locally (§15, §16, §20):**
+   - Public HTTPS deployment (`render.yaml`, `vercel.json`, `backend/Dockerfile`, Hugging Face Spaces Docker guidance), live outbound SMTP Email OTP delivery (`SMTP_HOST`/`SMTP_USER`/`SMTP_PASSWORD`), hosted free-tier `GEMINI_API_KEY` (`gemini-2.5-flash`), and optional Adaption AI hooks are fully implemented and verified locally, but external third-party credentials were not present on this local build machine.
+   - Therefore, public product URL, public GitHub push URL, public-view PDF URL, and live external SMTP delivery remain **pending Team Pookie credential activation** (exact 10-minute setup documented in `DEPLOYMENT_GUIDE.md`). No live URL or external delivery is fabricated.
+3. **Free-Tier Hosting Memory Trade-Off (Measured Live: `444.1 MB` RSS):**
+   - Full local ONNX inference (`BAAI/bge-small-en-v1.5` + `cross-encoder/nli-deberta-v3-xsmall` + `rapidocr-onnxruntime` + FastAPI) measures **444.1 MB RSS** locally.
+   - Deploying on **Hugging Face Spaces Docker Free Tier (16 GB RAM)** runs the complete local ONNX stack natively; deploying on **Render Free Tier (512 MB RAM)** uses `BRIEFREADY_DISABLE_NEURAL_MODELS=true` (`~155 MB` RSS) + free-tier `gemini-2.5-flash` + BM25 while honestly reporting `embedding_is_neural: false` and `nli_is_neural: false` in `/api/ready`.
+4. **Local GPU Live Inference Latency (`gemma3:4b`):**
+   - Sequential live multi-stage execution (Extraction + Clarification + Critic) on local laptop `gemma3:4b` takes ~20–35 seconds per request (vs. `< 400 ms` in Deterministic + Neural ONNX fallback). Configuring free-tier `GEMINI_API_KEY` (`gemini-2.5-flash`) substantially reduces live cloud latency.
+5. **Multilingual & Handwriting OCR Scope:**
+   - English and Romanized Hinglish are tested across Requirement Intelligence and AlignAI (`V3-13`, `V3-14`, `V4-38`, `V5-49`, `ALN-06`). Pure non-Latin scripts rely primarily on live LLM reasoning; dense handwritten scans surface transparent `extraction_warnings` for human review.
+6. **Human Review & Non-Legal Role:**
+   - BriefReady and AlignAI are decision-clarity and neutral scope-alignment copilots—never legal contract generators or binding arbitrators. Effort estimates display `"Effort estimation required (freelancer review)"` until entered by the freelancer.
+7. **Multimodal Source Extraction Scope & Honest Disclosures:**
+   - **Audio Transcription (`faster-whisper` local CPU `int8`):** Uses the free local `tiny` model by default (configurable via `BRIEFREADY_WHISPER_MODEL=base|small`) decoded via `PyAV` (`av`) without external FFmpeg binaries. Heavy background noise, overlapping speakers, or very thick accents may lower transcription fidelity; BriefReady always shows timestamped transcripts with a review warning and never treats silent/unintelligible audio as confirmed requirements. Audio upload requires explicit speaker consent and is strictly for recorded requirement files (no voice/video calling).
+   - **Vision Analysis (Local Ollama `gemma3:4b`):** Visual layout/style observations run alongside RapidOCR ONNX when Ollama is active and are transparently tagged as advisory visual cues (never fabricated requirements). When no local vision model is reachable, BriefReady transparently falls back to OCR-only extraction and discloses the limitation.
+   - **External URL Extraction:** Only publicly accessible `http://` and `https://` pages are fetched (private/localhost/LAN/metadata URLs are strictly blocked for SSRF security, and login-walled or JS-only SPAs that return no static HTML text report an honest extraction error/warning instead of faking analysis).
+8. **Strictly Reserved Round 3 Commitments (Not Implemented in Round 2):**
+   - **BriefDNA** (Living Requirement Knowledge Graph), **Scope Simulator** (Interactive What-If Change Simulation), and **DoneProof** (Delivery Verification & Evidence-Based Disagreement Resolution) remain strictly reserved for Round 3.

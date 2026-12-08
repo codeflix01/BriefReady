@@ -1,0 +1,177 @@
+[
+  {
+    "id": "V4-31",
+    "domain": "causal_offline_clinic",
+    "text": "Build an appointment scheduling website for our orthopedic clinic. Payments are not required because patients pay offline at the clinic counter. Launch by July 10, 2026.",
+    "expected_confirmed_any": [
+      "appointment",
+      "july 10"
+    ],
+    "expected_exclusions": [
+      "payment"
+    ],
+    "expected_unclear_any": [],
+    "expect_conflict": false,
+    "forbidden_question_terms": [
+      "payment gateway",
+      "stripe",
+      "checkout"
+    ]
+  },
+  {
+    "id": "V4-32",
+    "domain": "multi_modifier_media",
+    "text": "Produce 6 YouTube technology review videos and 10 LinkedIn product explainer shorts with subtitles. Budget is $2,400.",
+    "expected_confirmed_any": [
+      "6 youtube technology review videos",
+      "10 linkedin product explainer shorts",
+      "$2,400"
+    ],
+    "expected_exclusions": [],
+    "expected_unclear_any": [],
+    "expect_conflict": false,
+    "forbidden_question_terms": [
+      "payment gateway",
+      "hosting"
+    ]
+  },
+  {
+    "id": "V4-33",
+    "domain": "stripe_contradiction_blocked",
+    "text": "Build a membership portal with Stripe integration for subscriptions, but online payment is not required.",
+    "expected_confirmed_any": [
+      "membership"
+    ],
+    "expected_exclusions": [
+      "payment"
+    ],
+    "expected_unclear_any": [],
+    "expect_conflict": true,
+    "forbidden_question_terms": []
+  },
+  {
+    "id": "V4-34",
+    "domain": "conditional_premium_members",
+    "text": "Create a book club community portal with reading lists and discussion threads. Payments are required only for premium members.",
+    "expected_confirmed_any": [
+      "reading",
+      "discussion"
+    ],
+    "expected_exclusions": [],
+    "expected_unclear_any": [
+      "only for premium members"
+    ],
+    "expect_conflict": false,
+    "forbidden_question_terms": [
+      "table reservation"
+    ]
+  },
+  {
+    "id": "V4-35",
+    "domain": "future_post_launch_payments",
+    "text": "Develop a local museum event calendar with ticket reservation requests. Payments may be added after launch.",
+    "expected_confirmed_any": [
+      "calendar",
+      "reservation"
+    ],
+    "expected_exclusions": [],
+    "expected_unclear_any": [
+      "after launch"
+    ],
+    "expect_conflict": false,
+    "forbidden_question_terms": [
+      "table reservation"
+    ]
+  },
+  {
+    "id": "V4-36",
+    "domain": "extensible_exclusion",
+    "text": "Build a coworking desk booking web app for 3 office floors. Initially exclude payments, but keep the architecture extensible.",
+    "expected_confirmed_any": [
+      "desk booking",
+      "3 office floors"
+    ],
+    "expected_exclusions": [
+      "payment"
+    ],
+    "expected_unclear_any": [],
+    "expect_conflict": false,
+    "forbidden_question_terms": [
+      "payment gateway",
+      "stripe"
+    ]
+  },
+  {
+    "id": "V4-37",
+    "domain": "undecided_payments_bakery",
+    "text": "Create a cake order inquiry website for our family bakery with gallery and contact form. We have not decided whether payments are required.",
+    "expected_confirmed_any": [
+      "gallery",
+      "contact form"
+    ],
+    "expected_exclusions": [],
+    "expected_unclear_any": [
+      "not decided"
+    ],
+    "expect_conflict": false,
+    "forbidden_question_terms": [
+      "table reservation"
+    ]
+  },
+  {
+    "id": "V4-38",
+    "domain": "hinglish_salon_booking",
+    "text": "Namaste, humare unisex salon ke liye ek clean website chahiye jisme services list aur appointment booking ho. Online payment nahi chahiye kyunki log salon counter par pay karenge. Budget 18000 INR hai.",
+    "expected_confirmed_any": [
+      "appointment",
+      "18000 inr"
+    ],
+    "expected_exclusions": [
+      "payment"
+    ],
+    "expected_unclear_any": [
+      "clean"
+    ],
+    "expect_conflict": false,
+    "forbidden_question_terms": [
+      "payment gateway",
+      "stripe"
+    ]
+  },
+  {
+    "id": "V4-39",
+    "domain": "cold_chain_iot_compliance",
+    "text": "Build a pharmaceutical cold-chain temperature monitoring dashboard for 18 vaccine storage sensors with SMS alerts and CSV export. Deliver by 2026-10-01. Budget $9,500. No mobile app needed.",
+    "expected_confirmed_any": [
+      "18 vaccine storage sensors",
+      "sms alerts",
+      "csv export",
+      "$9,500"
+    ],
+    "expected_exclusions": [
+      "mobile app"
+    ],
+    "expected_unclear_any": [],
+    "expect_conflict": false,
+    "forbidden_question_terms": [
+      "app store",
+      "play store",
+      "payment gateway"
+    ]
+  },
+  {
+    "id": "V4-40",
+    "domain": "calendar_handoff_conflict_agency",
+    "text": "Build a B2B SaaS marketing site with 5 core pages and demo booking form. Launch by August 5, 2026. Our marketing team will supply final copy and product screenshots on August 14, 2026.",
+    "expected_confirmed_any": [
+      "5 core pages",
+      "august 5"
+    ],
+    "expected_exclusions": [],
+    "expected_unclear_any": [],
+    "expect_conflict": true,
+    "forbidden_question_terms": [
+      "payment gateway"
+    ]
+  }
+]

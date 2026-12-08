@@ -1,0 +1,167 @@
+{
+  "category": "video_editing",
+  "label": "Video Editing",
+  "keywords": [
+    "video",
+    "youtube",
+    "reel",
+    "reels",
+    "tiktok",
+    "shorts",
+    "editing",
+    "premiere",
+    "after effects",
+    "captions",
+    "subtitles",
+    "color grading",
+    "footage",
+    "b-roll"
+  ],
+  "common_dimensions": [
+    "project_objectives",
+    "functional_requirements",
+    "deliverables_acceptance",
+    "constraints_responsibilities",
+    "timeline",
+    "budget",
+    "design_preferences"
+  ],
+  "important_decisions": [
+    {
+      "id": "vid_length",
+      "title": "Final video duration, count, and aspect ratio",
+      "dimension": "deliverables_acceptance",
+      "critical": true,
+      "patterns": [
+        "minutes",
+        "seconds",
+        "16:9",
+        "9:16",
+        "vertical",
+        "horizontal",
+        "4k",
+        "1080p",
+        "reels",
+        "shorts"
+      ],
+      "question": "How many videos are needed, what is the target final length, and which aspect ratios/resolutions (e.g., 16:9 4K, 9:16 1080p)?",
+      "simple_question": "How many videos do you need, how long should each be, and are they vertical (Reels/Shorts) or wide (YouTube)?",
+      "reason": "Runtime and aspect ratio directly dictate editing and re-framing effort.",
+      "options": [
+        "Short vertical (<60s, 9:16)",
+        "Standard YouTube (5-15m, 16:9)",
+        "Multi-format package",
+        "Other"
+      ]
+    },
+    {
+      "id": "vid_footage",
+      "title": "Raw footage volume and delivery method",
+      "dimension": "constraints_responsibilities",
+      "critical": true,
+      "patterns": [
+        "raw footage",
+        "drive",
+        "dropbox",
+        "hours of footage",
+        "clips",
+        "audio",
+        "script"
+      ],
+      "question": "How much raw footage will be provided, is it already recorded, and how will files be shared?",
+      "simple_question": "Is the raw video already filmed, roughly how long is it, and how will you send it?",
+      "reason": "Sorting hours of raw clips takes significantly more time than editing a scripted shoot.",
+      "options": [
+        "Already filmed (<30 min raw)",
+        "Already filmed (1+ hour raw)",
+        "Not filmed yet",
+        "Using stock/screen recordings"
+      ]
+    },
+    {
+      "id": "vid_extras",
+      "title": "Motion graphics, captions, music licensing, and thumbnails",
+      "dimension": "functional_requirements",
+      "critical": false,
+      "patterns": [
+        "captions",
+        "subtitles",
+        "motion graphics",
+        "music",
+        "sfx",
+        "sound effects",
+        "thumbnail",
+        "color grading"
+      ],
+      "question": "Should editing include burned-in captions, licensed music/SFX, color grading, motion graphics, or thumbnails?",
+      "simple_question": "Do you also need subtitles, background music, animations, or a thumbnail?",
+      "reason": "Prevents unbudgeted motion-design or music-licensing expectations.",
+      "options": [
+        "Basic cut + music + captions",
+        "Full motion graphics + color grading",
+        "Cut only"
+      ]
+    },
+    {
+      "id": "vid_deadline",
+      "title": "First cut and final publish deadline",
+      "dimension": "timeline",
+      "critical": true,
+      "patterns": [
+        "deadline",
+        "by ",
+        "publish",
+        "days",
+        "weeks"
+      ],
+      "question": "When do you need the first draft cut and final exported video?",
+      "simple_question": "When do you want to publish the finished video?",
+      "reason": "Rendering and revision cycles require scheduled lead time.",
+      "options": [
+        "Within 48-72 hours",
+        "Within 1 week",
+        "Recurring weekly schedule"
+      ]
+    },
+    {
+      "id": "vid_budget",
+      "title": "Per-video or project budget",
+      "dimension": "budget",
+      "critical": true,
+      "patterns": [
+        "budget",
+        "$",
+        "usd",
+        "inr",
+        "per video"
+      ],
+      "question": "What is the budget per video or for the full batch?",
+      "simple_question": "What budget range are you targeting for the editing?",
+      "reason": "Determines turnaround speed and motion graphics complexity.",
+      "options": [
+        "Under $200/video",
+        "$200 - $600/video",
+        "$600+/video",
+        "Need quote"
+      ]
+    }
+  ],
+  "ambiguity_examples": [
+    "viral",
+    "cinematic",
+    "engaging",
+    "high retention",
+    "punchy",
+    "like mrbeast",
+    "asap"
+  ],
+  "common_contradictions": [
+    "24-hour delivery requested when raw footage has not yet been filmed"
+  ],
+  "acceptance_guidance": [
+    "Audio normalized (-14 LUFS web standard), no sync drift, spelling verified on captions, target format exported"
+  ],
+  "typical_dependencies": [
+    "Raw footage and music preferences required before rough cut begins"
+  ]
+}

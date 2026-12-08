@@ -1,0 +1,140 @@
+{
+  "category": "digital_marketing",
+  "label": "Digital Marketing",
+  "keywords": [
+    "marketing",
+    "meta ads",
+    "google ads",
+    "facebook ads",
+    "seo campaign",
+    "lead generation",
+    "ppc",
+    "email marketing",
+    "funnel",
+    "roas",
+    "social media management",
+    "analytics"
+  ],
+  "common_dimensions": [
+    "project_objectives",
+    "functional_requirements",
+    "deliverables_acceptance",
+    "constraints_responsibilities",
+    "timeline",
+    "budget",
+    "design_preferences"
+  ],
+  "important_decisions": [
+    {
+      "id": "dm_channels",
+      "title": "Target marketing channels and deliverables",
+      "dimension": "functional_requirements",
+      "critical": true,
+      "patterns": [
+        "google ads",
+        "meta",
+        "instagram",
+        "linkedin",
+        "seo",
+        "email",
+        "tiktok",
+        "ppc"
+      ],
+      "question": "Which specific marketing channels and campaign deliverables are in scope?",
+      "simple_question": "Which platforms do you want to advertise or grow on (Google, Instagram, LinkedIn, Email)?",
+      "reason": "Channel selection determines ad creative, tracking setup, and reporting workflow.",
+      "options": [
+        "Paid Ads (Meta/Google)",
+        "Organic Social + Content",
+        "SEO & Analytics",
+        "Multi-channel"
+      ]
+    },
+    {
+      "id": "dm_adspend",
+      "title": "Ad spend vs management fee separation",
+      "dimension": "budget",
+      "critical": true,
+      "patterns": [
+        "ad spend",
+        "media budget",
+        "management fee",
+        "budget",
+        "$",
+        "usd",
+        "inr"
+      ],
+      "question": "What is the monthly ad spend paid directly to platforms, separate from the freelancer management fee?",
+      "simple_question": "How much will go directly toward ad spend versus the marketing service fee?",
+      "reason": "Mixing ad spend and service fees is a frequent source of billing confusion.",
+      "options": [
+        "Separate ad spend + management fee",
+        "Organic only (no ad spend)",
+        "Need recommended budget split"
+      ]
+    },
+    {
+      "id": "dm_kpis",
+      "title": "Measurable KPIs and conversion tracking access",
+      "dimension": "deliverables_acceptance",
+      "critical": true,
+      "patterns": [
+        "kpi",
+        "leads",
+        "roas",
+        "ctr",
+        "conversions",
+        "pixel",
+        "ga4",
+        "google analytics"
+      ],
+      "question": "Which concrete KPIs define success, and do you have GA4/Pixel/Ad Manager access ready?",
+      "simple_question": "What result matters most (leads, sales, website visits) and do you have your ad accounts set up?",
+      "reason": "Campaign optimization depends on properly configured conversion tracking.",
+      "options": [
+        "Qualified leads",
+        "Online sales / ROAS",
+        "Brand reach & traffic",
+        "Need tracking setup too"
+      ]
+    },
+    {
+      "id": "dm_timeline",
+      "title": "Campaign launch date and duration",
+      "dimension": "timeline",
+      "critical": true,
+      "patterns": [
+        "launch",
+        "campaign duration",
+        "months",
+        "weeks",
+        "by "
+      ],
+      "question": "When should campaigns launch and what is the initial commitment period?",
+      "simple_question": "When do you want the campaign to start and how long should it run?",
+      "reason": "Ad algorithms and SEO need clear launch and optimization windows.",
+      "options": [
+        "1-month test campaign",
+        "3-month growth sprint",
+        "Specific event launch date"
+      ]
+    }
+  ],
+  "ambiguity_examples": [
+    "grow fast",
+    "go viral",
+    "more sales",
+    "skyrocket",
+    "best roi",
+    "asap"
+  ],
+  "common_contradictions": [
+    "Demanding guaranteed viral growth or immediate #1 SEO rankings in one week"
+  ],
+  "acceptance_guidance": [
+    "Tracking pixels verified, campaign structure approved before spend, weekly transparent metric reporting"
+  ],
+  "typical_dependencies": [
+    "Ad account admin access and approved creatives required before launch"
+  ]
+}

@@ -1,0 +1,277 @@
+"""Pretrained Neural Semantic Embedding & Neural NLI Inference Engines (ONNX Runtime).
+
+- Semantic Embeddings: BAAI/bge-small-en-v1.5 (384-dim, L2-normalized, quantized ONNX via Xenova/bge-small-en-v1.5)
+- Natural Language Inference: cross-encoder/nli-deberta-v3-xsmall (3-class MNLI/FEVER/ANLI via Xenova/nli-deberta-v3-xsmall)
+
+Models are downloaded once into HuggingFace cache and kept in singleton memory for ~5-25ms CPU inference.
+If model download/load is unavailable (e.g., offline without cache), clearly labeled fallbacks activate
+and expose `is_neural = False` in every API metadata response — NEVER misrepresenting heuristics as neural models.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import re
+from collections import OrderedDict
+from dataclasses import dataclass
+from typing import Any, Optional
+
+import numpy as np
+
+EMBEDDING_REPO = "Xenova/bge-small-en-v1.5"
+EMBEDDING_DISPLAY_NAME = "BAAI/bge-small-en-v1.5 (ONNX)"
+EMBEDDING_DIM = 384
+
+NLI_REPO = "Xenova/nli-deberta-v3-xsmall"
+NLI_DISPLAY_NAME = "cross-encoder/nli-deberta-v3-xsmall (ONNX)"
+
+
+def _hashed_fallback_384(text: str) -> list[float]:
+    """Deterministic 384-dim fallback ONLY when pretrained neural embedding model is unavailable."""
+    vec = np.zeros(EMBEDDING_DIM, dtype=np.float32)
+    tokens = re.findall(r"[a-z0-9]+", text.lower())
+    features: list[str] = list(tokens)
+    for i in range(len(tokens) - 1):
+        features.append(f"{tokens[i]}_{tokens[i+1]}")
+    for tok in tokens:
+        if len(tok) >= 4:
+            for j in range(len(tok) - 2):
+                features.append(f"#{tok[j:j+3]}")
+    for feat in features:
+        digest = hashlib.blake2b(feat.encode("utf-8"), digest_size=8).digest()
+        idx = int.from_bytes(digest[:4], "little") % EMBEDDING_DIM
+        sign = 1.0 if (digest[4] & 1) == 0 else -1.0
+        vec[idx] += sign
+    norm = float(np.linalg.norm(vec))
+    if norm > 0:
+        vec /= norm
+    return [round(float(x), 6) for x in vec.tolist()]
+
+
+def _softmax(logits: np.ndarray) -> np.ndarray:
+    shifted = logits - np.max(logits, axis=-1, keepdims=True)
+    exp = np.exp(shifted)
+    return exp / np.sum(exp, axis=-1, keepdims=True)
+
+
+class NeuralEmbeddingEngine:
+    """Batch-capable, LRU-cached pretrained BGE-small-en-v1.5 ONNX embedding engine (384-dim)."""
+
+    def __init__(self) -> None:
+        self._session: Any = None
+        self._tokenizer: Any = None
+        self._loaded: bool = False
+        self._load_error: Optional[str] = None
+        self._input_names: set[str] = set()
+        self._cache: OrderedDict[str, list[float]] = OrderedDict()
+        self._cache_max = 1024
+
+    def ensure_loaded(self) -> bool:
+        if self._loaded:
+            return self._session is not None
+        self._loaded = True
+        if os.getenv("BRIEFREADY_DISABLE_NEURAL_MODELS", "").lower() in {"1", "true", "yes"}:
+            self._load_error = "Disabled via BRIEFREADY_DISABLE_NEURAL_MODELS"
+            return False
+        try:
+            import onnxruntime as ort
+            from huggingface_hub import hf_hub_download
+            from tokenizers import Tokenizer
+
+            model_path = hf_hub_download(repo_id=EMBEDDING_REPO, filename="onnx/model_quantized.onnx")
+            tok_path = hf_hub_download(repo_id=EMBEDDING_REPO, filename="tokenizer.json")
+            tok = Tokenizer.from_file(tok_path)
+            tok.enable_truncation(max_length=256)
+            tok.enable_padding(pad_id=0, pad_token="[PAD]")
+            sess_opts = ort.SessionOptions()
+            sess_opts.intra_op_num_threads = 2
+            sess = ort.InferenceSession(model_path, sess_options=sess_opts, providers=["CPUExecutionProvider"])
+            self._tokenizer = tok
+            self._session = sess
+            self._input_names = {inp.name for inp in sess.get_inputs()}
+            self._load_error = None
+            return True
+        except Exception as exc:
+            self._session = None
+            self._load_error = f"{type(exc).__name__}: {exc}"
+            return False
+
+    @property
+    def is_neural(self) -> bool:
+        return self.ensure_loaded()
+
+    @property
+    def model_name(self) -> str:
+        return EMBEDDING_DISPLAY_NAME if self.is_neural else "hashed-fallback-384 (non-neural)"
+
+    @property
+    def load_error(self) -> Optional[str]:
+        return self._load_error
+
+    def embed_batch(self, texts: list[str]) -> list[list[float]]:
+        if not texts:
+            return []
+        results: list[Optional[list[float]]] = [None] * len(texts)
+        missing_indices: list[int] = []
+        missing_texts: list[str] = []
+
+        for idx, t in enumerate(texts):
+            key = t.strip()
+            cached = self._cache.get(key)
+            if cached is not None:
+                self._cache.move_to_end(key)
+                results[idx] = cached
+            else:
+                missing_indices.append(idx)
+                missing_texts.append(key or " ")
+
+        if missing_texts:
+            if self.ensure_loaded():
+                vecs = self._run_onnx_batch(missing_texts)
+            else:
+                vecs = [_hashed_fallback_384(t) for t in missing_texts]
+
+            for idx, key, vec in zip(missing_indices, missing_texts, vecs):
+                results[idx] = vec
+                self._cache[key] = vec
+                if len(self._cache) > self._cache_max:
+                    self._cache.popitem(last=False)
+
+        return [r if r is not None else [0.0] * EMBEDDING_DIM for r in results]
+
+    def embed_one(self, text: str) -> list[float]:
+        return self.embed_batch([text])[0]
+
+    def _run_onnx_batch(self, texts: list[str]) -> list[list[float]]:
+        encodings = self._tokenizer.encode_batch(texts)
+        input_ids = np.array([e.ids for e in encodings], dtype=np.int64)
+        attention_mask = np.array([e.attention_mask for e in encodings], dtype=np.int64)
+        feed: dict[str, np.ndarray] = {
+            "input_ids": input_ids,
+            "attention_mask": attention_mask,
+        }
+        if "token_type_ids" in self._input_names:
+            feed["token_type_ids"] = np.zeros_like(input_ids, dtype=np.int64)
+
+        outputs = self._session.run(None, feed)
+        # BGE uses CLS pooling (index 0) on last_hidden_state [B, L, 384] then L2 normalization
+        hidden = outputs[0]
+        if hidden.ndim == 3:
+            cls_vecs = hidden[:, 0, :]
+        else:
+            cls_vecs = hidden
+        norms = np.linalg.norm(cls_vecs, axis=1, keepdims=True)
+        norms = np.where(norms == 0, 1.0, norms)
+        normed = cls_vecs / norms
+        return [[round(float(x), 6) for x in row] for row in normed.tolist()]
+
+
+@dataclass
+class NLIResult:
+    label: str  # entailment | contradiction | neutral
+    confidence: float
+    scores: dict[str, float]
+    model_used: str
+    is_neural: bool
+
+
+class NeuralNLIEngine:
+    """Pretrained DeBERTa-v3-xsmall MNLI/FEVER/ANLI neural entailment verifier via ONNX Runtime."""
+
+    def __init__(self) -> None:
+        self._session: Any = None
+        self._tokenizer: Any = None
+        self._id2label: dict[int, str] = {0: "contradiction", 1: "entailment", 2: "neutral"}
+        self._input_names: set[str] = set()
+        self._loaded: bool = False
+        self._load_error: Optional[str] = None
+        self._cache: OrderedDict[tuple[str, str], NLIResult] = OrderedDict()
+
+    def ensure_loaded(self) -> bool:
+        if self._loaded:
+            return self._session is not None
+        self._loaded = True
+        if os.getenv("BRIEFREADY_DISABLE_NEURAL_MODELS", "").lower() in {"1", "true", "yes"}:
+            self._load_error = "Disabled via BRIEFREADY_DISABLE_NEURAL_MODELS"
+            return False
+        try:
+            import onnxruntime as ort
+            from huggingface_hub import hf_hub_download
+            from tokenizers import Tokenizer
+
+            model_path = hf_hub_download(repo_id=NLI_REPO, filename="onnx/model_quantized.onnx")
+            tok_path = hf_hub_download(repo_id=NLI_REPO, filename="tokenizer.json")
+            cfg_path = hf_hub_download(repo_id=NLI_REPO, filename="config.json")
+            cfg = json.loads(open(cfg_path, "r", encoding="utf-8").read())
+            if isinstance(cfg.get("id2label"), dict):
+                self._id2label = {int(k): str(v).lower() for k, v in cfg["id2label"].items()}
+
+            tok = Tokenizer.from_file(tok_path)
+            tok.enable_truncation(max_length=256)
+            tok.enable_padding(pad_id=0, pad_token="[PAD]")
+            sess_opts = ort.SessionOptions()
+            sess_opts.intra_op_num_threads = 2
+            sess = ort.InferenceSession(model_path, sess_options=sess_opts, providers=["CPUExecutionProvider"])
+            self._tokenizer = tok
+            self._session = sess
+            self._input_names = {inp.name for inp in sess.get_inputs()}
+            self._load_error = None
+            return True
+        except Exception as exc:
+            self._session = None
+            self._load_error = f"{type(exc).__name__}: {exc}"
+            return False
+
+    @property
+    def is_neural(self) -> bool:
+        return self.ensure_loaded()
+
+    @property
+    def model_name(self) -> str:
+        return NLI_DISPLAY_NAME if self.is_neural else "heuristic-nli-fallback (non-neural)"
+
+    @property
+    def load_error(self) -> Optional[str]:
+        return self._load_error
+
+    def predict(self, premise: str, hypothesis: str) -> Optional[NLIResult]:
+        key = (premise.strip(), hypothesis.strip())
+        if key in self._cache:
+            self._cache.move_to_end(key)
+            return self._cache[key]
+
+        if not self.ensure_loaded():
+            return None
+
+        enc = self._tokenizer.encode(key[0], key[1])
+        input_ids = np.array([enc.ids], dtype=np.int64)
+        attention_mask = np.array([enc.attention_mask], dtype=np.int64)
+        feed: dict[str, np.ndarray] = {
+            "input_ids": input_ids,
+            "attention_mask": attention_mask,
+        }
+        if "token_type_ids" in self._input_names:
+            feed["token_type_ids"] = np.array([enc.type_ids], dtype=np.int64)
+
+        logits = self._session.run(None, feed)[0][0]
+        probs = _softmax(logits)
+        scores = {self._id2label.get(i, f"label_{i}"): round(float(probs[i]), 4) for i in range(len(probs))}
+        best_idx = int(np.argmax(probs))
+        best_label = self._id2label.get(best_idx, "neutral")
+        result = NLIResult(
+            label=best_label,
+            confidence=round(float(probs[best_idx]), 4),
+            scores=scores,
+            model_used=NLI_DISPLAY_NAME,
+            is_neural=True,
+        )
+        self._cache[key] = result
+        if len(self._cache) > 512:
+            self._cache.popitem(last=False)
+        return result
+
+
+embedding_engine = NeuralEmbeddingEngine()
+nli_engine = NeuralNLIEngine()

@@ -1,0 +1,136 @@
+{
+  "category": "content_creation",
+  "label": "Content Creation",
+  "keywords": [
+    "blog post",
+    "article",
+    "copywriting",
+    "content",
+    "newsletter",
+    "whitepaper",
+    "ebook",
+    "script",
+    "case study",
+    "social media captions",
+    "ghostwriting"
+  ],
+  "common_dimensions": [
+    "project_objectives",
+    "functional_requirements",
+    "deliverables_acceptance",
+    "constraints_responsibilities",
+    "timeline",
+    "budget",
+    "design_preferences"
+  ],
+  "important_decisions": [
+    {
+      "id": "cc_volume",
+      "title": "Exact piece count and word length",
+      "dimension": "deliverables_acceptance",
+      "critical": true,
+      "patterns": [
+        "words",
+        "articles",
+        "posts",
+        "pages",
+        "scripts",
+        "pieces"
+      ],
+      "question": "How many content pieces are needed and what is the target word count per piece?",
+      "simple_question": "How many articles or posts do you need, and roughly how long should each be?",
+      "reason": "Volume and research depth define writing effort.",
+      "options": [
+        "Short posts (300-600 words)",
+        "Standard articles (1,000-1,500 words)",
+        "Long-form / whitepaper (2,500+ words)"
+      ]
+    },
+    {
+      "id": "cc_audience",
+      "title": "Target audience, tone of voice, and SEO keywords",
+      "dimension": "design_preferences",
+      "critical": true,
+      "patterns": [
+        "audience",
+        "tone",
+        "voice",
+        "keywords",
+        "seo",
+        "b2b",
+        "b2c",
+        "formal",
+        "casual"
+      ],
+      "question": "Who is the target audience, what tone of voice should be used, and are SEO keywords already selected?",
+      "simple_question": "Who will read this content and what style/tone fits your brand best?",
+      "reason": "Aligns writing style and technical depth on the first draft.",
+      "options": [
+        "Professional / B2B",
+        "Friendly / conversational",
+        "Technical / expert",
+        "Will share examples"
+      ]
+    },
+    {
+      "id": "cc_deadline",
+      "title": "Draft and final publication schedule",
+      "dimension": "timeline",
+      "critical": true,
+      "patterns": [
+        "deadline",
+        "by ",
+        "weekly",
+        "monthly",
+        "days"
+      ],
+      "question": "What is the exact delivery schedule for drafts and final approved copy?",
+      "simple_question": "When do you need the finished content?",
+      "reason": "Sets realistic research and editorial review cadence.",
+      "options": [
+        "Within 1 week",
+        "2-4 weeks",
+        "Monthly retainer"
+      ]
+    },
+    {
+      "id": "cc_budget",
+      "title": "Content budget",
+      "dimension": "budget",
+      "critical": true,
+      "patterns": [
+        "budget",
+        "$",
+        "usd",
+        "inr",
+        "per word",
+        "per article"
+      ],
+      "question": "What is the target budget for this content package?",
+      "simple_question": "What budget do you have planned for the writing?",
+      "reason": "Clarifies research, SME interviews, and revision scope.",
+      "options": [
+        "Fixed project fee",
+        "Per-article rate",
+        "Need quote"
+      ]
+    }
+  ],
+  "ambiguity_examples": [
+    "engaging",
+    "compelling",
+    "thought leadership",
+    "viral",
+    "high converting",
+    "asap"
+  ],
+  "common_contradictions": [
+    "Requiring SME technical accuracy without providing subject-matter access or references"
+  ],
+  "acceptance_guidance": [
+    "Original human-reviewed copy, factual citations verified, agreed tone and word-count range met"
+  ],
+  "typical_dependencies": [
+    "Topic list and product facts needed before drafting"
+  ]
+}

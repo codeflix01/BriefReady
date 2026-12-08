@@ -1,0 +1,163 @@
+{
+  "category": "graphic_design",
+  "label": "Graphic Design",
+  "keywords": [
+    "poster",
+    "flyer",
+    "brochure",
+    "banner",
+    "social media post",
+    "packaging",
+    "pitch deck",
+    "infographic",
+    "print",
+    "cmyk",
+    "graphic design",
+    "illustrations"
+  ],
+  "common_dimensions": [
+    "project_objectives",
+    "functional_requirements",
+    "deliverables_acceptance",
+    "constraints_responsibilities",
+    "timeline",
+    "budget",
+    "design_preferences"
+  ],
+  "important_decisions": [
+    {
+      "id": "gd_formats",
+      "title": "Deliverable dimensions, count, and print/digital formats",
+      "dimension": "deliverables_acceptance",
+      "critical": true,
+      "patterns": [
+        "a4",
+        "cm",
+        "px",
+        "instagram",
+        "print",
+        "cmyk",
+        "rgb",
+        "pdf",
+        "png",
+        "bleed",
+        "size"
+      ],
+      "question": "How many graphics are needed, what exact dimensions are required, and are they for print (CMYK/bleed) or digital use?",
+      "simple_question": "How many designs do you need, what sizes should they be, and will they be printed or posted online?",
+      "reason": "Print vs digital formats require completely different color spaces, resolutions, and bleed margins.",
+      "options": [
+        "Digital only (PNG/SVG)",
+        "Print-ready (CMYK PDF with bleed)",
+        "Both print & digital",
+        "Not sure"
+      ]
+    },
+    {
+      "id": "gd_copy",
+      "title": "Final text copy and imagery supply",
+      "dimension": "constraints_responsibilities",
+      "critical": true,
+      "patterns": [
+        "copy",
+        "text",
+        "wording",
+        "photos",
+        "stock",
+        "provided"
+      ],
+      "question": "Is the exact text copy finalized, and who is responsible for stock photography licensing?",
+      "simple_question": "Do you have the final wording and photos ready to include?",
+      "reason": "Late copy changes force layout redesigns.",
+      "options": [
+        "Final text & photos ready",
+        "Need stock images sourced",
+        "Need copywriting help"
+      ]
+    },
+    {
+      "id": "gd_source",
+      "title": "Editable source files and usage rights",
+      "dimension": "deliverables_acceptance",
+      "critical": false,
+      "patterns": [
+        "source file",
+        "ai",
+        "psd",
+        "canva",
+        "figma",
+        "editable"
+      ],
+      "question": "Do you require editable source files (e.g., AI, PSD, Figma, Canva) in addition to final exports?",
+      "simple_question": "Do you need editable files so you can tweak text later, or only final image/PDF exports?",
+      "reason": "Source file delivery affects tooling choice and pricing.",
+      "options": [
+        "Final exports only",
+        "Include editable source files",
+        "Canva template"
+      ]
+    },
+    {
+      "id": "gd_deadline",
+      "title": "Exact delivery and print deadline",
+      "dimension": "timeline",
+      "critical": true,
+      "patterns": [
+        "deadline",
+        "by ",
+        "event date",
+        "print date",
+        "days",
+        "weeks"
+      ],
+      "question": "What is the exact deadline for first concepts and final print/publish files?",
+      "simple_question": "When do you need the final graphics delivered?",
+      "reason": "Print vendors often require files days before an event.",
+      "options": [
+        "Within 3-5 days",
+        "Within 2 weeks",
+        "Flexible"
+      ]
+    },
+    {
+      "id": "gd_budget",
+      "title": "Budget and revision limits",
+      "dimension": "budget",
+      "critical": true,
+      "patterns": [
+        "budget",
+        "$",
+        "usd",
+        "inr",
+        "rs"
+      ],
+      "question": "What is your budget range and expected number of concept/revision rounds?",
+      "simple_question": "What budget do you have in mind for these graphics?",
+      "reason": "Determines number of initial design directions.",
+      "options": [
+        "Under $300",
+        "$300 - $1,000",
+        "$1,000+",
+        "Need quote"
+      ]
+    }
+  ],
+  "ambiguity_examples": [
+    "eye-catching",
+    "pop",
+    "premium",
+    "vibrant",
+    "classy",
+    "modern",
+    "asap"
+  ],
+  "common_contradictions": [
+    "Requesting print-ready output while providing only low-resolution screenshots"
+  ],
+  "acceptance_guidance": [
+    "Exact dimensions verified, spelling checked, proper color mode and export formats supplied"
+  ],
+  "typical_dependencies": [
+    "Final text copy required prior to layout completion"
+  ]
+}

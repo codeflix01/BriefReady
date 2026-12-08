@@ -1,0 +1,107 @@
+"""SQLAlchemy 2.0 database engine, session management, and initialization."""
+
+from __future__ import annotations
+
+from typing import Generator
+
+from sqlalchemy import create_engine, event, text
+from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
+
+from app.config import BACKEND_ROOT, get_settings
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+def _build_engine():
+    settings = get_settings()
+    url = settings.database_url
+    if url == "sqlite:///./briefready_dev.db":
+        url = f"sqlite:///{(BACKEND_ROOT / 'briefready_dev.db').as_posix()}"
+    connect_args = {}
+    if url.startswith("sqlite"):
+        connect_args = {"check_same_thread": False, "timeout": 30}
+    engine = create_engine(
+        url,
+        connect_args=connect_args,
+        pool_pre_ping=True,
+        future=True,
+    )
+    if url.startswith("sqlite"):
+        @event.listens_for(engine, "connect")
+        def _set_sqlite_pragma(dbapi_connection, _connection_record):
+            cursor = dbapi_connection.cursor()
+            cursor.execute("PRAGMA foreign_keys=ON;")
+            cursor.execute("PRAGMA busy_timeout=15000;")
+            cursor.close()
+    return engine
+
+
+engine = _build_engine()
+SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine, future=True)
+
+
+def get_db() -> Generator[Session, None, None]:
+    db = SessionLocal()
+    try:
+        yield db
+    finally:
+        db.close()
+
+
+def init_db() -> None:
+    """Create tables if they do not exist (Alembic migrations are also provided)."""
+    from app.models import entities  # noqa: F401
+
+    if engine.url.drivername.startswith("sqlite"):
+        try:
+            with engine.connect() as conn:
+                conn.execute(text("PRAGMA journal_mode=WAL"))
+                conn.commit()
+        except Exception:
+            pass
+    else:
+        try:
+            with engine.connect() as conn:
+                conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
+                conn.commit()
+        except Exception:
+            pass
+    Base.metadata.create_all(bind=engine)
+
+    # Ensure additive V3 columns exist on pre-existing local SQLite dev databases
+    if engine.url.drivername.startswith("sqlite"):
+        additive_cols = [
+            ("analysis_runs", "stage_modes", "JSON NOT NULL DEFAULT '{}'"),
+            ("analysis_runs", "critic_summary", "JSON NOT NULL DEFAULT '{}'"),
+            ("analysis_runs", "domain_profile", "JSON NOT NULL DEFAULT '{}'"),
+            ("requirements", "priority_source", "VARCHAR(32) NOT NULL DEFAULT 'ai_suggested'"),
+            ("requirements", "priority_justification", "TEXT"),
+            ("requirements", "verification_label", "VARCHAR(48) NOT NULL DEFAULT 'Needs review'"),
+            ("clarification_questions", "decision_id", "VARCHAR(80) NOT NULL DEFAULT ''"),
+            ("clarification_questions", "priority_justification", "TEXT"),
+            ("clarification_questions", "affected_deliverables", "JSON NOT NULL DEFAULT '[]'"),
+            ("clarification_questions", "related_requirement_ids", "JSON NOT NULL DEFAULT '[]'"),
+            ("clarification_questions", "generation_mode", "VARCHAR(48) NOT NULL DEFAULT 'deterministic_fallback'"),
+            ("tasks", "estimated_effort", "VARCHAR(64)"),
+            ("tasks", "assumptions", "JSON NOT NULL DEFAULT '[]'"),
+        ]
+        try:
+            with engine.connect() as conn:
+                for tbl, col, col_def in additive_cols:
+                    existing = {r[1] for r in conn.execute(text(f"PRAGMA table_info({tbl})")).fetchall()}
+                    if col not in existing:
+                        conn.execute(text(f"ALTER TABLE {tbl} ADD COLUMN {col} {col_def}"))
+                conn.commit()
+        except Exception:
+            pass
+
+
+def check_db_health() -> bool:
+    try:
+        with engine.connect() as conn:
+            conn.execute(text("SELECT 1"))
+        return True
+    except Exception:
+        return False

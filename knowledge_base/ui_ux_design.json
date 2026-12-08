@@ -1,0 +1,160 @@
+{
+  "category": "ui_ux_design",
+  "label": "UI/UX Design",
+  "keywords": [
+    "ui/ux",
+    "ui ux",
+    "figma",
+    "wireframe",
+    "prototype",
+    "user flow",
+    "design system",
+    "mockup",
+    "usability",
+    "screens",
+    "redesign"
+  ],
+  "common_dimensions": [
+    "project_objectives",
+    "functional_requirements",
+    "deliverables_acceptance",
+    "constraints_responsibilities",
+    "timeline",
+    "budget",
+    "design_preferences"
+  ],
+  "important_decisions": [
+    {
+      "id": "ux_screens",
+      "title": "Exact screen count and user flows",
+      "dimension": "deliverables_acceptance",
+      "critical": true,
+      "patterns": [
+        "screens",
+        "flows",
+        "wireframes",
+        "pages",
+        "views",
+        "desktop and mobile"
+      ],
+      "question": "How many key screens and user journeys need to be designed (including desktop and mobile breakpoints)?",
+      "simple_question": "Which screens or user journeys do you want designed?",
+      "reason": "Screen count and responsive variants drive total design hours.",
+      "options": [
+        "5-10 key screens",
+        "10-20 screens",
+        "Full product + design system",
+        "Need UX scoping first"
+      ]
+    },
+    {
+      "id": "ux_deliverables",
+      "title": "Design handoff format and interactivity",
+      "dimension": "deliverables_acceptance",
+      "critical": true,
+      "patterns": [
+        "figma",
+        "xd",
+        "sketch",
+        "clickable prototype",
+        "component library",
+        "design tokens",
+        "handoff"
+      ],
+      "question": "What final design deliverables are expected (wireframes, high-fidelity Figma screens, clickable prototype, component library)?",
+      "simple_question": "Do you need static screen designs, a clickable preview, or a developer-ready Figma kit?",
+      "reason": "Distinguishes visual exploration from developer-ready design handoff.",
+      "options": [
+        "Figma screens + clickable prototype",
+        "Wireframes + visual UI",
+        "Full component library + handoff",
+        "Not sure"
+      ]
+    },
+    {
+      "id": "ux_brand",
+      "title": "Existing brand guidelines and visual direction",
+      "dimension": "design_preferences",
+      "critical": false,
+      "patterns": [
+        "brand",
+        "palette",
+        "typography",
+        "logo",
+        "style guide",
+        "references"
+      ],
+      "question": "Do you have existing brand guidelines (logo, colors, typography), or should visual identity direction be explored?",
+      "simple_question": "Do you already have brand colors, fonts, and a logo to follow?",
+      "reason": "Avoids rework if brand rules already exist.",
+      "options": [
+        "Have full brand guide",
+        "Have logo only",
+        "Create fresh visual direction"
+      ]
+    },
+    {
+      "id": "ux_timeline",
+      "title": "Design review and final delivery dates",
+      "dimension": "timeline",
+      "critical": true,
+      "patterns": [
+        "deadline",
+        "by ",
+        "weeks",
+        "days",
+        "date"
+      ],
+      "question": "When do you need wireframes for review and final designs handed off?",
+      "simple_question": "By what date do you need the finished designs?",
+      "reason": "Design requires scheduled feedback windows between wireframe and high-fidelity stages.",
+      "options": [
+        "1-2 weeks",
+        "3-4 weeks",
+        "1-2 months",
+        "Flexible"
+      ]
+    },
+    {
+      "id": "ux_budget",
+      "title": "Design budget and revision rounds",
+      "dimension": "budget",
+      "critical": true,
+      "patterns": [
+        "budget",
+        "$",
+        "usd",
+        "inr",
+        "revisions",
+        "rounds"
+      ],
+      "question": "What is the budget range and how many revision rounds should be included?",
+      "simple_question": "What is your budget range and how many rounds of feedback do you expect?",
+      "reason": "Defines scope boundaries for iterative visual refinements.",
+      "options": [
+        "Fixed budget + 2 revision rounds",
+        "Hourly / milestone",
+        "Need proposal"
+      ]
+    }
+  ],
+  "ambiguity_examples": [
+    "clean",
+    "sleek",
+    "intuitive",
+    "delightful",
+    "modern",
+    "minimal",
+    "world-class",
+    "asap"
+  ],
+  "common_contradictions": [
+    "Asking for full developer implementation inside a UI/UX-only design budget"
+  ],
+  "acceptance_guidance": [
+    "Organized Figma file with named layers, states (empty/loading/error), and WCAG contrast check"
+  ],
+  "typical_dependencies": [
+    "Wireframe sign-off required before high-fidelity UI styling"
+  ]
+}

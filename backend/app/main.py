@@ -1,0 +1,128 @@
+"""BriefReady FastAPI Main Entrypoint."""
+
+from __future__ import annotations
+
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from app.ai.adaption_client import adaption_client
+from app.ai.models.neural_models import EMBEDDING_DIM, embedding_engine, nli_engine
+from app.ai.providers.llm_provider import llm_provider
+from app.config import get_settings
+from app.database import check_db_health, init_db
+from app.routers import (
+    alignai_router,
+    analyse_router,
+    auth_router,
+    briefs_router,
+    execution_router,
+    invitations_router,
+    projects_router,
+)
+
+settings = get_settings()
+
+
+def validate_production_secrets() -> None:
+    """Section 14: Reject insecure default dev SECRET_KEY in production mode."""
+    cfg = get_settings()
+    if cfg.app_env.lower() == "production":
+        if not cfg.secret_key or len(cfg.secret_key) < 32 or cfg.secret_key.startswith("dev-only-"):
+            raise RuntimeError(
+                "Insecure SECRET_KEY detected in production mode! Set a strong >=32-byte random SECRET_KEY."
+            )
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    validate_production_secrets()
+    init_db()
+    yield
+
+
+app = FastAPI(
+    title="BriefReady API",
+    description="AI-Powered Project Requirement Intelligence and Freelancer–Customer Collaboration Platform (Team Pookie)",
+    version=settings.app_version,
+    lifespan=lifespan,
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.cors_origin_list,
+    allow_origin_regex=settings.dev_cors_origin_regex,
+    allow_credentials=True,
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"],
+    allow_headers=["Authorization", "Content-Type", "Accept", "Origin", "X-Requested-With", "Cache-Control"],
+    expose_headers=["X-Correlation-Id"],
+)
+
+app.include_router(auth_router.router)
+app.include_router(analyse_router.router)
+app.include_router(projects_router.router)
+app.include_router(invitations_router.router)
+app.include_router(briefs_router.router)
+app.include_router(execution_router.router)
+app.include_router(alignai_router.router)
+
+
+@app.get("/api/health", tags=["System"])
+def health():
+    return {
+        "status": "ok",
+        "app": settings.app_name,
+        "version": settings.app_version,
+        "environment": settings.app_env,
+    }
+
+
+@app.get("/api/ready", tags=["System"])
+async def ready():
+    db_ok = check_db_health()
+    ai_status = await llm_provider.health_check()
+    try:
+        import rapidocr_onnxruntime  # noqa: F401
+        ocr_ready = True
+    except Exception:
+        ocr_ready = False
+    try:
+        import faster_whisper  # noqa: F401
+        whisper_ready = True
+    except Exception:
+        whisper_ready = False
+    import os
+    smtp_configured = bool(os.getenv("SMTP_HOST") and os.getenv("SMTP_USER") and os.getenv("SMTP_PASSWORD"))
+    return {
+        "status": "ready" if db_ok else "degraded",
+        "version": settings.app_version,
+        "database": "connected" if db_ok else "error",
+        "ai_provider": ai_status,
+        "neural_models": {
+            "embedding_model": embedding_engine.model_name,
+            "embedding_dim": EMBEDDING_DIM,
+            "embedding_is_neural": embedding_engine.is_neural,
+            "nli_model": nli_engine.model_name,
+            "nli_is_neural": nli_engine.is_neural,
+        },
+        "ocr": {"ready": ocr_ready, "engine": "rapidocr-onnxruntime"},
+        "multimodal": {
+            "ocr_ready": ocr_ready,
+            "whisper_audio_ready": whisper_ready,
+            "whisper_engine": "faster-whisper (local)" if whisper_ready else "unavailable",
+            "vision_model": f"ollama/{settings.ollama_model}" if ai_status.get("active_provider") == "ollama" else "unavailable",
+            "url_extraction_ssrf_protected": True,
+        },
+        "email_otp_delivery": {
+            "configured": smtp_configured,
+            "mode": "smtp_live" if smtp_configured else "development_preview",
+        },
+        "alignai": {"enabled": True, "modules": ["expectation_twin", "ai_scope_mediator"]},
+        "adaption_ai": adaption_client.status(),
+    }
+
+
+@app.get("/api/adaption/status", tags=["System"])
+def adaption_status():
+    return adaption_client.status()

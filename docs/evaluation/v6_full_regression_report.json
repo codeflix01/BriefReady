@@ -1,0 +1,25 @@
+{
+  "checks": {
+    "backend_v6_health": true,
+    "guest_original_challenge_example": true,
+    "brief_copy_checklist_and_export_visible": true,
+    "mobile_390x844_no_overflow": true,
+    "v6_requirement_intelligence_dashboard": true,
+    "v6_clarityengine_priority_filters": true,
+    "customer_joined_same_project": true,
+    "multimodal_upload_synced": true,
+    "customer_quick_answer_synced": true,
+    "alignai_independent_and_synced": true,
+    "mutual_approval_same_hash_synced": true,
+    "briefsync_progress_and_notes_synced": true,
+    "feedback_change_request_and_briefai": true,
+    "backend_restart_persistence": true,
+    "cross_project_403_isolation": true
+  },
+  "screenshots": [
+    "C:\\Users\\Prasheeta Bang\\Downloads\\BriefReady_V5_FINAL_ROUND2_SUBMISSION\\Source\\BriefReady_V6\\docs\\screenshots\\23_v6_req_intelligence_dashboard.png",
+    "C:\\Users\\Prasheeta Bang\\Downloads\\BriefReady_V5_FINAL_ROUND2_SUBMISSION\\Source\\BriefReady_V6\\docs\\screenshots\\24_v6_clarityengine_filters.png"
+  ],
+  "page_errors": [],
+  "project_id": "a11ad7bb-df5e-4563-89d1-7378af457898"
+}

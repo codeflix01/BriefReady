@@ -1,0 +1,102 @@
+[
+  {
+    "id": "V5-41",
+    "domain": "dental_aligner_subscription_unseen",
+    "text": "Build an orthodontics patient portal where patients upload 3D dental scan files, track clear aligner delivery status, and message their orthodontist. No online insurance billing in Phase 1. Budget $6,500. Launch by 2026-10-20.",
+    "expected_confirmed_any": ["orthodontics patient portal", "aligner", "$6,500", "2026-10-20"],
+    "expected_exclusions": ["insurance billing"],
+    "expected_unclear_any": [],
+    "expect_conflict": false,
+    "forbidden_question_terms": ["insurance billing", "stripe", "table reservation"]
+  },
+  {
+    "id": "V5-42",
+    "domain": "drone_mapping_industrial_unseen",
+    "text": "Develop an agricultural drone flight-log dashboard for 18 quadcopter units displaying battery telemetry and field coverage maps. No mobile app needed.",
+    "expected_confirmed_any": ["drone", "18 quadcopter", "telemetry", "coverage maps"],
+    "expected_exclusions": ["mobile app"],
+    "expected_unclear_any": [],
+    "expect_conflict": false,
+    "forbidden_question_terms": ["app store", "play store", "ios app"]
+  },
+  {
+    "id": "V5-43",
+    "domain": "b2b_pharma_portal_no_public_signup_unseen",
+    "text": "Create a B2B pharmacy distributor portal with batch certificate downloads, cold-storage compliance logs, and role-based access for QA inspectors. No public customer signup.",
+    "expected_confirmed_any": ["pharmacy distributor portal", "role-based access", "compliance logs"],
+    "expected_exclusions": ["public customer signup"],
+    "expected_unclear_any": [],
+    "expect_conflict": false,
+    "forbidden_question_terms": ["public signup", "social login", "shopping cart"]
+  },
+  {
+    "id": "V5-44",
+    "domain": "bookstore_contradiction_atomic_unseen",
+    "text": "Build an independent bookstore website with Razorpay integration for checkout, but online payment is not required.",
+    "expected_confirmed_any": ["bookstore website"],
+    "expected_exclusions": ["online payment"],
+    "expected_unclear_any": [],
+    "expect_conflict": true,
+    "forbidden_question_terms": ["table reservation"]
+  },
+  {
+    "id": "V5-45",
+    "domain": "podcast_agency_multi_modifier_unseen",
+    "text": "Produce 8 B2B SaaS founder interview episodes and 16 vertical LinkedIn video clips with burned-in captions. Budget $2,400. Client provides raw Zoom recordings.",
+    "expected_confirmed_any": ["8 b2b saas founder interview episodes", "16 vertical linkedin video clips", "$2,400"],
+    "expected_exclusions": [],
+    "expected_unclear_any": [],
+    "expect_conflict": false,
+    "forbidden_question_terms": ["payment gateway", "table reservation"]
+  },
+  {
+    "id": "V5-46",
+    "domain": "museum_audio_guide_conditional_unseen",
+    "text": "Create a museum exhibit showcase website with floor maps and exhibition schedules. Multilingual audio guides are required only for VIP annual pass holders. Gift shop checkout may be added after launch.",
+    "expected_confirmed_any": ["museum exhibit showcase website", "floor maps", "schedules"],
+    "expected_exclusions": [],
+    "expected_unclear_any": ["only for vip", "after launch"],
+    "expect_conflict": false,
+    "forbidden_question_terms": ["table reservation"]
+  },
+  {
+    "id": "V5-47",
+    "domain": "coworking_causal_offline_unseen",
+    "text": "Build a coworking space website where freelancers view desk availability and reserve meeting rooms. We do not need online payments because members pay at the front desk.",
+    "expected_confirmed_any": ["coworking space website", "meeting rooms", "availability"],
+    "expected_exclusions": ["online payment"],
+    "expected_unclear_any": [],
+    "expect_conflict": false,
+    "forbidden_question_terms": ["stripe", "paypal", "payment gateway"]
+  },
+  {
+    "id": "V5-48",
+    "domain": "architectural_firm_calendar_conflict_unseen",
+    "text": "Design a 6-page architectural studio website with project case studies. Launch must happen by 2026-07-05, and the studio will share all building photography on 2026-07-18.",
+    "expected_confirmed_any": ["6-page", "case studies", "2026-07-05"],
+    "expected_exclusions": [],
+    "expected_unclear_any": [],
+    "expect_conflict": true,
+    "forbidden_question_terms": ["stripe", "shopping cart"]
+  },
+  {
+    "id": "V5-49",
+    "domain": "hinglish_boutique_tailor_unseen",
+    "text": "Mere boutique tailoring studio ke liye website chahiye jahan clients blouse designs aur fitting slots book kar sakein. Budget 35000 INR hai. Online payment nahi chahiye. Design premium lagna chahiye.",
+    "expected_confirmed_any": ["35000 inr", "fitting slots"],
+    "expected_exclusions": ["online payment"],
+    "expected_unclear_any": ["premium"],
+    "expect_conflict": false,
+    "forbidden_question_terms": ["stripe", "razorpay", "payment gateway"]
+  },
+  {
+    "id": "V5-50",
+    "domain": "marine_logistics_budget_conflict_unseen",
+    "text": "Build a port container tracking dashboard for 24 cargo vessels with automated customs delay alerts. Budget is $4,000 initially, though management approved $12,000 total budget. Initially exclude billing invoices, but keep the architecture extensible.",
+    "expected_confirmed_any": ["24 cargo vessels", "container tracking", "delay alerts"],
+    "expected_exclusions": ["billing invoices"],
+    "expected_unclear_any": [],
+    "expect_conflict": true,
+    "forbidden_question_terms": ["table reservation", "shopping cart"]
+  }
+]

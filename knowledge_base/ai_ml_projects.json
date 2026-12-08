@@ -1,0 +1,145 @@
+{
+  "category": "ai_ml_projects",
+  "label": "AI / ML Projects",
+  "keywords": [
+    "ai",
+    "machine learning",
+    "llm",
+    "rag",
+    "chatbot",
+    "agent",
+    "nlp",
+    "computer vision",
+    "ocr",
+    "prediction",
+    "classification",
+    "fine-tune",
+    "embeddings",
+    "vector"
+  ],
+  "common_dimensions": [
+    "project_objectives",
+    "functional_requirements",
+    "deliverables_acceptance",
+    "constraints_responsibilities",
+    "timeline",
+    "budget",
+    "design_preferences"
+  ],
+  "important_decisions": [
+    {
+      "id": "ai_data",
+      "title": "Training/knowledge data availability and privacy",
+      "dimension": "constraints_responsibilities",
+      "critical": true,
+      "patterns": [
+        "dataset",
+        "data",
+        "documents",
+        "pdf",
+        "pii",
+        "gdpr",
+        "confidential",
+        "labeled",
+        "training data"
+      ],
+      "question": "What source data or labelled datasets are available, and are there privacy/residency restrictions on external LLM APIs?",
+      "simple_question": "Do you already have the documents or data the AI should use, and is any of it private or sensitive?",
+      "reason": "Data availability and privacy rules determine whether hosted APIs or self-hosted models are permitted.",
+      "options": [
+        "Clean data ready, hosted LLM OK",
+        "Sensitive data — private/local model needed",
+        "Need dataset creation too"
+      ]
+    },
+    {
+      "id": "ai_eval",
+      "title": "Evaluation metrics and human-in-the-loop fallback",
+      "dimension": "deliverables_acceptance",
+      "critical": true,
+      "patterns": [
+        "accuracy",
+        "precision",
+        "recall",
+        "hallucination",
+        "evaluation",
+        "human review",
+        "latency",
+        "benchmark"
+      ],
+      "question": "How will AI output quality be evaluated, and what happens when the model is uncertain or wrong?",
+      "simple_question": "How accurate does the AI need to be, and should a human review uncertain answers?",
+      "reason": "Prevents unrealistic '100% accuracy' expectations and defines safe fallback UX.",
+      "options": [
+        "Human-in-the-loop review required",
+        "Benchmark against labeled test set",
+        "Best-effort assistant with citations"
+      ]
+    },
+    {
+      "id": "ai_inference_cost",
+      "title": "Model API costs and usage volume",
+      "dimension": "budget",
+      "critical": true,
+      "patterns": [
+        "budget",
+        "api cost",
+        "tokens",
+        "gpu",
+        "openai",
+        "gemini",
+        "ollama",
+        "$",
+        "usd"
+      ],
+      "question": "Who pays ongoing LLM/GPU inference costs and what is the expected monthly request volume?",
+      "simple_question": "Roughly how many users or requests do you expect per month, and what is your budget for AI API usage?",
+      "reason": "Ongoing token or GPU costs can exceed build costs if unbudgeted.",
+      "options": [
+        "Low volume (<5k/mo)",
+        "Medium volume (5k-50k/mo)",
+        "High volume / local hosting preferred"
+      ]
+    },
+    {
+      "id": "ai_timeline",
+      "title": "Prototype vs production timeline",
+      "dimension": "timeline",
+      "critical": true,
+      "patterns": [
+        "deadline",
+        "poc",
+        "prototype",
+        "production",
+        "weeks",
+        "by "
+      ],
+      "question": "When is the target date for an evaluated prototype versus production deployment?",
+      "simple_question": "When do you need a working demo versus a finished live version?",
+      "reason": "AI projects require dedicated iteration time for evaluation and error analysis.",
+      "options": [
+        "2 weeks (evaluated prototype)",
+        "4-8 weeks (production)",
+        "Phased"
+      ]
+    }
+  ],
+  "ambiguity_examples": [
+    "accurate",
+    "intelligent",
+    "human-like",
+    "autonomous",
+    "100% accurate",
+    "smart",
+    "asap"
+  ],
+  "common_contradictions": [
+    "Zero external API data sharing combined with mandatory proprietary cloud LLM"
+  ],
+  "acceptance_guidance": [
+    "Measured performance on held-out test set, hallucination/citation guardrails verified, explicit failure handling"
+  ],
+  "typical_dependencies": [
+    "Sample documents and ground-truth examples required before evaluation"
+  ]
+}
