@@ -152,7 +152,7 @@ class UnifiedLLMProvider:
             if prov == "gemini" and (self.settings.gemini_api_key or self.settings.llm_api_key):
                 statuses["available_providers"].append("gemini")
                 if not statuses["active_provider"]:
-                    api_key = self.settings.gemini_api_key or self.settings.llm_api_key
+                    api_key = (self.settings.gemini_api_key or self.settings.llm_api_key or "").strip().strip('"').strip("'")
                     statuses["active_provider"] = "gemini"
                     statuses["active_model"] = await self.resolve_gemini_model(api_key, force_discover=self._resolved_gemini_model is None)
             elif prov in {"openai", "openai_compatible"} and (self.settings.openai_api_key or self.settings.llm_api_key):
@@ -235,7 +235,7 @@ class UnifiedLLMProvider:
         timeout = float(self.settings.llm_timeout_seconds)
         try:
             if provider == "gemini":
-                api_key = self.settings.gemini_api_key or self.settings.llm_api_key
+                api_key = (self.settings.gemini_api_key or self.settings.llm_api_key or "").strip().strip('"').strip("'")
                 if not api_key:
                     return LLMResult(ok=False, provider="gemini", model=self.settings.llm_model, error="Missing Gemini API key")
                 model = await self.resolve_gemini_model(api_key)
@@ -256,11 +256,27 @@ class UnifiedLLMProvider:
                         model = await self.resolve_gemini_model(api_key, force_discover=True)
                         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
                         resp = await client.post(url, params={"key": api_key}, json=payload)
+                    # Retry without responseMimeType if a specific model rejects JSON mime mode with 400
+                    if resp.status_code == 400 and expect_json and "responseMimeType" in payload.get("generationConfig", {}):
+                        retry_payload = {
+                            "systemInstruction": payload["systemInstruction"],
+                            "contents": payload["contents"],
+                            "generationConfig": {"temperature": temperature},
+                        }
+                        resp_retry = await client.post(url, params={"key": api_key}, json=retry_payload)
+                        if resp_retry.status_code < 400:
+                            resp = resp_retry
                 elapsed = int((time.perf_counter() - t0) * 1000)
                 if resp.status_code == 429:
                     return LLMResult(ok=False, provider="gemini", model=model, latency_ms=elapsed, error="Rate limited (429)")
                 if resp.status_code >= 400:
-                    return LLMResult(ok=False, provider="gemini", model=model, latency_ms=elapsed, error=f"HTTP {resp.status_code}")
+                    err_msg = ""
+                    try:
+                        err_msg = str((resp.json().get("error") or {}).get("message") or "")[:140]
+                    except Exception:
+                        err_msg = ""
+                    err_label = f"HTTP {resp.status_code}: {err_msg}" if err_msg else f"HTTP {resp.status_code}"
+                    return LLMResult(ok=False, provider="gemini", model=model, latency_ms=elapsed, error=err_label)
                 self._resolved_gemini_model = model
                 data = resp.json()
                 text = (
