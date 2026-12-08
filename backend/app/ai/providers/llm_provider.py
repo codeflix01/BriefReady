@@ -53,9 +53,70 @@ def _extract_json_block(text: str) -> Optional[dict[str, Any]]:
 
 
 class UnifiedLLMProvider:
+    def __init__(self) -> None:
+        self._resolved_gemini_model: Optional[str] = None
+        self._failed_gemini_models: set[str] = set()
+
     @property
     def settings(self):
         return get_settings()
+
+    async def resolve_gemini_model(self, api_key: str, force_discover: bool = False) -> str:
+        """Return an active generateContent-capable Gemini Flash model, auto-discovering via /v1beta/models on 404."""
+        configured = (self.settings.llm_model or "gemini-flash-latest").strip().removeprefix("models/")
+        if not force_discover and self._resolved_gemini_model and self._resolved_gemini_model not in self._failed_gemini_models:
+            return self._resolved_gemini_model
+        if not force_discover and configured and configured not in self._failed_gemini_models:
+            return configured
+        try:
+            async with httpx.AsyncClient(timeout=12.0) as client:
+                r = await client.get(
+                    "https://generativelanguage.googleapis.com/v1beta/models",
+                    params={"key": api_key, "pageSize": 100},
+                )
+            if r.status_code == 200:
+                models_raw = r.json().get("models") or []
+                candidates: list[str] = []
+                for m in models_raw:
+                    methods = m.get("supportedGenerationMethods") or []
+                    name = str(m.get("name") or "").removeprefix("models/")
+                    low = name.lower()
+                    if "generateContent" not in methods or "gemini" not in low:
+                        continue
+                    if any(bad in low for bad in ("embedding", "tts", "imagen", "veo", "aqa", "bison", "gecko", "robotics", "computer-use", "image-gen", "native-audio")):
+                        continue
+                    if name not in self._failed_gemini_models:
+                        candidates.append(name)
+
+                def _rank(name: str) -> tuple[int, int, int, str]:
+                    low = name.lower()
+                    if low == "gemini-flash-latest":
+                        return (0, 999, 999, name)
+                    is_flash = "flash" in low
+                    is_lite = "lite" in low
+                    is_exp = any(t in low for t in ("exp", "preview", "thinking"))
+                    ver_match = re.search(r"gemini-(\d+)(?:\.(\d+))?", low)
+                    maj = int(ver_match.group(1)) if ver_match else 0
+                    minor = int(ver_match.group(2) or 0) if ver_match else 0
+                    tier = 1 if (is_flash and not is_lite and not is_exp) else (
+                        2 if (is_flash and not is_exp) else (
+                            3 if is_flash else 4
+                        )
+                    )
+                    return (tier, -maj, -minor, name)
+
+                if candidates:
+                    candidates.sort(key=_rank)
+                    self._resolved_gemini_model = candidates[0]
+                    return self._resolved_gemini_model
+        except Exception:
+            pass
+        fallback_list = ["gemini-flash-latest", "gemini-2.5-flash-lite", "gemini-2.0-flash"]
+        for fb in fallback_list:
+            if fb not in self._failed_gemini_models:
+                self._resolved_gemini_model = fb
+                return fb
+        return configured or "gemini-flash-latest"
 
     def _resolve_provider_order(self) -> list[str]:
         pref = (self.settings.llm_provider or "auto").lower().strip()
@@ -91,8 +152,9 @@ class UnifiedLLMProvider:
             if prov == "gemini" and (self.settings.gemini_api_key or self.settings.llm_api_key):
                 statuses["available_providers"].append("gemini")
                 if not statuses["active_provider"]:
+                    api_key = self.settings.gemini_api_key or self.settings.llm_api_key
                     statuses["active_provider"] = "gemini"
-                    statuses["active_model"] = self.settings.llm_model
+                    statuses["active_model"] = await self.resolve_gemini_model(api_key, force_discover=self._resolved_gemini_model is None)
             elif prov in {"openai", "openai_compatible"} and (self.settings.openai_api_key or self.settings.llm_api_key):
                 statuses["available_providers"].append(prov)
                 if not statuses["active_provider"]:
@@ -176,8 +238,7 @@ class UnifiedLLMProvider:
                 api_key = self.settings.gemini_api_key or self.settings.llm_api_key
                 if not api_key:
                     return LLMResult(ok=False, provider="gemini", model=self.settings.llm_model, error="Missing Gemini API key")
-                model = self.settings.llm_model or "gemini-2.5-flash"
-                url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+                model = await self.resolve_gemini_model(api_key)
                 payload: dict[str, Any] = {
                     "systemInstruction": {"parts": [{"text": system_prompt}]},
                     "contents": [{"role": "user", "parts": [{"text": user_prompt}]}],
@@ -186,12 +247,21 @@ class UnifiedLLMProvider:
                 if expect_json:
                     payload["generationConfig"]["responseMimeType"] = "application/json"
                 async with httpx.AsyncClient(timeout=timeout) as client:
+                    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
                     resp = await client.post(url, params={"key": api_key}, json=payload)
+                    # Self-heal retired/renamed Gemini model IDs (HTTP 404) automatically via /v1beta/models discovery
+                    if resp.status_code == 404:
+                        self._failed_gemini_models.add(model)
+                        self._resolved_gemini_model = None
+                        model = await self.resolve_gemini_model(api_key, force_discover=True)
+                        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+                        resp = await client.post(url, params={"key": api_key}, json=payload)
                 elapsed = int((time.perf_counter() - t0) * 1000)
                 if resp.status_code == 429:
                     return LLMResult(ok=False, provider="gemini", model=model, latency_ms=elapsed, error="Rate limited (429)")
                 if resp.status_code >= 400:
                     return LLMResult(ok=False, provider="gemini", model=model, latency_ms=elapsed, error=f"HTTP {resp.status_code}")
+                self._resolved_gemini_model = model
                 data = resp.json()
                 text = (
                     data.get("candidates", [{}])[0]

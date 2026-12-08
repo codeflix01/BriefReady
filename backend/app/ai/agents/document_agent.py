@@ -29,6 +29,7 @@ import pymupdf
 from bs4 import BeautifulSoup
 from PIL import Image
 
+from app.ai.providers.llm_provider import llm_provider
 from app.config import get_settings
 from app.security.auth import detect_prompt_injection, validate_safe_external_url
 
@@ -94,7 +95,7 @@ def _run_gemini_ocr_on_image_bytes(img_bytes: bytes) -> tuple[str, float, list[d
         buf = io.BytesIO()
         pil_img.save(buf, format="JPEG", quality=85)
         b64_img = base64.b64encode(buf.getvalue()).decode("ascii")
-        g_model = settings.llm_model if "gemini" in (settings.llm_model or "").lower() else "gemini-2.5-flash"
+        g_model = (llm_provider._resolved_gemini_model or (settings.llm_model if "gemini" in (settings.llm_model or "").lower() else "gemini-flash-latest")).removeprefix("models/")
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{g_model}:generateContent"
         payload = {
             "contents": [
@@ -116,6 +117,13 @@ def _run_gemini_ocr_on_image_bytes(img_bytes: bytes) -> tuple[str, float, list[d
         }
         with httpx.Client(timeout=28.0) as client:
             r = client.post(url, params={"key": gemini_key}, json=payload)
+            if r.status_code == 404 and g_model != "gemini-flash-latest":
+                g_model = "gemini-flash-latest"
+                r = client.post(
+                    f"https://generativelanguage.googleapis.com/v1beta/models/{g_model}:generateContent",
+                    params={"key": gemini_key},
+                    json=payload,
+                )
         if r.status_code != 200:
             return "", 0.0, []
         txt = (
@@ -444,7 +452,7 @@ def transcribe_audio_bytes(raw_bytes: bytes, filename: str) -> DocumentExtractio
                 ".webm": "audio/webm",
             }
             mime = mime_map.get(ext, "audio/wav")
-            g_model = settings.llm_model if "gemini" in (settings.llm_model or "").lower() else "gemini-2.5-flash"
+            g_model = (llm_provider._resolved_gemini_model or (settings.llm_model if "gemini" in (settings.llm_model or "").lower() else "gemini-flash-latest")).removeprefix("models/")
             try:
                 b64_audio = base64.b64encode(raw_bytes).decode("ascii")
                 url = f"https://generativelanguage.googleapis.com/v1beta/models/{g_model}:generateContent"
@@ -468,6 +476,13 @@ def transcribe_audio_bytes(raw_bytes: bytes, filename: str) -> DocumentExtractio
                 }
                 with httpx.Client(timeout=40.0) as client:
                     r = client.post(url, params={"key": gemini_key}, json=payload)
+                    if r.status_code == 404 and g_model != "gemini-flash-latest":
+                        g_model = "gemini-flash-latest"
+                        r = client.post(
+                            f"https://generativelanguage.googleapis.com/v1beta/models/{g_model}:generateContent",
+                            params={"key": gemini_key},
+                            json=payload,
+                        )
                 if r.status_code == 200:
                     transcript = (
                         r.json()
@@ -665,9 +680,7 @@ async def analyze_image_with_vision_async(
         settings.llm_api_key if "gemini" in (settings.llm_model or "").lower() else ""
     )
     if gemini_key:
-        g_model = settings.llm_model or "gemini-2.5-flash"
-        if "gemini" not in g_model.lower():
-            g_model = "gemini-2.5-flash"
+        g_model = await llm_provider.resolve_gemini_model(gemini_key)
         try:
             url = f"https://generativelanguage.googleapis.com/v1beta/models/{g_model}:generateContent"
             payload = {
@@ -684,6 +697,13 @@ async def analyze_image_with_vision_async(
             }
             async with httpx.AsyncClient(timeout=28.0) as client:
                 r = await client.post(url, params={"key": gemini_key}, json=payload)
+                if r.status_code == 404:
+                    g_model = await llm_provider.resolve_gemini_model(gemini_key, force_discover=True)
+                    r = await client.post(
+                        f"https://generativelanguage.googleapis.com/v1beta/models/{g_model}:generateContent",
+                        params={"key": gemini_key},
+                        json=payload,
+                    )
                 if r.status_code == 200:
                     data = r.json()
                     content = (
