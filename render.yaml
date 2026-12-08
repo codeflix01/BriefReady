@@ -1,3 +1,8 @@
+# NOTE: Render Free Web Service provides 512 MB RAM, which is below BriefReady's full local ONNX
+# stack footprint (~444 MB RSS + Whisper). For FULL neural embeddings (BGE), neural NLI (DeBERTa-v3),
+# RapidOCR, and faster-whisper with ZERO disabled models on a free tier, deploy the root Dockerfile
+# to Hugging Face Spaces (Docker SDK Free Tier: 16 GB RAM, 2 vCPU) as documented in DEPLOYMENT_GUIDE.md.
+# Render Free remains supported below with BRIEFREADY_DISABLE_NEURAL_MODELS="true" transparently disclosed.
 services:
   - type: web
     name: briefready-backend

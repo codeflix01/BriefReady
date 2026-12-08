@@ -94,6 +94,14 @@ async def ready():
         whisper_ready = False
     import os
     smtp_configured = bool(os.getenv("SMTP_HOST") and os.getenv("SMTP_USER") and os.getenv("SMTP_PASSWORD"))
+    active_prov = ai_status.get("active_provider")
+    active_mod = ai_status.get("active_model")
+    if active_prov == "gemini":
+        vision_model_label = f"gemini/{active_mod or settings.llm_model}"
+    elif active_prov == "ollama":
+        vision_model_label = f"ollama/{active_mod or settings.ollama_model}"
+    else:
+        vision_model_label = "unavailable"
     return {
         "status": "ready" if db_ok else "degraded",
         "version": settings.app_version,
@@ -111,7 +119,7 @@ async def ready():
             "ocr_ready": ocr_ready,
             "whisper_audio_ready": whisper_ready,
             "whisper_engine": "faster-whisper (local)" if whisper_ready else "unavailable",
-            "vision_model": f"ollama/{settings.ollama_model}" if ai_status.get("active_provider") == "ollama" else "unavailable",
+            "vision_model": vision_model_label,
             "url_extraction_ssrf_protected": True,
         },
         "email_otp_delivery": {

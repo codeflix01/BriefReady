@@ -14,19 +14,34 @@ class Base(DeclarativeBase):
     pass
 
 
+def normalize_database_url(raw_url: str) -> str:
+    """Normalize managed PostgreSQL URLs (Neon, Supabase, Render) to SQLAlchemy psycopg v3 dialect."""
+    url = (raw_url or "").strip()
+    if url == "sqlite:///./briefready_dev.db":
+        return f"sqlite:///{(BACKEND_ROOT / 'briefready_dev.db').as_posix()}"
+    if url.startswith("postgres://"):
+        return "postgresql+psycopg://" + url[len("postgres://") :]
+    if url.startswith("postgresql://"):
+        return "postgresql+psycopg://" + url[len("postgresql://") :]
+    if url.startswith("postgresql+psycopg2://"):
+        return "postgresql+psycopg://" + url[len("postgresql+psycopg2://") :]
+    return url
+
+
 def _build_engine():
     settings = get_settings()
-    url = settings.database_url
-    if url == "sqlite:///./briefready_dev.db":
-        url = f"sqlite:///{(BACKEND_ROOT / 'briefready_dev.db').as_posix()}"
+    url = normalize_database_url(settings.database_url)
     connect_args = {}
+    engine_kwargs: dict = {"pool_pre_ping": True, "future": True}
     if url.startswith("sqlite"):
         connect_args = {"check_same_thread": False, "timeout": 30}
+    else:
+        # Cloud serverless PostgreSQL (Neon/Supabase/Render) benefits from periodic pool recycle
+        engine_kwargs["pool_recycle"] = 300
     engine = create_engine(
         url,
         connect_args=connect_args,
-        pool_pre_ping=True,
-        future=True,
+        **engine_kwargs,
     )
     if url.startswith("sqlite"):
         @event.listens_for(engine, "connect")

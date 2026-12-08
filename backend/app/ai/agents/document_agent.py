@@ -518,7 +518,45 @@ async def analyze_image_with_vision_async(
         "Never invent features, prices, or deadlines that are not visibly present."
     )
 
-    # Local Ollama multimodal vision (gemma3:4b natively supports images in /api/chat!)
+    # 1. Hosted Google Gemini multimodal vision (gemini-2.5-flash natively supports image inputs in cloud deployments!)
+    gemini_key = settings.gemini_api_key or (
+        settings.llm_api_key if "gemini" in (settings.llm_model or "").lower() else ""
+    )
+    if gemini_key:
+        g_model = settings.llm_model or "gemini-2.5-flash"
+        if "gemini" not in g_model.lower():
+            g_model = "gemini-2.5-flash"
+        try:
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/{g_model}:generateContent"
+            payload = {
+                "contents": [
+                    {
+                        "role": "user",
+                        "parts": [
+                            {"text": prompt},
+                            {"inline_data": {"mime_type": "image/jpeg", "data": b64_img}},
+                        ],
+                    }
+                ],
+                "generationConfig": {"temperature": 0.1, "maxOutputTokens": 320},
+            }
+            async with httpx.AsyncClient(timeout=28.0) as client:
+                r = await client.post(url, params={"key": gemini_key}, json=payload)
+                if r.status_code == 200:
+                    data = r.json()
+                    content = (
+                        data.get("candidates", [{}])[0]
+                        .get("content", {})
+                        .get("parts", [{}])[0]
+                        .get("text", "")
+                        .strip()
+                    )
+                    if content:
+                        return content, f"gemini/{g_model}"
+        except Exception:
+            pass
+
+    # 2. Local Ollama multimodal vision (gemma3:4b natively supports images in /api/chat!)
     if settings.ollama_base_url:
         model = settings.ollama_model or "gemma3:4b"
         try:
