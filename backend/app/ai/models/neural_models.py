@@ -14,6 +14,7 @@ import hashlib
 import json
 import os
 import re
+import threading
 from collections import OrderedDict
 from dataclasses import dataclass
 from typing import Any, Optional
@@ -24,8 +25,20 @@ EMBEDDING_REPO = "Xenova/bge-small-en-v1.5"
 EMBEDDING_DISPLAY_NAME = "BAAI/bge-small-en-v1.5 (ONNX)"
 EMBEDDING_DIM = 384
 
+NLI_PROFILES: dict[str, tuple[str, str, str]] = {
+    "deberta": (
+        "Xenova/nli-deberta-v3-xsmall",
+        "onnx/model_quantized.onnx",
+        "cross-encoder/nli-deberta-v3-xsmall (INT8 ONNX)",
+    ),
+    "mobilebert": (
+        "Xenova/mobilebert-uncased-mnli",
+        "onnx/model_int8.onnx",
+        "mobilebert-uncased-mnli (INT8 ONNX)",
+    ),
+}
 NLI_REPO = "Xenova/nli-deberta-v3-xsmall"
-NLI_DISPLAY_NAME = "cross-encoder/nli-deberta-v3-xsmall (ONNX)"
+NLI_DISPLAY_NAME = "cross-encoder/nli-deberta-v3-xsmall (INT8 ONNX)"
 
 
 def _hashed_fallback_384(text: str) -> list[float]:
@@ -69,7 +82,8 @@ class NeuralEmbeddingEngine:
         self._cache_max = 1024
 
     def _gemini_key(self) -> str:
-        return (os.getenv("GEMINI_API_KEY", "") or os.getenv("LLM_API_KEY", "")).strip()
+        # Strict provider isolation: NEVER read a non-Gemini LLM_API_KEY (e.g. Groq gsk_*) for Gemini embeddings!
+        return os.getenv("GEMINI_API_KEY", "").strip().strip('"').strip("'")
 
     @property
     def _use_hosted_gemini_embeddings(self) -> bool:
@@ -231,7 +245,12 @@ class NLIResult:
 
 
 class NeuralNLIEngine:
-    """Pretrained DeBERTa-v3-xsmall MNLI/FEVER/ANLI neural entailment verifier via ONNX Runtime."""
+    """Memory-optimized pretrained neural NLI verifier via INT8 ONNX Runtime.
+
+    Supports independent enablement via BRIEFREADY_ENABLE_LOCAL_NLI=true (decoupled from
+    BRIEFREADY_DISABLE_NEURAL_MODELS so low-RAM cloud tiers can run neural NLI alongside
+    hosted Gemini embeddings & multimodal processing without loading heavy local stacks).
+    """
 
     def __init__(self) -> None:
         self._session: Any = None
@@ -240,42 +259,107 @@ class NeuralNLIEngine:
         self._input_names: set[str] = set()
         self._loaded: bool = False
         self._load_error: Optional[str] = None
+        self._active_display_name: str = NLI_DISPLAY_NAME
         self._cache: OrderedDict[tuple[str, str], NLIResult] = OrderedDict()
+        self._load_lock = threading.Lock()
+        self._infer_sem = threading.Semaphore(1)
+
+    @staticmethod
+    def _is_enabled() -> bool:
+        explicit = os.getenv("BRIEFREADY_ENABLE_LOCAL_NLI", "").strip().lower()
+        if explicit in {"1", "true", "yes"}:
+            return True
+        if explicit in {"0", "false", "no"}:
+            return False
+        return os.getenv("BRIEFREADY_DISABLE_NEURAL_MODELS", "").strip().lower() not in {"1", "true", "yes"}
+
+    @staticmethod
+    def _select_profile() -> tuple[str, str, str]:
+        choice = os.getenv("BRIEFREADY_NLI_MODEL", "deberta").strip().lower()
+        if choice in NLI_PROFILES:
+            return NLI_PROFILES[choice]
+        if "/" in choice:
+            return (choice, "onnx/model_quantized.onnx", f"{choice} (INT8 ONNX)")
+        return NLI_PROFILES["deberta"]
+
+    @staticmethod
+    def _bound_premise_preserving_evidence(premise: str, hypothesis: str, max_chars: int = 900) -> str:
+        """Keep premise within token budget without silently dropping the evidence sentence."""
+        text = premise.strip()
+        if len(text) <= max_chars:
+            return text
+        sentences = [s.strip() for s in re.split(r"(?<=[.!?\n])\s+", text) if s.strip()]
+        if not sentences:
+            return text[:max_chars]
+        hyp_tokens = {w for w in re.findall(r"[a-z0-9]{3,}", hypothesis.lower())}
+        if not hyp_tokens:
+            return text[:max_chars]
+        scored = []
+        for idx, sent in enumerate(sentences):
+            stoks = set(re.findall(r"[a-z0-9]{3,}", sent.lower()))
+            overlap = len(hyp_tokens & stoks)
+            scored.append((overlap, idx, sent))
+        scored.sort(key=lambda x: (-x[0], x[1]))
+        chosen_indices: list[int] = []
+        total = 0
+        for _ov, idx, sent in scored:
+            if total + len(sent) + 1 > max_chars and chosen_indices:
+                continue
+            chosen_indices.append(idx)
+            total += len(sent) + 1
+            if total >= max_chars - 60:
+                break
+        chosen_indices.sort()
+        return " ".join(sentences[i] for i in chosen_indices)[:max_chars]
 
     def ensure_loaded(self) -> bool:
         if self._loaded:
             return self._session is not None
-        self._loaded = True
-        if os.getenv("BRIEFREADY_DISABLE_NEURAL_MODELS", "").lower() in {"1", "true", "yes"}:
-            self._load_error = "Disabled via BRIEFREADY_DISABLE_NEURAL_MODELS"
-            return False
-        try:
-            import onnxruntime as ort
-            from huggingface_hub import hf_hub_download
-            from tokenizers import Tokenizer
+        with self._load_lock:
+            if self._loaded:
+                return self._session is not None
+            self._loaded = True
+            if not self._is_enabled():
+                self._load_error = "Disabled via BRIEFREADY_ENABLE_LOCAL_NLI / BRIEFREADY_DISABLE_NEURAL_MODELS"
+                return False
+            try:
+                import onnxruntime as ort
+                from huggingface_hub import hf_hub_download
+                from tokenizers import Tokenizer
 
-            model_path = hf_hub_download(repo_id=NLI_REPO, filename="onnx/model_quantized.onnx")
-            tok_path = hf_hub_download(repo_id=NLI_REPO, filename="tokenizer.json")
-            cfg_path = hf_hub_download(repo_id=NLI_REPO, filename="config.json")
-            cfg = json.loads(open(cfg_path, "r", encoding="utf-8").read())
-            if isinstance(cfg.get("id2label"), dict):
-                self._id2label = {int(k): str(v).lower() for k, v in cfg["id2label"].items()}
+                repo_id, onnx_file, display_name = self._select_profile()
+                model_path = hf_hub_download(repo_id=repo_id, filename=onnx_file)
+                tok_path = hf_hub_download(repo_id=repo_id, filename="tokenizer.json")
+                cfg_path = hf_hub_download(repo_id=repo_id, filename="config.json")
+                cfg = json.loads(open(cfg_path, "r", encoding="utf-8").read())
+                if isinstance(cfg.get("id2label"), dict):
+                    self._id2label = {int(k): str(v).lower() for k, v in cfg["id2label"].items()}
 
-            tok = Tokenizer.from_file(tok_path)
-            tok.enable_truncation(max_length=256)
-            tok.enable_padding(pad_id=0, pad_token="[PAD]")
-            sess_opts = ort.SessionOptions()
-            sess_opts.intra_op_num_threads = 2
-            sess = ort.InferenceSession(model_path, sess_options=sess_opts, providers=["CPUExecutionProvider"])
-            self._tokenizer = tok
-            self._session = sess
-            self._input_names = {inp.name for inp in sess.get_inputs()}
-            self._load_error = None
-            return True
-        except Exception as exc:
-            self._session = None
-            self._load_error = f"{type(exc).__name__}: {exc}"
-            return False
+                max_len = int(os.getenv("BRIEFREADY_NLI_MAX_LENGTH", "256"))
+                tok = Tokenizer.from_file(tok_path)
+                tok.enable_truncation(max_length=max(128, min(max_len, 384)))
+                tok.enable_padding(pad_id=0, pad_token="[PAD]")
+
+                # Low-RAM single-worker ORT session: disables memory arena & graph duplication (saves ~70-150 MB peak RSS)
+                sess_opts = ort.SessionOptions()
+                sess_opts.intra_op_num_threads = 1
+                sess_opts.inter_op_num_threads = 1
+                sess_opts.execution_mode = ort.ExecutionMode.ORT_SEQUENTIAL
+                sess_opts.graph_optimization_level = ort.GraphOptimizationLevel.ORT_DISABLE_ALL
+                sess_opts.enable_cpu_mem_arena = False
+                sess_opts.enable_mem_pattern = False
+
+                sess = ort.InferenceSession(model_path, sess_options=sess_opts, providers=["CPUExecutionProvider"])
+                self._tokenizer = tok
+                self._session = sess
+                self._input_names = {inp.name for inp in sess.get_inputs()}
+                self._active_display_name = display_name
+                self._load_error = None
+                return True
+            except Exception as exc:
+                self._session = None
+                self._load_error = f"{type(exc).__name__}: {exc}"
+                return False
 
     @property
     def is_neural(self) -> bool:
@@ -283,14 +367,15 @@ class NeuralNLIEngine:
 
     @property
     def model_name(self) -> str:
-        return NLI_DISPLAY_NAME if self.is_neural else "heuristic-nli-fallback (non-neural)"
+        return self._active_display_name if self.is_neural else "heuristic-nli-fallback (non-neural)"
 
     @property
     def load_error(self) -> Optional[str]:
         return self._load_error
 
     def predict(self, premise: str, hypothesis: str) -> Optional[NLIResult]:
-        key = (premise.strip(), hypothesis.strip())
+        bounded_premise = self._bound_premise_preserving_evidence(premise, hypothesis)
+        key = (bounded_premise, hypothesis.strip())
         if key in self._cache:
             self._cache.move_to_end(key)
             return self._cache[key]
@@ -298,17 +383,18 @@ class NeuralNLIEngine:
         if not self.ensure_loaded():
             return None
 
-        enc = self._tokenizer.encode(key[0], key[1])
-        input_ids = np.array([enc.ids], dtype=np.int64)
-        attention_mask = np.array([enc.attention_mask], dtype=np.int64)
-        feed: dict[str, np.ndarray] = {
-            "input_ids": input_ids,
-            "attention_mask": attention_mask,
-        }
-        if "token_type_ids" in self._input_names:
-            feed["token_type_ids"] = np.array([enc.type_ids], dtype=np.int64)
+        with self._infer_sem:
+            enc = self._tokenizer.encode(key[0], key[1])
+            input_ids = np.array([enc.ids], dtype=np.int64)
+            attention_mask = np.array([enc.attention_mask], dtype=np.int64)
+            feed: dict[str, np.ndarray] = {
+                "input_ids": input_ids,
+                "attention_mask": attention_mask,
+            }
+            if "token_type_ids" in self._input_names:
+                feed["token_type_ids"] = np.array([enc.type_ids], dtype=np.int64)
 
-        logits = self._session.run(None, feed)[0][0]
+            logits = self._session.run(None, feed)[0][0]
         probs = _softmax(logits)
         scores = {self._id2label.get(i, f"label_{i}"): round(float(probs[i]), 4) for i in range(len(probs))}
         best_idx = int(np.argmax(probs))
@@ -317,11 +403,11 @@ class NeuralNLIEngine:
             label=best_label,
             confidence=round(float(probs[best_idx]), 4),
             scores=scores,
-            model_used=NLI_DISPLAY_NAME,
+            model_used=self._active_display_name,
             is_neural=True,
         )
         self._cache[key] = result
-        if len(self._cache) > 512:
+        if len(self._cache) > 256:
             self._cache.popitem(last=False)
         return result
 

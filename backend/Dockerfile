@@ -28,6 +28,9 @@ ENV KNOWLEDGE_BASE_DIR=/app/knowledge_base \
     HF_HOME=/tmp/hf_cache \
     FASTEMBED_CACHE_PATH=/tmp/fastembed_cache \
     XDG_CACHE_HOME=/tmp/.cache \
+    MALLOC_ARENA_MAX=2 \
+    OMP_NUM_THREADS=1 \
+    OPENBLAS_NUM_THREADS=1 \
     PYTHONUNBUFFERED=1 \
     PORT=7860
 
@@ -36,4 +39,4 @@ EXPOSE 7860 8000
 HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --retries=3 \
     CMD sh -c 'curl -fsS http://127.0.0.1:${PORT:-7860}/api/health || exit 1'
 
-CMD ["sh", "-c", "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-7860}"]
+CMD ["sh", "-c", "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-7860} --workers 1"]

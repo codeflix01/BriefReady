@@ -109,17 +109,21 @@ async def ready():
     active_prov = ai_status.get("active_provider")
     active_mod = ai_status.get("active_model")
     disable_local_neural = os.getenv("BRIEFREADY_DISABLE_NEURAL_MODELS", "").lower() in {"1", "true", "yes"}
-    if active_prov == "gemini":
-        vision_model_label = f"gemini/{active_mod or settings.llm_model}"
+    has_gemini_key = bool((settings.gemini_api_key or "").strip())
+    gemini_mm_model = (llm_provider._resolved_gemini_model or "gemini-flash-latest").removeprefix("models/")
+
+    # Multimodal Vision, Vision OCR & Audio stay independently powered by GEMINI_API_KEY even when text LLM is Groq!
+    if active_prov == "gemini" or has_gemini_key:
+        vision_model_label = f"gemini/{gemini_mm_model}"
         audio_ready = True
         audio_engine_label = (
-            f"gemini/{active_mod or settings.llm_model} (hosted multimodal)"
+            f"gemini/{gemini_mm_model} (hosted multimodal)"
             if disable_local_neural or not whisper_ready
             else "faster-whisper (local)"
         )
         effective_ocr_ready = True
         effective_ocr_engine = (
-            f"gemini/{active_mod or settings.llm_model} (hosted Vision OCR)"
+            f"gemini/{gemini_mm_model} (hosted Vision OCR)"
             if disable_local_neural or not ocr_ready
             else "rapidocr-onnxruntime"
         )
@@ -135,11 +139,32 @@ async def ready():
         audio_engine_label = "faster-whisper (local)" if audio_ready else "unavailable"
         effective_ocr_ready = ocr_ready and not disable_local_neural
         effective_ocr_engine = "rapidocr-onnxruntime" if effective_ocr_ready else "unavailable"
+
+    # Real runtime container memory telemetry (Linux /proc/self/status & cgroup v2)
+    runtime_mem: dict[str, float | None] = {"rss_mb": None, "cgroup_memory_mb": None}
+    try:
+        if os.path.exists("/proc/self/status"):
+            with open("/proc/self/status", "r", encoding="utf-8") as fh:
+                for line in fh:
+                    if line.startswith("VmRSS:"):
+                        runtime_mem["rss_mb"] = round(int(line.split()[1]) / 1024.0, 1)
+                        break
+        for cg_path in ("/sys/fs/cgroup/memory.current", "/sys/fs/cgroup/memory/memory.usage_in_bytes"):
+            if os.path.exists(cg_path):
+                with open(cg_path, "r", encoding="utf-8") as fh:
+                    raw_val = fh.read().strip()
+                    if raw_val.isdigit():
+                        runtime_mem["cgroup_memory_mb"] = round(int(raw_val) / (1024.0 * 1024.0), 1)
+                        break
+    except Exception:
+        pass
+
     return {
         "status": "ready" if db_ok else "degraded",
         "version": settings.app_version,
         "database": "connected" if db_ok else "error",
         "public_frontend_configured": not settings.is_loopback_url(settings.frontend_url),
+        "runtime_memory": runtime_mem,
         "ai_provider": ai_status,
         "neural_models": {
             "embedding_model": embedding_engine.model_name,

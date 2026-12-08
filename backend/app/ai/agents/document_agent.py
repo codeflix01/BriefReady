@@ -84,9 +84,10 @@ def _get_ocr_engine() -> Any:
 def _run_gemini_ocr_on_image_bytes(img_bytes: bytes) -> tuple[str, float, list[dict[str, Any]]]:
     """Run hosted Google Gemini multimodal Vision OCR in low-RAM cloud deployments (avoids 512MB OOM)."""
     settings = get_settings()
-    gemini_key = settings.gemini_api_key or (
-        settings.llm_api_key if "gemini" in (settings.llm_model or "").lower() else ""
-    )
+    # Strict provider isolation: read GEMINI_API_KEY independently of LLM_PROVIDER (e.g. Groq)
+    gemini_key = (settings.gemini_api_key or "").strip().strip('"').strip("'")
+    if not gemini_key and settings.llm_provider.lower() == "gemini":
+        gemini_key = (settings.llm_api_key or "").strip().strip('"').strip("'")
     if not gemini_key:
         return "", 0.0, []
     try:
@@ -95,7 +96,7 @@ def _run_gemini_ocr_on_image_bytes(img_bytes: bytes) -> tuple[str, float, list[d
         buf = io.BytesIO()
         pil_img.save(buf, format="JPEG", quality=85)
         b64_img = base64.b64encode(buf.getvalue()).decode("ascii")
-        g_model = (llm_provider._resolved_gemini_model or (settings.llm_model if "gemini" in (settings.llm_model or "").lower() else "gemini-flash-latest")).removeprefix("models/")
+        g_model = (llm_provider._resolved_gemini_model or "gemini-flash-latest").removeprefix("models/")
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{g_model}:generateContent"
         payload = {
             "contents": [
@@ -440,9 +441,9 @@ def transcribe_audio_bytes(raw_bytes: bytes, filename: str) -> DocumentExtractio
     if model is None:
         # Cloud low-RAM fallback: transcribe natively via hosted Google Gemini 2.5 Flash multimodal audio!
         settings = get_settings()
-        gemini_key = settings.gemini_api_key or (
-            settings.llm_api_key if "gemini" in (settings.llm_model or "").lower() else ""
-        )
+        gemini_key = (settings.gemini_api_key or "").strip().strip('"').strip("'")
+        if not gemini_key and settings.llm_provider.lower() == "gemini":
+            gemini_key = (settings.llm_api_key or "").strip().strip('"').strip("'")
         if gemini_key:
             mime_map = {
                 ".mp3": "audio/mpeg",
@@ -452,7 +453,7 @@ def transcribe_audio_bytes(raw_bytes: bytes, filename: str) -> DocumentExtractio
                 ".webm": "audio/webm",
             }
             mime = mime_map.get(ext, "audio/wav")
-            g_model = (llm_provider._resolved_gemini_model or (settings.llm_model if "gemini" in (settings.llm_model or "").lower() else "gemini-flash-latest")).removeprefix("models/")
+            g_model = (llm_provider._resolved_gemini_model or "gemini-flash-latest").removeprefix("models/")
             try:
                 b64_audio = base64.b64encode(raw_bytes).decode("ascii")
                 url = f"https://generativelanguage.googleapis.com/v1beta/models/{g_model}:generateContent"
@@ -675,12 +676,12 @@ async def analyze_image_with_vision_async(
         "Never invent features, prices, or deadlines that are not visibly present."
     )
 
-    # 1. Hosted Google Gemini multimodal vision (gemini-2.5-flash natively supports image inputs in cloud deployments!)
-    gemini_key = settings.gemini_api_key or (
-        settings.llm_api_key if "gemini" in (settings.llm_model or "").lower() else ""
-    )
+    # 1. Hosted Google Gemini multimodal vision (runs independently of text LLM_PROVIDER!)
+    gemini_key = (settings.gemini_api_key or "").strip().strip('"').strip("'")
+    if not gemini_key and settings.llm_provider.lower() == "gemini":
+        gemini_key = (settings.llm_api_key or "").strip().strip('"').strip("'")
     if gemini_key:
-        g_model = await llm_provider.resolve_gemini_model(gemini_key)
+        g_model = (llm_provider._resolved_gemini_model or "gemini-flash-latest").removeprefix("models/")
         try:
             url = f"https://generativelanguage.googleapis.com/v1beta/models/{g_model}:generateContent"
             payload = {

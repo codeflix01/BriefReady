@@ -57,10 +57,30 @@ class UnifiedLLMProvider:
         self._resolved_gemini_model: Optional[str] = None
         self._gemini_candidates: list[str] = []
         self._failed_gemini_models: set[str] = set()
+        self._resolved_compat_model: Optional[str] = None
+        self._failed_compat_models: set[str] = set()
 
     @property
     def settings(self):
         return get_settings()
+
+    def _is_groq_base(self) -> bool:
+        return "api.groq.com" in (self.settings.llm_base_url or "").lower()
+
+    def _groq_fallback_models(self, primary: str) -> list[str]:
+        """Bounded free-tier Groq model preference list (never rotates indefinitely)."""
+        ordered = [
+            primary,
+            "openai/gpt-oss-120b",
+            "openai/gpt-oss-20b",
+            "llama-3.3-70b-versatile",
+        ]
+        deduped: list[str] = []
+        for m in ordered:
+            cleaned = (m or "").strip()
+            if cleaned and cleaned not in deduped and cleaned not in self._failed_compat_models:
+                deduped.append(cleaned)
+        return deduped[:3]
 
     async def resolve_gemini_model(self, api_key: str, force_discover: bool = False) -> str:
         """Return an active generateContent-capable Gemini Flash model, auto-discovering via /v1beta/models on 404."""
@@ -158,10 +178,11 @@ class UnifiedLLMProvider:
                     statuses["active_provider"] = "gemini"
                     statuses["active_model"] = await self.resolve_gemini_model(api_key, force_discover=self._resolved_gemini_model is None)
             elif prov in {"openai", "openai_compatible"} and (self.settings.openai_api_key or self.settings.llm_api_key):
-                statuses["available_providers"].append(prov)
+                label = "groq (openai_compatible)" if (prov == "openai_compatible" and self._is_groq_base()) else prov
+                statuses["available_providers"].append(label)
                 if not statuses["active_provider"]:
-                    statuses["active_provider"] = prov
-                    statuses["active_model"] = self.settings.llm_model
+                    statuses["active_provider"] = label
+                    statuses["active_model"] = self._resolved_compat_model or self.settings.llm_model
             elif prov == "ollama":
                 try:
                     async with httpx.AsyncClient(timeout=2.5) as client:
@@ -325,44 +346,110 @@ class UnifiedLLMProvider:
                 )
 
             if provider in {"openai", "openai_compatible"}:
-                api_key = self.settings.openai_api_key or self.settings.llm_api_key
+                api_key = (
+                    (self.settings.llm_api_key or self.settings.openai_api_key or "")
+                    if provider == "openai_compatible"
+                    else (self.settings.openai_api_key or self.settings.llm_api_key or "")
+                ).strip().strip('"').strip("'")
                 if not api_key:
-                    return LLMResult(ok=False, provider=provider, model=self.settings.llm_model, error="Missing OpenAI API key")
+                    return LLMResult(ok=False, provider=provider, model=self.settings.llm_model, error="Missing LLM/OpenAI API key")
                 base_url = (self.settings.llm_base_url or "https://api.openai.com/v1").rstrip("/")
-                model = self.settings.llm_model or "gpt-4o-mini"
-                payload = {
-                    "model": model,
-                    "temperature": temperature,
-                    "messages": [
-                        {"role": "system", "content": system_prompt},
-                        {"role": "user", "content": user_prompt},
-                    ],
-                }
-                if expect_json:
-                    payload["response_format"] = {"type": "json_object"}
+                is_groq = "api.groq.com" in base_url.lower()
+                provider_label = "groq" if is_groq else provider
+                primary_model = (self._resolved_compat_model or self.settings.llm_model or "gpt-4o-mini").strip()
+                models_to_try = self._groq_fallback_models(primary_model) if is_groq else [primary_model]
+
+                # Groq requires the word "json" in the prompt when using response_format={"type": "json_object"}
+                eff_sys = system_prompt
+                if expect_json and "json" not in (system_prompt + " " + user_prompt).lower():
+                    eff_sys = system_prompt.rstrip() + "\nRespond strictly with a valid JSON object."
+
+                def _build_compat_payload(mdl: str, use_json_mode: bool) -> dict[str, Any]:
+                    p: dict[str, Any] = {
+                        "model": mdl,
+                        "temperature": temperature,
+                        "messages": [
+                            {"role": "system", "content": eff_sys},
+                            {"role": "user", "content": user_prompt},
+                        ],
+                    }
+                    if use_json_mode:
+                        p["response_format"] = {"type": "json_object"}
+                    if is_groq and "gpt-oss" in mdl.lower():
+                        # Keep reasoning effort bounded so JSON emits fast within free-tier token budgets
+                        p["reasoning_effort"] = "low"
+                        p["max_completion_tokens"] = 4096
+                    return p
+
+                resp: Optional[httpx.Response] = None
+                chosen_model = models_to_try[0]
                 async with httpx.AsyncClient(timeout=timeout) as client:
-                    resp = await client.post(
-                        f"{base_url}/chat/completions",
-                        headers={"Authorization": f"Bearer {api_key}"},
-                        json=payload,
-                    )
+                    for idx_m, mdl in enumerate(models_to_try):
+                        chosen_model = mdl
+                        payload = _build_compat_payload(mdl, expect_json)
+                        r = await client.post(
+                            f"{base_url}/chat/completions",
+                            headers={"Authorization": f"Bearer {api_key}"},
+                            json=payload,
+                        )
+                        # If Groq JSON mode returns 400 (e.g., json_validate_failed), retry once without strict json_object
+                        if r.status_code == 400 and expect_json:
+                            r_retry = await client.post(
+                                f"{base_url}/chat/completions",
+                                headers={"Authorization": f"Bearer {api_key}"},
+                                json=_build_compat_payload(mdl, False),
+                            )
+                            if r_retry.status_code < 400:
+                                r = r_retry
+                        resp = r
+                        if r.status_code < 400:
+                            break
+                        if r.status_code == 404:
+                            self._failed_compat_models.add(mdl)
+                            continue
+                        if r.status_code == 429:
+                            # Brief bounded backoff before trying next allowed model (max 2 fallbacks)
+                            if idx_m < len(models_to_try) - 1:
+                                await asyncio.sleep(0.8)
+                                continue
+                            break
+                        # Other 4xx (e.g. 401 invalid key): stop immediately
+                        if r.status_code in {401, 403}:
+                            break
+
                 elapsed = int((time.perf_counter() - t0) * 1000)
+                if resp is None:
+                    return LLMResult(ok=False, provider=provider_label, model=chosen_model, latency_ms=elapsed, error="No response")
+                if resp.status_code == 429:
+                    return LLMResult(ok=False, provider=provider_label, model=chosen_model, latency_ms=elapsed, error="Rate limited (429)")
                 if resp.status_code >= 400:
-                    return LLMResult(ok=False, provider=provider, model=model, latency_ms=elapsed, error=f"HTTP {resp.status_code}")
+                    err_msg = ""
+                    try:
+                        err_msg = str((resp.json().get("error") or {}).get("message") or "")[:140]
+                    except Exception:
+                        err_msg = ""
+                    err_label = f"HTTP {resp.status_code}: {err_msg}" if err_msg else f"HTTP {resp.status_code}"
+                    return LLMResult(ok=False, provider=provider_label, model=chosen_model, latency_ms=elapsed, error=err_label)
+
                 data = resp.json()
-                text = data.get("choices", [{}])[0].get("message", {}).get("content", "")
+                msg = (data.get("choices") or [{}])[0].get("message") or {}
+                text = (msg.get("content") or "").strip()
+                if not text and msg.get("reasoning"):
+                    text = str(msg.get("reasoning") or "").strip()
                 usage = data.get("usage", {})
                 parsed = _extract_json_block(text) if expect_json else None
+                if (parsed is not None) if expect_json else bool(text):
+                    self._resolved_compat_model = chosen_model
                 return LLMResult(
-                    ok=bool(parsed) if expect_json else bool(text.strip()),
-                    provider=provider,
-                    model=model,
+                    ok=bool(parsed) if expect_json else bool(text),
+                    provider=provider_label,
+                    model=chosen_model,
                     content=text,
                     parsed_json=parsed,
                     latency_ms=elapsed,
                     prompt_tokens=int(usage.get("prompt_tokens", 0)),
                     completion_tokens=int(usage.get("completion_tokens", 0)),
-                    error=None if (parsed or not expect_json) else "Malformed JSON from OpenAI",
+                    error=None if (parsed or not expect_json) else f"Malformed JSON from {provider_label}/{chosen_model}",
                 )
 
             if provider == "ollama":
