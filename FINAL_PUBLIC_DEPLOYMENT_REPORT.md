@@ -22,8 +22,14 @@
 2. **Hosted Multimodal Vision (`backend/app/ai/agents/document_agent.py`, `backend/app/main.py`):** Added live hosted Google Gemini (`gemini-2.5-flash`) image vision alongside RapidOCR ONNX (falling back to Ollama `gemma3:4b` locally), transparently reported in `GET /api/ready` (`multimodal.vision_model`).
 3. **Production Dockerfiles (`Dockerfile` at repo root + `backend/Dockerfile`):** Added `libgl1`, `libglib2.0-0`, `libgomp1`, `curl` (preventing `libGL.so.1` crashes with RapidOCR/OpenCV in Linux containers), non-root UID 1000 writable caches (`/tmp/hf_cache`, `/tmp/fastembed_cache`), dynamic `${PORT:-7860}`, automatic `alembic upgrade head`, and `HEALTHCHECK`.
 4. **Frontend Production `localhost` Guard (`frontend/src/services/api.ts`):** Guarantees a publicly hosted build can never call `localhost` / `127.0.0.1`.
-5. **GitHub Secret & Data Leak Audit:** Verified `git ls-files` contains **0** `.env`, `.db`, `.sqlite`, `.venv`, or `node_modules` files.
-6. **Automated Public Verification Script (`scripts/verify_public_deployment.py`):** Ready to test both live HTTPS URLs in incognito Google Chrome across Guest (`"Build a modern website quickly."`, YouTube editing, Logo design), Two-Browser Freelancer + Customer live sync, mutual approval, BriefSync progress, zero `localhost` requests, zero CORS errors, and mobile `390×844`.
+5. **Public Collaboration Links & Production Security Hardening (`invitations_router.py`, `auth_router.py`, `config.py`, `InviteAcceptPage.tsx`, `ProjectWorkspacePage.tsx`, `api.ts`):**
+   - Newly generated invitation links automatically resolve to the actual deployed public HTTPS frontend domain (from `FRONTEND_URL` and validated `Origin`/`Referer` headers — never `localhost` or `127.0.0.1` on hosted origins).
+   - Cross-site production session cookies automatically use `SameSite=None; Secure; HttpOnly` alongside `Authorization: Bearer` tokens, and `InviteAcceptPage.tsx` persists logins properly on independent devices/mobile/WhatsApp browsers while preserving same-browser two-tab isolation.
+   - Invitation token hashes persist in PostgreSQL using HMAC-SHA256 with the persistent `SECRET_KEY`, remaining valid across backend restarts until accepted (single-use replay blocked with HTTP 410), revoked (active **Revoke** button restored in Freelancer UI), or expired.
+   - Never exposes development OTP codes publicly (`dev_code` / `otp_code` never returned); automatically enforces Email OTP in production when SMTP credentials (`SMTP_HOST` + `SMTP_FROM`/`SMTP_USER`) are configured.
+   - Added OpenGraph preview metadata in `frontend/index.html` for clean WhatsApp/email link cards and removed hardcoded `http://127.0.0.1:8000` from hosted network error messages.
+6. **GitHub Secret & Data Leak Audit:** Verified `git ls-files` contains **0** `.env`, `.db`, `.sqlite`, `.venv`, or `node_modules` files.
+7. **Automated Public Verification Script (`scripts/verify_public_deployment.py`):** Ready to test both live HTTPS URLs in incognito Google Chrome across Guest (`"Build a modern website quickly."`, YouTube editing, Logo design), Two-Browser / Mobile-Invite Freelancer + Customer live sync (public HTTPS invite URL, single shared `project_id`, replay block, supporting upload, ClarityEngine, EvidenceTrace, Expectation Twin & Mediator, mutual approval, BriefSync progress, shared feedback, change requests, BriefAI, and zero `localhost` requests).
 
 ---
 
@@ -49,8 +55,9 @@
 3. In your HF Space → **Settings → Variables and secrets**, add:
    - **Secrets:**
      - `DATABASE_URL` = `<your Neon connection string>`
-     - `SECRET_KEY` = `<generate via: python -c "import secrets; print(secrets.token_urlsafe(48))">`
+     - `SECRET_KEY` = `<generate ONCE via: python -c "import secrets; print(secrets.token_urlsafe(48))">` *(keep stable across restarts so invitation links & sessions remain valid)*
      - `GEMINI_API_KEY` = `<your Google AI Studio key>`
+     - *(Optional for live Email OTP)* `SMTP_HOST`, `SMTP_PORT` (`587`), `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM`
    - **Variables:**
      - `APP_ENV` = `production`
      - `LLM_PROVIDER` = `gemini`

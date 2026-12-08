@@ -60,10 +60,18 @@ class Settings(BaseSettings):
         "http://localhost:4173,http://127.0.0.1:4173,"
         "http://localhost:3000,http://127.0.0.1:3000"
     )
+    cors_origin_regex: str = ""
 
     # Paths
     knowledge_base_dir: str = str(REPO_ROOT / "knowledge_base")
     upload_dir: str = str(BACKEND_ROOT / "uploads")
+
+    @staticmethod
+    def is_loopback_url(url: str) -> bool:
+        from urllib.parse import urlparse
+
+        host = (urlparse((url or "").strip()).hostname or "").lower().strip("[]")
+        return host in {"", "localhost", "127.0.0.1", "::1", "0.0.0.0"}
 
     @property
     def cors_origin_list(self) -> List[str]:
@@ -81,6 +89,8 @@ class Settings(BaseSettings):
     @property
     def dev_cors_origin_regex(self) -> str | None:
         """In non-production local dev only, allow any localhost/loopback/private-LAN dev port without wildcard '*'."""
+        if self.cors_origin_regex.strip():
+            return self.cors_origin_regex.strip()
         if self.app_env.lower().strip() == "production":
             return None
         return (

@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+
+logger = logging.getLogger("briefready")
 
 from app.ai.adaption_client import adaption_client
 from app.ai.models.neural_models import EMBEDDING_DIM, embedding_engine, nli_engine
@@ -32,6 +35,12 @@ def validate_production_secrets() -> None:
         if not cfg.secret_key or len(cfg.secret_key) < 32 or cfg.secret_key.startswith("dev-only-"):
             raise RuntimeError(
                 "Insecure SECRET_KEY detected in production mode! Set a strong >=32-byte random SECRET_KEY."
+            )
+        if cfg.is_loopback_url(cfg.frontend_url):
+            logger.warning(
+                "FRONTEND_URL is set to a loopback URL (%s) in production mode. "
+                "Set FRONTEND_URL to your deployed HTTPS frontend domain so invitation links always resolve publicly.",
+                cfg.frontend_url,
             )
 
 
@@ -93,7 +102,10 @@ async def ready():
     except Exception:
         whisper_ready = False
     import os
-    smtp_configured = bool(os.getenv("SMTP_HOST") and os.getenv("SMTP_USER") and os.getenv("SMTP_PASSWORD"))
+    smtp_configured = bool(
+        os.getenv("SMTP_HOST", "").strip()
+        and os.getenv("SMTP_FROM", os.getenv("SMTP_USER", "")).strip()
+    )
     active_prov = ai_status.get("active_provider")
     active_mod = ai_status.get("active_model")
     if active_prov == "gemini":
@@ -106,6 +118,7 @@ async def ready():
         "status": "ready" if db_ok else "degraded",
         "version": settings.app_version,
         "database": "connected" if db_ok else "error",
+        "public_frontend_configured": not settings.is_loopback_url(settings.frontend_url),
         "ai_provider": ai_status,
         "neural_models": {
             "embedding_model": embedding_engine.model_name,
@@ -124,7 +137,7 @@ async def ready():
         },
         "email_otp_delivery": {
             "configured": smtp_configured,
-            "mode": "smtp_live" if smtp_configured else "development_preview",
+            "mode": "smtp_live" if smtp_configured else "smtp_not_configured",
         },
         "alignai": {"enabled": True, "modules": ["expectation_twin", "ai_scope_mediator"]},
         "adaption_ai": adaption_client.status(),

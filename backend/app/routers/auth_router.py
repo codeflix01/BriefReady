@@ -79,12 +79,13 @@ def register(
     db.commit()
 
     settings = get_settings()
+    is_prod = settings.app_env.lower() == "production"
     response.set_cookie(
         key="briefready_session",
         value=token,
         httponly=True,
-        samesite="lax",
-        secure=(settings.app_env == "production"),
+        samesite="none" if is_prod else "lax",
+        secure=is_prod,
         max_age=settings.session_expire_hours * 3600,
     )
     return AuthResponse(access_token=token, expires_at=expires_at, user=_user_out(user))
@@ -118,12 +119,13 @@ def login(
     db.commit()
 
     settings = get_settings()
+    is_prod = settings.app_env.lower() == "production"
     response.set_cookie(
         key="briefready_session",
         value=token,
         httponly=True,
-        samesite="lax",
-        secure=(settings.app_env == "production"),
+        samesite="none" if is_prod else "lax",
+        secure=is_prod,
         max_age=settings.session_expire_hours * 3600,
     )
     return AuthResponse(access_token=token, expires_at=expires_at, user=_user_out(user))
@@ -142,7 +144,13 @@ def logout(
         revoke_session_token(db, raw_token)
     log_audit(db, "user_logout", "user", current_user.id, user_id=current_user.id)
     db.commit()
-    response.delete_cookie("briefready_session")
+    settings = get_settings()
+    is_prod = settings.app_env.lower() == "production"
+    response.delete_cookie(
+        "briefready_session",
+        samesite="none" if is_prod else "lax",
+        secure=is_prod,
+    )
     return {"ok": True, "message": "Signed out successfully."}
 
 

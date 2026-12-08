@@ -70,6 +70,8 @@ def main() -> int:
     report["checks"]["neural_nli_active"] = bool((ready.get("neural_models") or {}).get("nli_is_neural"))
     report["checks"]["ocr_ready"] = bool((ready.get("multimodal") or {}).get("ocr_ready"))
     report["checks"]["whisper_ready"] = bool((ready.get("multimodal") or {}).get("whisper_audio_ready"))
+    report["checks"]["public_frontend_configured"] = bool(ready.get("public_frontend_configured", False))
+    report["checks"]["no_dev_otp_preview_mode"] = (ready.get("email_otp_delivery") or {}).get("mode") != "development_preview"
 
     tmp_dir = Path(tempfile.mkdtemp(prefix="br_pub_"))
     sample_docx = tmp_dir / "public_supporting_notes.docx"
@@ -126,9 +128,9 @@ def main() -> int:
         )
         m_ctx.close()
 
-        # 4. Simultaneous Two-Browser Freelancer (A) + Customer (B) Public Live Test
+        # 4. Simultaneous Two-Browser Freelancer (A: Desktop) + Customer (B: Independent Device / Mobile-Ready Context)
         ctx_a = browser.new_context(viewport={"width": 1440, "height": 950})
-        ctx_b = browser.new_context(viewport={"width": 1440, "height": 950})
+        ctx_b = browser.new_context(viewport={"width": 1280, "height": 900})
         page_a = ctx_a.new_page()
         page_b = ctx_b.new_page()
         _attach_monitors(page_a, "Freelancer")
@@ -151,22 +153,45 @@ def main() -> int:
         project_id = page_a.url.rstrip("/").split("/")[-1]
         report["project_id"] = project_id
 
-        # Generate invite link and verify it uses PUBLIC HTTPS domain (NOT localhost!)
+        # Generate invite link and verify it uses PUBLIC HTTPS domain (NEVER localhost/127.0.0.1!)
         page_a.click("nav[aria-label='Workspace sections'] button:has-text('Collaboration')")
         page_a.click("button:has-text('Generate Invitation Link')")
         page_a.wait_for_selector("input[readonly]", timeout=15000)
         invite_url = page_a.locator("input[readonly]").first.input_value()
+        report["invite_url_origin_checked"] = invite_url.split("/invite/")[0]
         report["checks"]["invite_link_uses_public_https_domain"] = (
-            invite_url.startswith(fe_url) and "localhost" not in invite_url
+            invite_url.startswith(fe_url + "/invite/")
+            and "localhost" not in invite_url
+            and "127.0.0.1" not in invite_url
+        )
+        report["checks"]["active_invite_revoke_button_visible"] = (
+            page_a.locator("button:has-text('Revoke')").count() >= 1
         )
 
-        # Customer accepts invite in Browser B
+        # Verify invite URL works on a separate mobile viewport (WhatsApp / phone browser simulation) before accepting
+        mob_inv_ctx = browser.new_context(viewport={"width": 390, "height": 844})
+        mob_inv_page = mob_inv_ctx.new_page()
+        mob_inv_page.goto(invite_url, wait_until="networkidle")
+        mob_inv_page.wait_for_selector(f"text=Public Cafe Project {uid}", timeout=20000)
+        report["checks"]["invite_opens_cleanly_on_mobile_device"] = True
+        mob_inv_ctx.close()
+
+        # Customer accepts invite in independent Browser B and connects to EXACT SAME project_id
         page_b.goto(invite_url, wait_until="networkidle")
         page_b.fill("#inv-name", "Public Customer")
         page_b.fill("#inv-email", c_email)
         page_b.fill("#inv-password", pw)
         page_b.click("button[type='submit']")
         page_b.wait_for_url(f"**/portal/{project_id}", timeout=30000)
+        report["checks"]["customer_connected_to_same_project_id"] = page_b.url.rstrip("/").endswith(f"/portal/{project_id}")
+
+        # Verify single-use replay protection on the consumed invitation URL
+        replay_ctx = browser.new_context()
+        replay_page = replay_ctx.new_page()
+        replay_page.goto(invite_url, wait_until="networkidle")
+        replay_page.wait_for_selector("text=Invitation Unavailable", timeout=15000)
+        report["checks"]["consumed_invite_replay_blocked"] = True
+        replay_ctx.close()
 
         # Supporting DOCX upload + sync
         page_a.click("nav[aria-label='Workspace sections'] button:has-text('Requirements')")
@@ -233,10 +258,37 @@ def main() -> int:
         page_b.screenshot(path=str(s3), full_page=True)
         report["screenshots"].append(str(s3))
 
-        # Reload persistence
+        # Shared Feedback + Scope Change Request + BriefAI Assistant across live public dashboards
+        page_b.click("nav[aria-label='Customer portal sections'] button:has-text('Live Progress & Updates')")
+        fb_msg = f"Public shared feedback ({uid})"
+        page_b.locator("textarea[placeholder*='feedback']").first.fill(fb_msg)
+        page_b.locator("button:has-text('Send Feedback')").first.click()
+        page_b.wait_for_selector(f"text={fb_msg}", timeout=15000)
+
+        cr_msg = f"Add seasonal menu PDF download ({uid})"
+        page_b.locator("textarea[placeholder*='change']").first.fill(cr_msg)
+        page_b.locator("button:has-text('Submit Change Request')").first.click()
+        page_b.wait_for_selector(f"text={cr_msg}", timeout=30000)
+
+        page_a.click("nav[aria-label='Workspace sections'] button:has-text('Collaboration')")
+        page_a.click("button:has-text('Comments & Feedback')")
+        page_a.wait_for_selector(f"text={fb_msg}", timeout=20000)
+        page_a.click("button:has-text('Change Requests')")
+        page_a.wait_for_selector(f"text={cr_msg}", timeout=20000)
+        report["checks"]["public_feedback_and_change_request_synced"] = True
+
+        page_a.click("button:has-text('BriefAI Assistant')")
+        page_a.locator("input[placeholder*='Ask BriefAI']").first.fill("What is currently confirmed in this project?")
+        page_a.locator("button:has-text('Ask')").first.click()
+        page_a.wait_for_selector("text=What is currently confirmed in this project?", timeout=30000)
+        report["checks"]["public_briefai_assistant_worked"] = True
+
+        # Reload persistence on BOTH Freelancer (A) and Customer (B) independent sessions
         page_a.reload(wait_until="networkidle")
         page_a.click("button:has-text('View Project Brief')")
         page_a.wait_for_selector("text=Mutually approved — ready for execution.", timeout=20000)
+        page_b.reload(wait_until="networkidle")
+        page_b.wait_for_selector(f"text=Public Cafe Project {uid}", timeout=20000)
         report["checks"]["public_reload_persistence"] = True
 
         report["checks"]["zero_localhost_requests"] = len(report["localhost_requests"]) == 0

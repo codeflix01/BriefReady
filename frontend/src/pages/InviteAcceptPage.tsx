@@ -6,7 +6,8 @@ import { api } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 
 export function InviteAcceptPage() {
-  const { token } = useParams<{ token: string }>();
+  const { token: rawTokenParam } = useParams<{ token: string }>();
+  const token = rawTokenParam ? rawTokenParam.trim() : undefined;
   const navigate = useNavigate();
   const { setSession } = useAuth();
 
@@ -20,6 +21,8 @@ export function InviteAcceptPage() {
     recipient_email_hint?: string | null;
     recipient_name?: string | null;
     expires_at: string;
+    email_otp_enabled?: boolean;
+    email_otp_required?: boolean;
   } | null>(null);
   const [inspectError, setInspectError] = useState<string | null>(null);
 
@@ -70,9 +73,17 @@ export function InviteAcceptPage() {
         password,
         otp_code: otpCode.trim() || undefined,
       });
-      // Keep invited customer session isolated to this tab so an open Freelancer tab
-      // in the same browser never has its auth token overwritten!
-      setSession(res.auth, { tabOnly: true });
+      // On another device/mobile/WhatsApp browser (no existing session in localStorage), persist the customer session
+      // normally so reloads stay signed in; if testing two tabs in the same browser where a freelancer is already signed in,
+      // isolate this customer session to this tab so the freelancer tab is never overwritten!
+      const hasExistingSharedSession = (() => {
+        try {
+          return Boolean(typeof window !== 'undefined' && window.localStorage?.getItem('briefready_token'));
+        } catch {
+          return false;
+        }
+      })();
+      setSession(res.auth, { tabOnly: hasExistingSharedSession });
       navigate(`/portal/${res.project_id}`);
     } catch (err) {
       setSubmitError(err instanceof Error ? err.message : 'Could not verify invitation.');
@@ -165,30 +176,35 @@ export function InviteAcceptPage() {
                         placeholder="Enter your email"
                         className="flex-1 rounded-xl border border-[#E3E1DC] bg-[#F8F7F2] focus:bg-white px-3.5 py-2.5 text-sm"
                       />
-                      <button
-                        type="button"
-                        disabled={!email.trim()}
-                        onClick={handleRequestOtp}
-                        className="inline-flex items-center gap-1 px-3.5 py-2 rounded-xl border border-[#171717] bg-white hover:bg-[#F8F7F2] text-xs font-bold text-[#171717] disabled:opacity-40 cursor-pointer"
-                        title="Send optional Email OTP when SMTP is configured"
-                      >
-                        <Mail className="w-3.5 h-3.5" />
-                        Send Code
-                      </button>
+                      {(inviteInfo.email_otp_enabled || inviteInfo.email_otp_required) && (
+                        <button
+                          type="button"
+                          disabled={!email.trim()}
+                          onClick={handleRequestOtp}
+                          className="inline-flex items-center gap-1 px-3.5 py-2 rounded-xl border border-[#171717] bg-white hover:bg-[#F8F7F2] text-xs font-bold text-[#171717] disabled:opacity-40 cursor-pointer"
+                          title="Send 6-digit Email OTP verification code"
+                        >
+                          <Mail className="w-3.5 h-3.5" />
+                          Send Code
+                        </button>
+                      )}
                     </div>
                   </div>
 
-                  {otpRequested && (
+                  {(otpRequested || inviteInfo.email_otp_required) && (
                     <div>
                       <label htmlFor="inv-otp" className="block text-xs font-bold text-[#404040] mb-1">
-                        6-Digit Email Verification Code (optional if SMTP unavailable)
+                        {inviteInfo.email_otp_required
+                          ? '6-Digit Email Verification Code (required)'
+                          : '6-Digit Email Verification Code'}
                       </label>
                       <input
                         id="inv-otp"
                         type="text"
+                        required={Boolean(inviteInfo.email_otp_required)}
                         value={otpCode}
                         onChange={(e) => setOtpCode(e.target.value)}
-                        placeholder="Enter 6-digit code if emailed"
+                        placeholder="Enter 6-digit code from your email"
                         className="w-full rounded-xl border border-[#E3E1DC] bg-[#F8F7F2] focus:bg-white px-3.5 py-2.5 text-sm font-mono"
                       />
                     </div>

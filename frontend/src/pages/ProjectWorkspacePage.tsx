@@ -428,8 +428,17 @@ export function ProjectWorkspacePage() {
         recipient_email: inviteEmail || undefined,
         recipient_name: inviteName || undefined,
       });
-      const localUrl = inv.token ? `${window.location.origin}/invite/${inv.token}` : inv.invite_url || '';
-      setLatestInviteUrl(localUrl);
+      const currentOrigin = typeof window !== 'undefined' ? window.location.origin.replace(/\/+$/, '') : '';
+      let resolvedUrl = inv.token && currentOrigin ? `${currentOrigin}/invite/${inv.token}` : inv.invite_url || '';
+      if (
+        resolvedUrl &&
+        currentOrigin &&
+        !/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(currentOrigin) &&
+        /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//i.test(resolvedUrl)
+      ) {
+        resolvedUrl = resolvedUrl.replace(/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?/i, currentOrigin);
+      }
+      setLatestInviteUrl(resolvedUrl);
       await loadAll();
       setCollabFeedback({ kind: 'success', message: 'One-time customer invitation link created.' });
     } catch (err) {
@@ -1874,7 +1883,23 @@ export function ProjectWorkspacePage() {
                         <button
                           type="button"
                           onClick={async () => {
-                            await navigator.clipboard.writeText(latestInviteUrl);
+                            try {
+                              if (navigator.clipboard?.writeText) {
+                                await navigator.clipboard.writeText(latestInviteUrl);
+                              } else {
+                                throw new Error('Clipboard API unavailable');
+                              }
+                            } catch {
+                              const tmp = document.createElement('textarea');
+                              tmp.value = latestInviteUrl;
+                              tmp.style.position = 'fixed';
+                              tmp.style.opacity = '0';
+                              document.body.appendChild(tmp);
+                              tmp.focus();
+                              tmp.select();
+                              document.execCommand('copy');
+                              document.body.removeChild(tmp);
+                            }
                             setCopiedInvite(true);
                             setTimeout(() => setCopiedInvite(false), 2000);
                           }}
@@ -1900,7 +1925,7 @@ export function ProjectWorkspacePage() {
                             <div className="font-bold text-[#171717]">{inv.recipient_email || inv.recipient_name || 'Open project invite'}</div>
                             <div className="text-[#646464]">Status: {inv.status}</div>
                           </div>
-                          {inv.status === 'pending' && (
+                          {(inv.status === 'active' || inv.status === 'pending') && (
                             <button
                               type="button"
                               disabled={busyAction === `revoke:${inv.id}`}

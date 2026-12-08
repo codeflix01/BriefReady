@@ -9,9 +9,11 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 import os
+import re
 import secrets
 import smtplib
 from email.message import EmailMessage
+from urllib.parse import urlparse
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy.orm import Session
@@ -45,6 +47,62 @@ router = APIRouter(prefix="/api", tags=["Invitations (BriefSync)"])
 
 def _normalize_dt(dt: datetime) -> datetime:
     return dt if dt.tzinfo is not None else dt.replace(tzinfo=timezone.utc)
+
+
+def _is_smtp_ready() -> bool:
+    return bool(
+        os.getenv("SMTP_HOST", "").strip()
+        and os.getenv("SMTP_FROM", os.getenv("SMTP_USER", "")).strip()
+    )
+
+
+def _is_email_otp_required(settings) -> bool:
+    return (
+        (settings.app_env.lower() == "production" and _is_smtp_ready())
+        or os.getenv("REQUIRE_EMAIL_OTP", "").lower() in {"1", "true", "yes"}
+    )
+
+
+def _extract_valid_origin(raw_url: str | None) -> str | None:
+    if not raw_url:
+        return None
+    parsed = urlparse(raw_url.strip())
+    if parsed.scheme.lower() not in {"http", "https"} or not parsed.hostname:
+        return None
+    if parsed.username or parsed.password:
+        return None
+    port_part = f":{parsed.port}" if parsed.port else ""
+    return f"{parsed.scheme.lower()}://{parsed.hostname.lower()}{port_part}"
+
+
+def _resolve_public_frontend_base(request: Request, settings) -> str:
+    """Resolve the deployed public frontend origin for customer invitation links.
+
+    Guarantees newly generated invitation URLs use the deployed public HTTPS frontend
+    domain rather than localhost/127.0.0.1 whenever called from a hosted frontend or
+    when FRONTEND_URL is configured.
+    """
+    configured = (settings.frontend_url or "").strip().rstrip("/")
+    configured_is_loopback = settings.is_loopback_url(configured)
+
+    req_origin = _extract_valid_origin(request.headers.get("origin")) or _extract_valid_origin(
+        request.headers.get("referer")
+    )
+    if req_origin:
+        origin_is_loopback = settings.is_loopback_url(req_origin)
+        allowed_origins = set(settings.cors_origin_list)
+        regex_pattern = settings.dev_cors_origin_regex
+        regex_allowed = bool(regex_pattern and re.match(regex_pattern, req_origin))
+        # Prefer the exact validated Origin if it is allowed by CORS (e.g., custom domain or Vercel URL)
+        # OR if FRONTEND_URL was still left on localhost while the caller is on a public HTTPS origin.
+        if (req_origin in allowed_origins or regex_allowed) and (not origin_is_loopback or configured_is_loopback):
+            return req_origin
+        if configured_is_loopback and req_origin.startswith("https://") and not origin_is_loopback:
+            return req_origin
+
+    if configured:
+        return configured
+    return "http://localhost:5173"
 
 
 @router.get("/projects/{project_id}/invitations")
@@ -125,7 +183,7 @@ def create_invitation(
     db.commit()
     db.refresh(inv)
 
-    base_frontend = settings.frontend_url.rstrip("/")
+    base_frontend = _resolve_public_frontend_base(request, settings)
     invite_url = f"{base_frontend}/invite/{raw_token}"
 
     return {
@@ -172,6 +230,8 @@ def inspect_invitation(raw_token: str, db: Session = Depends(get_db)):
 
     project = db.query(Project).filter(Project.id == inv.project_id).first()
     freelancer = db.query(User).filter(User.id == inv.created_by_id).first()
+    settings = get_settings()
+    smtp_ready = _is_smtp_ready()
     return {
         "valid": True,
         "project_id": project.id if project else inv.project_id,
@@ -186,6 +246,8 @@ def inspect_invitation(raw_token: str, db: Session = Depends(get_db)):
         ),
         "recipient_name": inv.recipient_name,
         "expires_at": inv.expires_at.isoformat(),
+        "email_otp_enabled": smtp_ready,
+        "email_otp_required": _is_email_otp_required(settings),
     }
 
 
@@ -297,11 +359,7 @@ def accept_invitation(
 
     # Verify Email OTP if submitted (enforces max 5 attempts + 10-minute expiry)
     # V5 Security (Section 15): In production with SMTP configured (or REQUIRE_EMAIL_OTP=true), NEVER allow silent OTP bypass!
-    smtp_ready = bool(os.getenv("SMTP_HOST", "").strip() and os.getenv("SMTP_FROM", os.getenv("SMTP_USER", "")).strip())
-    require_otp = (
-        (get_settings().app_env == "production" and smtp_ready)
-        or os.getenv("REQUIRE_EMAIL_OTP", "").lower() in {"1", "true", "yes"}
-    )
+    require_otp = _is_email_otp_required(get_settings())
     email_ownership_verified = False
     if require_otp and not (payload.otp_code or "").strip():
         raise HTTPException(
@@ -395,12 +453,13 @@ def accept_invitation(
         ip_address=client_ip,
     )
     settings = get_settings()
+    is_prod = settings.app_env.lower() == "production"
     response.set_cookie(
         key="briefready_session",
         value=token,
         httponly=True,
-        samesite="lax",
-        secure=(settings.app_env == "production"),
+        samesite="none" if is_prod else "lax",
+        secure=is_prod,
         max_age=settings.session_expire_hours * 3600,
     )
     event_bus.publish(inv.project_id, "customer_joined", {"customer_name": user.full_name})

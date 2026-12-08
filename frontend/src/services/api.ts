@@ -160,8 +160,12 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
       throw new Error('No internet or local network connection detected. Check your connection and retry.');
     }
+    const isLocalHost =
+      typeof window !== 'undefined' && ['localhost', '127.0.0.1'].includes(window.location.hostname);
     throw new Error(
-      'Cannot reach the BriefReady backend server (http://127.0.0.1:8000). Ensure the backend is running and try again.'
+      isLocalHost
+        ? 'Cannot reach the BriefReady backend server (http://127.0.0.1:8000). Ensure the backend is running and try again.'
+        : 'Cannot reach the BriefReady backend service right now. If the hosted server was asleep, wait 15–30 seconds and retry.'
     );
   }
 
@@ -286,6 +290,8 @@ export const api = {
       recipient_email_hint?: string | null;
       recipient_name?: string | null;
       expires_at: string;
+      email_otp_enabled?: boolean;
+      email_otp_required?: boolean;
     }>(`/api/invitations/${token}`),
   requestInvitationOtp: (token: string, email: string) =>
     request<{ ok: boolean; email_delivery_mode: string; expires_in_minutes: number; message: string }>(
