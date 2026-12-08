@@ -55,6 +55,7 @@ def _extract_json_block(text: str) -> Optional[dict[str, Any]]:
 class UnifiedLLMProvider:
     def __init__(self) -> None:
         self._resolved_gemini_model: Optional[str] = None
+        self._gemini_candidates: list[str] = []
         self._failed_gemini_models: set[str] = set()
 
     @property
@@ -107,15 +108,16 @@ class UnifiedLLMProvider:
 
                 if candidates:
                     candidates.sort(key=_rank)
+                    self._gemini_candidates = candidates
                     self._resolved_gemini_model = candidates[0]
                     return self._resolved_gemini_model
         except Exception:
             pass
-        fallback_list = ["gemini-flash-latest", "gemini-2.5-flash-lite", "gemini-2.0-flash"]
-        for fb in fallback_list:
-            if fb not in self._failed_gemini_models:
-                self._resolved_gemini_model = fb
-                return fb
+        fallback_list = ["gemini-2.5-flash-lite", "gemini-flash-latest", "gemini-2.0-flash", "gemini-2.0-flash-lite"]
+        self._gemini_candidates = [fb for fb in fallback_list if fb not in self._failed_gemini_models]
+        for fb in self._gemini_candidates:
+            self._resolved_gemini_model = fb
+            return fb
         return configured or "gemini-flash-latest"
 
     def _resolve_provider_order(self) -> list[str]:
@@ -249,13 +251,28 @@ class UnifiedLLMProvider:
                 async with httpx.AsyncClient(timeout=timeout) as client:
                     url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
                     resp = await client.post(url, params={"key": api_key}, json=payload)
-                    # Self-heal retired/renamed Gemini model IDs (HTTP 404) automatically via /v1beta/models discovery
-                    if resp.status_code == 404:
-                        self._failed_gemini_models.add(model)
-                        self._resolved_gemini_model = None
-                        model = await self.resolve_gemini_model(api_key, force_discover=True)
-                        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
-                        resp = await client.post(url, params={"key": api_key}, json=payload)
+                    # Self-heal retired/renamed (404) or per-model free-tier quota-limited (429) Gemini models automatically!
+                    if resp.status_code in {404, 429}:
+                        if resp.status_code == 404:
+                            self._failed_gemini_models.add(model)
+                        if not self._gemini_candidates:
+                            await self.resolve_gemini_model(api_key, force_discover=True)
+                        for alt in list(self._gemini_candidates):
+                            if alt == model or alt in self._failed_gemini_models:
+                                continue
+                            alt_url = f"https://generativelanguage.googleapis.com/v1beta/models/{alt}:generateContent"
+                            alt_resp = await client.post(alt_url, params={"key": api_key}, json=payload)
+                            if alt_resp.status_code == 404:
+                                self._failed_gemini_models.add(alt)
+                                continue
+                            if alt_resp.status_code < 400:
+                                model = alt
+                                resp = alt_resp
+                                break
+                            if alt_resp.status_code != 429:
+                                model = alt
+                                resp = alt_resp
+                                break
                     # Retry without responseMimeType if a specific model rejects JSON mime mode with 400
                     if resp.status_code == 400 and expect_json and "responseMimeType" in payload.get("generationConfig", {}):
                         retry_payload = {
@@ -263,7 +280,11 @@ class UnifiedLLMProvider:
                             "contents": payload["contents"],
                             "generationConfig": {"temperature": temperature},
                         }
-                        resp_retry = await client.post(url, params={"key": api_key}, json=retry_payload)
+                        resp_retry = await client.post(
+                            f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+                            params={"key": api_key},
+                            json=retry_payload,
+                        )
                         if resp_retry.status_code < 400:
                             resp = resp_retry
                 elapsed = int((time.perf_counter() - t0) * 1000)
