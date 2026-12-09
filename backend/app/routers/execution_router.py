@@ -177,6 +177,12 @@ async def generate_project_plan(
 
     log_audit(db, "ai_plan_generated", "project", project.id, project_id=project.id, user_id=current_user.id, details={"tasks": len(created_tasks)})
     db.commit()
+    try:
+        from app.ai.agents.briefdna_engine import sync_project_graph
+        sync_project_graph(db, project.id)
+        db.commit()
+    except Exception:
+        db.rollback()
 
     event_bus.publish(project.id, "plan_generated", {"tasks_count": len(created_tasks)})
     return {

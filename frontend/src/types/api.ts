@@ -571,3 +571,324 @@ export interface AlignAIState {
   latest_alignment_run: AlignAIRun | null;
   historical_runs_count?: number;
 }
+
+// ---------------------------------------------------------------------------
+// V7: BriefDNA (Living Project Knowledge Graph & GraphRAG)
+// ---------------------------------------------------------------------------
+export interface BriefDNANode {
+  id: string;
+  canonical_key: string;
+  node_type: string;
+  label: string;
+  summary: string;
+  status: string;
+  visibility: string;
+  entity_ref_type?: string | null;
+  entity_ref_id?: string | null;
+  verification_state?: string;
+  metadata: Record<string, unknown>;
+}
+
+export interface BriefDNAEdge {
+  id: string;
+  source_node_id: string;
+  target_node_id: string;
+  relation_type: string;
+  weight: number;
+  verification_state?: string;
+  provenance?: string;
+  evidence_quote?: string | null;
+  metadata: Record<string, unknown>;
+}
+
+export interface CrossDocumentConflictItem {
+  id: string;
+  project_id: string;
+  original_requirement_id?: string | null;
+  original_source_id?: string | null;
+  new_source_id?: string | null;
+  conflict_type: string;
+  severity: 'high' | 'medium' | 'low';
+  original_quote?: string | null;
+  new_quote?: string | null;
+  explanation: string;
+  nli_label?: string | null;
+  nli_confidence?: number | null;
+  affected_deliverables: string[];
+  resolution_options: string[];
+  status: string;
+  resolution_note?: string | null;
+  created_at?: string | null;
+}
+
+export interface BriefDNAGraph {
+  project_id: string;
+  viewer_role: string;
+  stats: {
+    total_nodes: number;
+    total_edges: number;
+    open_conflicts: number;
+    type_counts: Record<string, number>;
+  };
+  nodes: BriefDNANode[];
+  edges: BriefDNAEdge[];
+  conflicts: CrossDocumentConflictItem[];
+}
+
+export interface BriefDNATraceStep {
+  depth?: number;
+  from?: string;
+  from_node_id?: string;
+  from_label?: string;
+  relation?: string;
+  edge_type?: string;
+  to?: string;
+  to_node_id?: string;
+  to_label?: string;
+}
+
+export interface BriefDNAQueryResponse {
+  answer: string;
+  provider_used: string;
+  model_used: string;
+  processing_mode: string;
+  used_fallback: boolean;
+  retrieval: {
+    seed_nodes: Array<{ id: string; node_type: string; label: string; score: number }>;
+    traversed_nodes: Array<{ id: string; node_type: string; label: string; summary: string; depth: number; via_relations: string[] }>;
+    traversed_edges: Array<{ source_node_id: string; target_node_id: string; relation_type: string }>;
+    graph_trace: BriefDNATraceStep[];
+  };
+}
+
+export interface RequirementEvolutionResponse {
+  requirement: {
+    id: string;
+    req_code: string;
+    title: string;
+    description: string;
+    status: string;
+    requirement_type: string;
+    semantic_support: string;
+    human_corrected: boolean;
+  };
+  timeline: Array<{
+    stage: string;
+    timestamp?: string | null;
+    label: string;
+    detail: string;
+  }>;
+  connected_edges: Array<{
+    relation_type: string;
+    direction: string;
+    node_id: string;
+    node_type: string;
+    node_label: string;
+    node_status: string;
+  }>;
+}
+
+// ---------------------------------------------------------------------------
+// V7: Scope Simulator (What-If Impact Engine + Deterministic CPM)
+// ---------------------------------------------------------------------------
+export interface CpmTaskRow {
+  task_key: string;
+  title: string;
+  change_tag: string;
+  milestone_id?: string | null;
+  requirement_id?: string | null;
+  depends_on: string[];
+  effort_hours?: string | null;
+  duration_days: string;
+  extra_cost: string;
+  earliest_start: string;
+  earliest_finish: string;
+  latest_start: string;
+  latest_finish: string;
+  slack_days: string;
+  is_critical: boolean;
+}
+
+export interface CpmScheduleResult {
+  cycle_detected: boolean;
+  cyclic_tasks: string[];
+  active_task_count: number;
+  total_effort_hours: string;
+  project_working_days: string;
+  project_calendar_days: string;
+  labor_cost?: string | null;
+  additional_expenses: string;
+  total_estimated_cost?: string | null;
+  baseline_budget?: string | null;
+  critical_path: string[];
+  directly_affected_tasks: string[];
+  downstream_affected_tasks: string[];
+  upstream_dependencies: string[];
+  missing_estimates?: string[];
+  missing_estimate_warnings?: string[];
+  tasks: CpmTaskRow[];
+}
+
+export interface ScopeSimulationCalculation {
+  cycle_detected?: boolean;
+  cyclic_tasks?: string[];
+  baseline: CpmScheduleResult;
+  proposed: CpmScheduleResult;
+  delta_effort_hours: string;
+  delta_working_days: string;
+  delta_calendar_days: string;
+  delta_cost?: string | null;
+  revised_estimated_budget?: string | null;
+  critical_path_changed: boolean;
+  missing_estimates_warnings?: string[];
+}
+
+export interface ScopeSimulationItem {
+  id: string;
+  project_id: string;
+  title: string;
+  change_prompt: string;
+  created_by_role: string;
+  status: string;
+  is_stale: boolean;
+  stale_reason?: string | null;
+  hourly_rate?: string | null;
+  baseline_budget?: string | null;
+  hours_per_day: string;
+  working_days_per_week: number;
+  assumptions: string[];
+  calculation: ScopeSimulationCalculation;
+  impact_explanation: string;
+  explanation_mode?: string;
+  resulting_change_request_id?: string | null;
+  overrides: Array<{
+    id: string;
+    operation: string;
+    target_task_id?: string | null;
+    task_key: string;
+    title: string;
+    effort_hours?: string | null;
+    duration_days?: string | null;
+    extra_cost: string;
+    depends_on_keys: string[];
+    notes: string;
+  }>;
+  created_at?: string | null;
+}
+
+export interface ScopeSimulationComparison {
+  project_id: string;
+  scenarios: Array<{
+    id: string;
+    title: string;
+    status: string;
+    is_stale: boolean;
+    delta_effort_hours?: string | null;
+    delta_working_days?: string | null;
+    delta_calendar_days?: string | null;
+    delta_cost?: string | null;
+    revised_estimated_budget?: string | null;
+    critical_path_changed?: boolean;
+    cycle_detected?: boolean;
+  }>;
+}
+
+// ---------------------------------------------------------------------------
+// V7: DoneProof (Delivery Verification & Explicit Human Final Acceptance)
+// ---------------------------------------------------------------------------
+export interface AcceptanceCriterionItem {
+  id: string;
+  criterion_code: string;
+  requirement_id?: string | null;
+  brief_version_id?: string | null;
+  title: string;
+  expected_behavior: string;
+  category: string;
+  verification_method: string;
+  required_evidence: string;
+  is_approved_baseline: boolean;
+  is_proposal: boolean;
+  created_at?: string | null;
+}
+
+export interface DeliveryEvidenceItem {
+  id: string;
+  evidence_type: string;
+  title: string;
+  filename?: string | null;
+  source_url?: string | null;
+  content_text: string;
+  content_hash: string;
+  size_bytes: number;
+  uploaded_by_role: string;
+  processing_status: string;
+  extraction_warnings: string[];
+  linked_requirement_ids: string[];
+  linked_criterion_ids: string[];
+  created_at?: string | null;
+}
+
+export interface VerificationResultItem {
+  id: string;
+  criterion_id: string;
+  criterion_code: string;
+  criterion_title: string;
+  requirement_id?: string | null;
+  status: string;
+  verification_method: string;
+  supporting_evidence_ids: string[];
+  observed_result: string;
+  expected_condition: string;
+  explanation: string;
+  limitations?: string | null;
+  corrective_action?: string | null;
+  browser_checks: Array<Record<string, unknown>>;
+  nli_label?: string | null;
+  nli_confidence?: number | null;
+}
+
+export interface VerificationRunItem {
+  id: string;
+  target_url?: string | null;
+  status: string;
+  browser_engine_used: string;
+  duration_ms: number;
+  summary: Record<string, number>;
+  limitations: string[];
+  results: VerificationResultItem[];
+  created_at?: string | null;
+}
+
+export interface ProjectAcceptanceItem {
+  id: string;
+  decision: string;
+  accepted_by_name: string;
+  accepted_by_role: string;
+  notes?: string | null;
+  unverified_acknowledged?: boolean;
+  verification_run_id?: string | null;
+  created_at?: string | null;
+}
+
+export interface DoneProofState {
+  project_id: string;
+  viewer_role: string;
+  browser_runtime: {
+    playwright_installed: boolean;
+    chromium_available: boolean;
+    engine: string;
+    reason?: string | null;
+  };
+  criteria: AcceptanceCriterionItem[];
+  evidence: DeliveryEvidenceItem[];
+  latest_run: VerificationRunItem | null;
+  run_history: Array<{
+    id: string;
+    target_url?: string | null;
+    browser_engine_used: string;
+    summary: Record<string, number>;
+    duration_ms: number;
+    created_at?: string | null;
+  }>;
+  acceptances: ProjectAcceptanceItem[];
+}

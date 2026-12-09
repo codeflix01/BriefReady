@@ -296,6 +296,12 @@ def approve_brief(
     )
     db.commit()
     db.refresh(bv)
+    try:
+        from app.ai.agents.briefdna_engine import sync_project_graph
+        sync_project_graph(db, project.id)
+        db.commit()
+    except Exception:
+        db.rollback()
     event_bus.publish(project.id, "brief_approved", {"version": bv.version_number, "status": bv.status, "by_role": member.role})
     return {
         **serialize_brief(bv),

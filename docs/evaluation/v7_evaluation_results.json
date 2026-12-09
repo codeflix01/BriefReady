@@ -1,0 +1,144 @@
+{
+  "generated_at": "2026-12-09T19:17:40.663176+00:00",
+  "version": "7.0.0",
+  "neural_stack": {
+    "embedding_model": "BAAI/bge-small-en-v1.5 (ONNX)",
+    "embedding_is_neural": true,
+    "nli_model": "cross-encoder/nli-deberta-v3-xsmall (INT8 ONNX)",
+    "nli_is_neural": true
+  },
+  "cpm_benchmark": {
+    "total_cases": 5,
+    "passed_cases": 5,
+    "accuracy_pct": 100.0,
+    "cases": [
+      {
+        "case": "serial_chain_decimal_cost",
+        "passed": true,
+        "ms": 0.25
+      },
+      {
+        "case": "parallel_slack_zero_deadline_delta",
+        "passed": true,
+        "ms": 0.18
+      },
+      {
+        "case": "critical_path_shift",
+        "passed": true,
+        "ms": 0.09
+      },
+      {
+        "case": "cycle_detection",
+        "passed": true,
+        "ms": 0.03
+      },
+      {
+        "case": "missing_estimate_honesty",
+        "passed": true,
+        "ms": 0.07
+      }
+    ]
+  },
+  "graphrag_and_doneproof": {
+    "graphrag_vs_flat_rag": {
+      "queries_evaluated": 4,
+      "v6_flat_rag_avg_hits": 2.0,
+      "v7_graphrag_avg_nodes": 14.0,
+      "v7_graphrag_avg_edges": 15.75,
+      "v7_queries_with_inspectable_trace": 4,
+      "details": [
+        {
+          "query": "Which sources and requirements conflict on online payments and budget?",
+          "v6_flat_rag_hits": 2,
+          "v6_flat_rag_entity_types": [
+            "requirement",
+            "source_chunk"
+          ],
+          "v6_flat_rag_ms": 9.14,
+          "v7_graphrag_nodes": 14,
+          "v7_graphrag_edges": 16,
+          "v7_graphrag_entity_types": [
+            "conflict",
+            "deliverable",
+            "requirement",
+            "source_document",
+            "source_quote"
+          ],
+          "v7_graphrag_trace_hops": 16,
+          "v7_graphrag_ms": 819.21
+        },
+        {
+          "query": "Which execution tasks trace back to the portfolio requirements?",
+          "v6_flat_rag_hits": 2,
+          "v6_flat_rag_entity_types": [
+            "brief",
+            "task"
+          ],
+          "v6_flat_rag_ms": 8.09,
+          "v7_graphrag_nodes": 14,
+          "v7_graphrag_edges": 16,
+          "v7_graphrag_entity_types": [
+            "conflict",
+            "deliverable",
+            "milestone",
+            "question",
+            "requirement",
+            "source_quote",
+            "task"
+          ],
+          "v7_graphrag_trace_hops": 16,
+          "v7_graphrag_ms": 5.44
+        },
+        {
+          "query": "What is explicitly excluded from scope and which follow-up contradicts it?",
+          "v6_flat_rag_hits": 2,
+          "v6_flat_rag_entity_types": [
+            "brief",
+            "requirement"
+          ],
+          "v6_flat_rag_ms": 9.04,
+          "v7_graphrag_nodes": 14,
+          "v7_graphrag_edges": 18,
+          "v7_graphrag_entity_types": [
+            "conflict",
+            "deliverable",
+            "requirement",
+            "source_document",
+            "source_quote"
+          ],
+          "v7_graphrag_trace_hops": 18,
+          "v7_graphrag_ms": 4.01
+        },
+        {
+          "query": "Which brief version governs the current execution plan?",
+          "v6_flat_rag_hits": 2,
+          "v6_flat_rag_entity_types": [
+            "task"
+          ],
+          "v6_flat_rag_ms": 7.22,
+          "v7_graphrag_nodes": 14,
+          "v7_graphrag_edges": 13,
+          "v7_graphrag_entity_types": [
+            "brief_version",
+            "milestone",
+            "requirement",
+            "source_quote",
+            "task"
+          ],
+          "v7_graphrag_trace_hops": 13,
+          "v7_graphrag_ms": 3.95
+        }
+      ]
+    },
+    "doneproof_audit": {
+      "browser_engine_used": "playwright_chromium",
+      "subjective_status_broken": "human_review_required",
+      "subjective_status_fixed": "human_review_required",
+      "responsive_status_broken": "failed",
+      "responsive_status_fixed": "verified",
+      "false_acceptances": 0,
+      "false_rejections": 0
+    }
+  },
+  "process_rss_mb": 509.5
+}

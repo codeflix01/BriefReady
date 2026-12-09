@@ -24,6 +24,9 @@ import { AlignAIPanel } from '../components/AlignAIPanel';
 import { ProjectJourneyBar } from '../components/ProjectJourneyBar';
 import { StatusBadge } from '../components/StatusBadge';
 import { SupportingMaterialsPanel } from '../components/SupportingMaterialsPanel';
+import { BriefDNAPanel } from '../components/BriefDNAPanel';
+import { ScopeSimulatorPanel } from '../components/ScopeSimulatorPanel';
+import { DoneProofPanel } from '../components/DoneProofPanel';
 import { api } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import {
@@ -1030,6 +1033,17 @@ export function CustomerPortalPage() {
                 <AlignAIPanel projectId={id} onUpdated={() => void loadPortal()} />
               </section>
             )}
+
+            {/* BriefDNA Living Project Knowledge Graph (Customer Authorized View) */}
+            {id && (
+              <section id="portal-briefdna">
+                <BriefDNAPanel
+                  projectId={id}
+                  viewerRole="customer"
+                  onGraphUpdated={() => void loadPortal(true)}
+                />
+              </section>
+            )}
           </div>
         )}
 
@@ -1216,6 +1230,18 @@ export function CustomerPortalPage() {
                 </div>
               </div>
             </div>
+
+            {/* Scope Simulator (Customer What-If Impact Sandbox) */}
+            {id && (
+              <section id="portal-simulator">
+                <ScopeSimulatorPanel
+                  projectId={id}
+                  viewerRole="customer"
+                  tasks={tasks}
+                  onSubmittedForApproval={() => void loadPortal()}
+                />
+              </section>
+            )}
           </div>
         )}
 
@@ -1388,6 +1414,17 @@ export function CustomerPortalPage() {
                 </form>
               </div>
             </div>
+
+            {/* DoneProof Delivery Verification & Explicit Customer Final Acceptance */}
+            {id && (
+              <section id="portal-doneproof">
+                <DoneProofPanel
+                  projectId={id}
+                  viewerRole="customer"
+                  onAcceptanceUpdated={() => void loadPortal()}
+                />
+              </section>
+            )}
           </div>
         )}
       </main>

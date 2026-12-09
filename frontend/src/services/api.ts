@@ -1,25 +1,35 @@
 import type {
+  AcceptanceCriterionItem,
   AlignAIResolution,
   AlignAIRun,
   AlignAIState,
   AnalysisResult,
   AuthResponse,
+  BriefDNAGraph,
+  BriefDNAQueryResponse,
   BriefVersionItem,
   CategoryOption,
   ChangeRequestItem,
   CommentItem,
   DashboardOverview,
+  DeliveryEvidenceItem,
+  DoneProofState,
   ExtractedSourcePreview,
   InvitationItem,
   MilestoneItem,
   NotificationItem,
   ProgressSummary,
+  ProjectAcceptanceItem,
   ProjectDetail,
   ProjectSummary,
+  RequirementEvolutionResponse,
   RequirementItem,
+  ScopeSimulationComparison,
+  ScopeSimulationItem,
   SourceDoc,
   TaskItem,
   User,
+  VerificationRunItem,
 } from '../types/api';
 
 function resolveApiBase(): string {
@@ -404,5 +414,144 @@ export const api = {
     }>(`/api/projects/${projectId}/alignai/resolutions/${resolutionId}/approve`, {
       method: 'POST',
       body: JSON.stringify({ approve }),
+    }),
+
+  // V7 BriefDNA (Living Project Knowledge Graph & GraphRAG)
+  getBriefDNA: (projectId: string) => request<BriefDNAGraph>(`/api/projects/${projectId}/briefdna`),
+  syncBriefDNA: (projectId: string) =>
+    request<{ ok: boolean; nodes_count: number; edges_count: number; new_conflicts_detected: number }>(
+      `/api/projects/${projectId}/briefdna/sync`,
+      { method: 'POST' }
+    ),
+  queryBriefDNA: (projectId: string, query: string, max_depth = 2) =>
+    request<BriefDNAQueryResponse>(`/api/projects/${projectId}/briefdna/query`, {
+      method: 'POST',
+      body: JSON.stringify({ query, max_depth }),
+    }),
+  getRequirementEvolution: (projectId: string, reqId: string) =>
+    request<RequirementEvolutionResponse>(`/api/projects/${projectId}/briefdna/requirements/${reqId}/evolution`),
+  resolveBriefDNAConflict: (
+    projectId: string,
+    conflictId: string,
+    resolution: 'resolved_keep_original' | 'resolved_accept_new' | 'resolved_merged' | 'dismissed',
+    note = ''
+  ) =>
+    request<{ id: string; status: string }>(
+      `/api/projects/${projectId}/briefdna/conflicts/${conflictId}/resolve`,
+      { method: 'POST', body: JSON.stringify({ resolution, note }) }
+    ),
+
+  // V7 Scope Simulator (What-If Impact Engine + Deterministic CPM)
+  listSimulations: (projectId: string) =>
+    request<ScopeSimulationItem[]>(`/api/projects/${projectId}/simulations`),
+  createSimulation: (
+    projectId: string,
+    payload: {
+      title?: string;
+      change_prompt: string;
+      hours_per_day?: string;
+      hourly_rate?: string | null;
+      baseline_budget?: string | null;
+      working_days_per_week?: number;
+      assumptions?: string[];
+      task_overrides?: Array<{
+        operation: 'add' | 'modify' | 'remove';
+        target_task_id?: string | null;
+        task_key: string;
+        title: string;
+        effort_hours?: string | null;
+        duration_days?: string | null;
+        extra_cost?: string;
+        depends_on_keys?: string[];
+      }>;
+    }
+  ) =>
+    request<ScopeSimulationItem>(`/api/projects/${projectId}/simulations`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  updateSimulation: (
+    projectId: string,
+    simId: string,
+    payload: {
+      title?: string;
+      hours_per_day?: string;
+      hourly_rate?: string | null;
+      baseline_budget?: string | null;
+      working_days_per_week?: number;
+      assumptions?: string[];
+    }
+  ) =>
+    request<ScopeSimulationItem>(`/api/projects/${projectId}/simulations/${simId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+  compareSimulations: (projectId: string, simulation_ids: string[]) =>
+    request<ScopeSimulationComparison>(`/api/projects/${projectId}/simulations/compare`, {
+      method: 'POST',
+      body: JSON.stringify({ simulation_ids }),
+    }),
+  submitSimulationForApproval: (projectId: string, simId: string) =>
+    request<{ ok: boolean; simulation_id: string; change_request_id: string; status: string }>(
+      `/api/projects/${projectId}/simulations/${simId}/submit-for-approval`,
+      { method: 'POST' }
+    ),
+  deleteSimulation: (projectId: string, simId: string) =>
+    request<{ ok: boolean; id: string; status: string }>(`/api/projects/${projectId}/simulations/${simId}`, {
+      method: 'DELETE',
+    }),
+
+  // V7 DoneProof (Delivery Verification & Final Acceptance)
+  getDoneProof: (projectId: string) => request<DoneProofState>(`/api/projects/${projectId}/doneproof`),
+  regenerateDoneProofCriteria: (projectId: string) =>
+    request<{ ok: boolean; count: number; criteria: AcceptanceCriterionItem[] }>(
+      `/api/projects/${projectId}/doneproof/criteria/generate`,
+      { method: 'POST' }
+    ),
+  addDoneProofCriterion: (
+    projectId: string,
+    payload: {
+      title: string;
+      expected_behavior: string;
+      category?: string;
+      verification_method?: string;
+      required_evidence?: string;
+      is_proposal?: boolean;
+    }
+  ) =>
+    request<AcceptanceCriterionItem>(`/api/projects/${projectId}/doneproof/criteria`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  uploadDeliveryEvidence: (projectId: string, form: FormData) =>
+    request<DeliveryEvidenceItem>(`/api/projects/${projectId}/doneproof/evidence`, {
+      method: 'POST',
+      body: form,
+    }),
+  deleteDeliveryEvidence: (projectId: string, evidenceId: string) =>
+    request<{ ok: boolean; deleted_id: string }>(`/api/projects/${projectId}/doneproof/evidence/${evidenceId}`, {
+      method: 'DELETE',
+    }),
+  runDoneProofVerification: (projectId: string, target_url?: string) =>
+    request<VerificationRunItem>(`/api/projects/${projectId}/doneproof/verify`, {
+      method: 'POST',
+      body: JSON.stringify({ target_url: target_url || null }),
+    }),
+  getDoneProofReport: (projectId: string) =>
+    request<{ project_id: string; project_title: string; markdown_report: string }>(
+      `/api/projects/${projectId}/doneproof/report`
+    ),
+  submitFinalAcceptance: (
+    projectId: string,
+    payload: {
+      decision: 'accepted' | 'revisions_requested';
+      notes?: string;
+      unverified_acknowledged?: boolean;
+      verification_run_id?: string | null;
+    }
+  ) =>
+    request<ProjectAcceptanceItem>(`/api/projects/${projectId}/doneproof/accept`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
     }),
 };

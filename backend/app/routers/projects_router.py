@@ -541,7 +541,35 @@ async def add_source(
     )
     db.commit()
     db.refresh(doc)
-    event_bus.publish(project.id, "source_added", {"source_id": doc.id, "source_code": doc.source_code})
+    detected_cross_conflicts: list[dict[str, Any]] = []
+    try:
+        from app.ai.agents.briefdna_engine import detect_cross_document_conflicts, sync_project_graph
+        new_conflicts = detect_cross_document_conflicts(db, project.id, new_source=doc)
+        sync_project_graph(db, project.id)
+        db.commit()
+        detected_cross_conflicts = [
+            {
+                "id": c.id,
+                "conflict_type": c.conflict_type,
+                "severity": c.severity,
+                "explanation": c.explanation,
+                "old_quote": c.old_quote,
+                "new_quote": c.new_quote,
+                "status": c.status,
+            }
+            for c in new_conflicts
+        ]
+    except Exception:
+        db.rollback()
+    event_bus.publish(
+        project.id,
+        "source_added",
+        {
+            "source_id": doc.id,
+            "source_code": doc.source_code,
+            "cross_document_conflicts": len(detected_cross_conflicts),
+        },
+    )
     return {
         "id": doc.id,
         "source_code": doc.source_code,
@@ -558,6 +586,7 @@ async def add_source(
         "vision_model_used": extracted.vision_model_used,
         "audio_timestamps": extracted.audio_timestamps,
         "source_url": extracted.source_url,
+        "cross_document_conflicts": detected_cross_conflicts,
         "created_at": doc.created_at.isoformat(),
     }
 
@@ -610,6 +639,12 @@ def delete_source(
         details={"source_code": removed_code, "title": removed_title},
     )
     db.commit()
+    try:
+        from app.ai.agents.briefdna_engine import sync_project_graph
+        sync_project_graph(db, project.id)
+        db.commit()
+    except Exception:
+        db.rollback()
     event_bus.publish(project.id, "source_removed", {"source_id": source_id, "source_code": removed_code})
     return {"ok": True, "deleted_source_id": source_id, "source_code": removed_code}
 
@@ -679,6 +714,12 @@ def update_requirement(
     log_audit(db, "requirement_updated", "requirement", req.id, project_id=project.id, user_id=current_user.id)
     db.commit()
     db.refresh(req)
+    try:
+        from app.ai.agents.briefdna_engine import sync_project_graph
+        sync_project_graph(db, project.id)
+        db.commit()
+    except Exception:
+        db.rollback()
     event_bus.publish(project.id, "requirement_updated", {"requirement_id": req.id, "status": req.status})
     return serialize_requirement(req)
 

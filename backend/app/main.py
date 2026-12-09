@@ -11,6 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 logger = logging.getLogger("briefready")
 
 from app.ai.adaption_client import adaption_client
+from app.ai.agents.doneproof_engine import browser_verifier_status
 from app.ai.models.neural_models import EMBEDDING_DIM, embedding_engine, nli_engine
 from app.ai.providers.llm_provider import llm_provider
 from app.config import get_settings
@@ -19,10 +20,13 @@ from app.routers import (
     alignai_router,
     analyse_router,
     auth_router,
+    briefdna_router,
     briefs_router,
+    doneproof_router,
     execution_router,
     invitations_router,
     projects_router,
+    simulator_router,
 )
 
 settings = get_settings()
@@ -75,6 +79,9 @@ app.include_router(invitations_router.router)
 app.include_router(briefs_router.router)
 app.include_router(execution_router.router)
 app.include_router(alignai_router.router)
+app.include_router(briefdna_router.router)
+app.include_router(simulator_router.router)
+app.include_router(doneproof_router.router)
 
 
 @app.get("/api/health", tags=["System"])
@@ -186,6 +193,14 @@ async def ready():
             "mode": "smtp_live" if smtp_configured else "smtp_not_configured",
         },
         "alignai": {"enabled": True, "modules": ["expectation_twin", "ai_scope_mediator"]},
+        "v7_modules": {
+            "briefdna": {"enabled": True, "graph_rag": True, "cross_document_conflicts": True},
+            "scope_simulator": {"enabled": True, "deterministic_cpm": True, "decimal_cost_math": True},
+            "doneproof": {
+                "enabled": True,
+                "browser_verifier": browser_verifier_status(),
+            },
+        },
         "adaption_ai": adaption_client.status(),
     }
 

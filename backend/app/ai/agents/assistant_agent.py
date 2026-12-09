@@ -14,16 +14,22 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
+from app.ai.agents.briefdna_engine import graph_rag_retrieve
 from app.ai.providers.llm_provider import llm_provider
 from app.ai.retrieval.rag_engine import retrieve_project_memory
 from app.models.entities import (
+    AcceptanceCriterion,
     BriefVersion,
     ChangeRequest,
     ClarificationQuestion,
+    CrossDocumentConflict,
     Milestone,
     Project,
+    ProjectAcceptance,
     Requirement,
+    ScopeSimulation,
     Task,
+    VerificationRun,
 )
 
 
@@ -64,6 +70,54 @@ async def answer_project_question(
 
     rag_hits = retrieve_project_memory(db, project.id, question, viewer_role=viewer_role, top_k=6)
 
+    # V7 BriefDNA GraphRAG bounded traversal (strictly authorized for project_id + viewer_role)
+    graph_rag_ctx: dict[str, Any] = {"graph_context_text": "", "graph_trace": []}
+    try:
+        graph_rag_ctx = graph_rag_retrieve(
+            db,
+            project.id,
+            question,
+            viewer_role=viewer_role,
+            max_depth=2,
+            max_nodes=14,
+        )
+    except Exception:
+        graph_rag_ctx = {"graph_context_text": "", "graph_trace": []}
+
+    # V7 Authorized BriefDNA conflicts, Scope Simulator & DoneProof summaries
+    unresolved_doc_conflicts = (
+        db.query(CrossDocumentConflict)
+        .filter(
+            CrossDocumentConflict.project_id == project.id,
+            CrossDocumentConflict.status == "open",
+        )
+        .all()
+    )
+    latest_sims = (
+        db.query(ScopeSimulation)
+        .filter(ScopeSimulation.project_id == project.id)
+        .order_by(ScopeSimulation.created_at.desc())
+        .limit(3)
+        .all()
+    )
+    latest_vrun = (
+        db.query(VerificationRun)
+        .filter(VerificationRun.project_id == project.id)
+        .order_by(VerificationRun.created_at.desc())
+        .first()
+    )
+    criteria_count = (
+        db.query(AcceptanceCriterion)
+        .filter(AcceptanceCriterion.project_id == project.id)
+        .count()
+    )
+    latest_acceptance = (
+        db.query(ProjectAcceptance)
+        .filter(ProjectAcceptance.project_id == project.id)
+        .order_by(ProjectAcceptance.created_at.desc())
+        .first()
+    )
+
     confirmed = [r for r in reqs if r.status == "confirmed" and r.requirement_type != "negative_constraint"]
     exclusions = [r for r in reqs if r.requirement_type == "negative_constraint"]
     unclear = [r for r in reqs if r.status == "unclear"]
@@ -85,6 +139,34 @@ async def answer_project_question(
         f"Next Milestone: {next_ms.title if next_ms else 'All milestones completed or none created'}\n"
         f"Latest Brief Version: {latest_brief.label + ' (' + latest_brief.status + ')' if latest_brief else 'None'}\n"
         f"Change Requests ({len(changes)}): {', '.join(f'{c.classification} [{c.status}]: {c.request_text[:60]}' for c in changes[:4]) or 'None'}\n"
+        f"BriefDNA Unresolved Cross-Document Conflicts: {len(unresolved_doc_conflicts)}"
+        + (
+            " (" + "; ".join(f"{c.conflict_type}: {c.explanation[:80]}" for c in unresolved_doc_conflicts[:3]) + ")"
+            if unresolved_doc_conflicts
+            else ""
+        )
+        + "\n"
+        f"Scope Simulations ({len(latest_sims)} recent): "
+        + (
+            "; ".join(
+                f"{s.title} [{s.status}] (effort delta={(s.calculation_json or {}).get('delta_effort_hours')}h, timeline delta={(s.calculation_json or {}).get('delta_working_days')}d)"
+                for s in latest_sims
+            )
+            if latest_sims
+            else "None"
+        )
+        + "\n"
+        f"DoneProof Verification: {criteria_count} acceptance criteria. "
+        + (
+            f"Latest run engine={latest_vrun.browser_engine_used}, summary={latest_vrun.summary_json}. "
+            if latest_vrun
+            else "No verification run yet. "
+        )
+        + (
+            f"Final Acceptance: {latest_acceptance.decision} by {latest_acceptance.accepted_by_name} ({latest_acceptance.accepted_by_role}).\n"
+            if latest_acceptance
+            else "Final Acceptance: Pending.\n"
+        )
     )
 
     sources = [
@@ -92,19 +174,25 @@ async def answer_project_question(
         for hit in rag_hits
     ]
 
-    # 1. Primary path: Live LLM grounded strictly in verified authorized project memory
+    # 1. Primary path: Live LLM grounded strictly in verified authorized project memory + BriefDNA GraphRAG
     sys_prompt = (
-        "You are BriefAI, BriefReady's V3 authorized project assistant. "
-        "Answer ONLY using the verified project facts and retrieved memory provided. "
-        "NEVER invent delivery dates, completed work, approvals, or unstated requirements. "
-        "Cite the relevant record types/codes (e.g., REQ-001, brief version, or task name) when answering. "
+        "You are BriefAI, BriefReady's V7 authorized project assistant powered by BriefDNA GraphRAG. "
+        "Answer ONLY using the verified project facts, BriefDNA Knowledge Graph traversal context, and retrieved memory provided. "
+        "NEVER invent delivery dates, completed work, approvals, simulations, verification results, or unstated requirements. "
+        "Cite the relevant record types/codes (e.g., REQ-001, SRC-001, brief version, task name, simulation title, or DoneProof AC code) when answering. "
         "If the requested detail is not in the project records, explicitly say 'To be confirmed' or that it is not yet recorded. "
         f"Tailor tone for a {viewer_role} (use plain, jargon-free language for customers)."
+    )
+    graph_section = (
+        f"\n\nBriefDNA GraphRAG Subgraph Context:\n{graph_rag_ctx.get('graph_context_text', '')[:2600]}"
+        if graph_rag_ctx.get("graph_context_text")
+        else ""
     )
     user_prompt = (
         f"Verified Project Facts:\n{facts_block}\n\n"
         f"Retrieved Authorized Memory ({len(rag_hits)} records):\n"
         + "\n".join(f"- [{h['record_type']}] {h['content'][:220]}" for h in rag_hits)
+        + graph_section
         + f"\n\nUser Question: {question}"
     )
 
@@ -117,6 +205,7 @@ async def answer_project_question(
             "processing_mode": f"live_{llm_res.provider}",
             "used_fallback": False,
             "sources": sources,
+            "graph_trace": graph_rag_ctx.get("graph_trace", []),
         }
 
     # 2. Dynamic RAG + Entity-Grounded Offline Synthesis (no rigid static reply strings)
@@ -175,6 +264,46 @@ async def answer_project_question(
         top_snippets = "\n".join(f"- [{h['record_type']}] {h['content'][:190]}" for h in rag_hits[:3])
         sections.append(f"Most relevant authorized project records:\n{top_snippets}")
 
+    if re.search(r"\b(?:conflict|contradict|graph|briefdna|trace|source|lineage)\b", q_low):
+        if unresolved_doc_conflicts:
+            sections.append(
+                f"Unresolved BriefDNA cross-document conflicts ({len(unresolved_doc_conflicts)}):\n"
+                + "\n".join(
+                    f"- [{c.conflict_type}] {c.explanation[:160]}"
+                    for c in unresolved_doc_conflicts[:4]
+                )
+            )
+        if graph_rag_ctx.get("graph_trace"):
+            sections.append(
+                "BriefDNA GraphRAG linked entities:\n"
+                + "\n".join(
+                    f"- {tr.get('from_label')} --[{tr.get('edge_type')}]--> {tr.get('to_label')}"
+                    for tr in graph_rag_ctx["graph_trace"][:5]
+                )
+            )
+
+    if re.search(r"\b(?:simulat|what\s+if|critical\s+path|cost\s+impact|timeline\s+impact|schedule\s+impact)\b", q_low):
+        if latest_sims:
+            sections.append(
+                "Recent Scope Simulations:\n"
+                + "\n".join(
+                    f"- {s.title} [{s.status}]: effort delta={(s.calculation_json or {}).get('delta_effort_hours')}h, working days delta={(s.calculation_json or {}).get('delta_working_days')}d, cost delta={(s.calculation_json or {}).get('delta_cost')}"
+                    for s in latest_sims
+                )
+            )
+        else:
+            sections.append("No what-if Scope Simulations have been saved for this project yet.")
+
+    if re.search(r"\b(?:doneproof|verif|acceptance|criteria|deliverable\s+check|passed|failed)\b", q_low):
+        if latest_vrun:
+            sections.append(
+                f"DoneProof verification ({criteria_count} acceptance criteria): latest run ({latest_vrun.browser_engine_used}) summary={latest_vrun.summary_json}."
+            )
+        else:
+            sections.append(
+                f"DoneProof has {criteria_count} acceptance criteria configured, and no verification run has been executed yet."
+            )
+
     if not sections:
         sections.append(
             f"Project '{project.title}' is currently '{project.status.replace('_', ' ')}' with "
@@ -185,8 +314,9 @@ async def answer_project_question(
     return {
         "answer": "\n\n".join(sections),
         "provider_used": "deterministic_grounded_assistant",
-        "model_used": "briefready-hybrid-rag-memory-v3",
+        "model_used": "briefready-graphrag-memory-v7",
         "processing_mode": "deterministic_fallback",
         "used_fallback": True,
         "sources": sources,
+        "graph_trace": graph_rag_ctx.get("graph_trace", []),
     }

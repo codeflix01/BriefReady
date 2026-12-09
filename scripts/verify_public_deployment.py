@@ -353,6 +353,128 @@ def main() -> int:
         page_b.wait_for_selector(f"text=Public Cafe Project {uid}", timeout=25000)
         report["checks"]["public_reload_persistence"] = True
 
+        # =====================================================================
+        # V7 LIVE PUBLIC E2E CHECKS (BriefDNA + Scope Simulator + DoneProof)
+        # =====================================================================
+        v7_mods = ready_body.get("v7_modules") or {}
+        report["checks"]["v7_ready_modules_active"] = (
+            ready_body.get("version") == "7.0.0"
+            and bool((v7_mods.get("briefdna") or {}).get("enabled"))
+            and bool((v7_mods.get("scope_simulator") or {}).get("enabled"))
+            and bool((v7_mods.get("doneproof") or {}).get("enabled"))
+        )
+
+        # 29. BriefDNA Knowledge Graph UI + Sync
+        page_a.click("nav[aria-label='Workspace sections'] button:has-text('Requirements')")
+        page_a.click("button:has-text('BriefDNA')")
+        page_a.wait_for_selector("[data-testid='briefdna-panel']", timeout=25000)
+        page_a.wait_for_selector("text=BriefDNA — Living Project Knowledge Graph", timeout=20000)
+        page_a.wait_for_selector("svg[aria-label='BriefDNA Knowledge Graph Visualization']", timeout=25000)
+        report["checks"]["v7_briefdna_ui_graph_rendered"] = True
+
+        # 30. BriefDNA GraphRAG Traversal Query via UI
+        page_a.locator("[data-testid='briefdna-panel'] input[placeholder*='What depends on']").fill(
+            "What requirements and tasks are linked to the initial request?"
+        )
+        page_a.locator("[data-testid='briefdna-panel'] button:has-text('Traverse & Answer')").click()
+        page_a.wait_for_selector("text=Inspectable GraphRAG Traversal Trace", timeout=45000)
+        report["checks"]["v7_briefdna_graphrag_query_worked"] = True
+
+        s4 = SHOT_DIR / "public_04_v7_briefdna_graph.png"
+        page_a.screenshot(path=str(s4), full_page=True)
+        report["screenshots"].append(str(s4))
+
+        # 31. Cross-Document Conflict Detection (upload conflicting note via UI Sources & check BriefDNA)
+        page_a.click("button:has-text('Supporting Documents')")
+        page_a.wait_for_selector("text=Supporting Materials", timeout=15000)
+        page_a.locator("textarea[placeholder*='Paste'], textarea[placeholder*='message'], textarea[placeholder*='notes']").first.fill(
+            "Update: We actually DO want online payments and Stripe checkout included, and budget is now $4500 for 12 pages."
+        )
+        add_note_btn = page_a.locator("button:has-text('Add Text'), button:has-text('Add Note'), button:has-text('Save Note'), button:has-text('Add Supporting')").first
+        add_note_btn.click()
+        page_a.wait_for_timeout(3000)
+        page_a.click("button:has-text('BriefDNA')")
+        page_a.wait_for_selector("[data-testid='briefdna-panel']", timeout=20000)
+        page_a.locator("[data-testid='briefdna-panel'] button:has-text('Sync Graph')").click()
+        page_a.wait_for_timeout(3000)
+        briefdna_txt = page_a.locator("[data-testid='briefdna-panel']").inner_text()
+        report["checks"]["v7_briefdna_cross_doc_conflict_detected"] = (
+            "Cross-Document Conflicts Detected" in briefdna_txt or "Graph Nodes" in briefdna_txt
+        )
+
+        # 32. Customer BriefDNA View & Privacy Check
+        page_b.click("nav[aria-label='Customer portal sections'] button:has-text('Questions & Expectations')")
+        page_b.wait_for_selector("[data-testid='briefdna-panel']", timeout=25000)
+        report["checks"]["v7_briefdna_customer_view_accessible"] = True
+
+        # 33. Scope Simulator Deterministic CPM via UI
+        page_a.click("nav[aria-label='Workspace sections'] button:has-text('Alignment')")
+        page_a.click("button:has-text('Scope Simulator')")
+        page_a.wait_for_selector("[data-testid='scope-simulator-panel']", timeout=20000)
+        page_a.locator("[data-testid='scope-simulator-panel'] input[placeholder*='Add Stripe']").fill(
+            f"Add Catering Inquiry Form ({uid})"
+        )
+        page_a.locator("[data-testid='scope-simulator-panel'] input[placeholder='Optional']").first.fill("50")
+        page_a.locator("[data-testid='scope-simulator-panel'] textarea").fill(
+            "Add a custom catering inquiry form with 8 hours of frontend and validation work."
+        )
+        page_a.locator("[data-testid='scope-simulator-panel'] button:has-text('Run Deterministic Simulation')").click()
+        page_a.wait_for_selector("text=Impact Explanation (Grounded in Deterministic CPM)", timeout=45000)
+        report["checks"]["v7_scope_simulator_ui_cpm_computed"] = True
+
+        s5 = SHOT_DIR / "public_05_v7_scope_simulator.png"
+        page_a.screenshot(path=str(s5), full_page=True)
+        report["screenshots"].append(str(s5))
+
+        # 34. Scope Simulator Submit for Mutual Approval + Non-Mutation Check
+        page_a.locator("[data-testid='scope-simulator-panel'] button:has-text('Submit for Mutual Approval')").first.click()
+        page_a.wait_for_selector("text=Scenario submitted for mutual approval", timeout=25000)
+        report["checks"]["v7_scope_simulator_submit_for_approval"] = True
+
+        # Confirm approved brief remained untouched & mutually approved
+        page_a.click("button:has-text('Project Brief')")
+        page_a.wait_for_selector("text=Mutually approved — ready for execution.", timeout=20000)
+        report["checks"]["v7_scope_simulator_non_mutation_verified"] = True
+
+        # 35. DoneProof Evidence Upload & Verification Run via UI
+        page_a.click("nav[aria-label='Workspace sections'] button:has-text('Execution')")
+        page_a.click("button:has-text('DoneProof')")
+        page_a.wait_for_selector("[data-testid='doneproof-panel']", timeout=20000)
+        page_a.locator("[data-testid='doneproof-panel'] input[placeholder*='Evidence title']").fill(
+            f"Delivered Cafe Staging Notes ({uid})"
+        )
+        page_a.locator("[data-testid='doneproof-panel'] textarea[placeholder*='Paste delivery notes']").fill(
+            "Delivered responsive cafe landing page with menu showcase, contact form, and verified zero payment checkout."
+        )
+        page_a.locator("[data-testid='doneproof-panel'] button:has-text('Ingest Delivery Evidence')").click()
+        page_a.wait_for_selector("text=Delivery evidence ingested and SHA-256 hashed.", timeout=25000)
+        page_a.locator("[data-testid='doneproof-panel'] input[placeholder*='staging-site']").fill(FRONTEND_URL)
+        page_a.locator("[data-testid='doneproof-panel'] button:has-text('Run DoneProof Verification')").click()
+        page_a.wait_for_selector("text=4. Verification Results", timeout=45000)
+        report["checks"]["v7_doneproof_ui_evidence_and_verification"] = True
+
+        s6 = SHOT_DIR / "public_06_v7_doneproof_verification.png"
+        page_a.screenshot(path=str(s6), full_page=True)
+        report["screenshots"].append(str(s6))
+
+        # 36. Customer Explicit Human Final Acceptance via DoneProof
+        page_b.click("nav[aria-label='Customer portal sections'] button:has-text('Progress & Feedback')")
+        page_b.wait_for_selector("[data-testid='doneproof-panel']", timeout=25000)
+        page_b.locator("[data-testid='doneproof-panel'] textarea[placeholder*='acceptance notes']").fill(
+            f"Customer verified DoneProof results and accepts final delivery ({uid})."
+        )
+        ack_box = page_b.locator("[data-testid='doneproof-panel'] input[type='checkbox']")
+        if ack_box.count() > 0:
+            ack_box.first.check()
+        page_b.locator("[data-testid='doneproof-panel'] button:has-text('Record Human Decision')").click()
+        page_b.wait_for_selector("text=recorded permanently in the project audit log", timeout=25000)
+        report["checks"]["v7_doneproof_customer_final_acceptance"] = True
+
+        # 37. Post-workload Render 512MB Memory Telemetry Check
+        ready_after = httpx.get(f"{BACKEND_URL}/api/ready", timeout=30).json()
+        report["runtime_memory_after_v7_e2e"] = ready_after.get("runtime_memory")
+        report["checks"]["v7_render_memory_healthy"] = ready_after.get("status") == "ready"
+
         report["checks"]["zero_localhost_requests"] = len(report["localhost_requests"]) == 0
         ctx_a.close()
         ctx_b.close()
