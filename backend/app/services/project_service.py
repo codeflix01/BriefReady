@@ -461,6 +461,12 @@ async def run_and_persist_project_analysis(
     )
 
     db.commit()
+    try:
+        from app.ai.agents.briefdna_engine import sync_project_graph
+        sync_project_graph(db, project.id)
+        db.commit()
+    except Exception:
+        db.rollback()
     event_bus.publish(
         project.id,
         "analysis_updated",

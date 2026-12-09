@@ -1,0 +1,517 @@
+"""Scope Simulator Router — Isolated What-If Scenarios, Comparison, Stale Detection & Approval Handoff."""
+
+from __future__ import annotations
+
+from decimal import Decimal
+from typing import Optional
+
+from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
+
+from app.ai.agents.briefdna_engine import sync_project_graph
+from app.ai.agents.scope_simulator_engine import (
+    SimTaskNode,
+    capture_project_snapshot,
+    compare_baseline_and_proposed,
+    compute_cpm_schedule,
+    explain_simulation_impact,
+    parse_decimal_safe,
+    understand_proposed_change,
+)
+from app.database import get_db
+from app.models.entities import (
+    BriefVersion,
+    ChangeRequest,
+    Project,
+    ScopeSimulation,
+    SimulationTaskOverride,
+    Task,
+    User,
+)
+from app.security.auth import get_current_user, log_audit, require_project_membership
+from app.services.project_service import event_bus, notify_project_members
+
+router = APIRouter(prefix="/api", tags=["Scope Simulator (What-If Impact Engine)"])
+
+
+class TaskOverrideIn(BaseModel):
+    operation: str = Field(default="add", pattern="^(add|modify|remove)$")
+    target_task_id: Optional[str] = None
+    task_key: str = Field(..., min_length=1, max_length=80)
+    title: str = Field(..., min_length=2, max_length=220)
+    effort_hours: Optional[str] = None
+    duration_days: Optional[str] = None
+    extra_cost: str = "0.00"
+    depends_on_keys: list[str] = Field(default_factory=list)
+    linked_requirement_id: Optional[str] = None
+    notes: str = ""
+
+
+class SimulationCreateRequest(BaseModel):
+    title: Optional[str] = Field(default=None, max_length=220)
+    change_prompt: str = Field(..., min_length=5, max_length=4000)
+    hourly_rate: Optional[str] = None
+    baseline_budget: Optional[str] = None
+    hours_per_day: str = "6.0"
+    working_days_per_week: int = Field(default=5, ge=1, le=7)
+    assumptions: list[str] = Field(default_factory=list)
+    task_overrides: list[TaskOverrideIn] = Field(default_factory=list)
+
+
+class SimulationUpdateRequest(BaseModel):
+    title: Optional[str] = Field(default=None, max_length=220)
+    hourly_rate: Optional[str] = None
+    baseline_budget: Optional[str] = None
+    hours_per_day: Optional[str] = None
+    working_days_per_week: Optional[int] = Field(default=None, ge=1, le=7)
+    assumptions: Optional[list[str]] = None
+    task_overrides: Optional[list[TaskOverrideIn]] = None
+
+
+class SimulationCompareRequest(BaseModel):
+    simulation_ids: list[str] = Field(..., min_length=1, max_length=5)
+
+
+def _check_staleness(db: Session, project: Project, sim: ScopeSimulation) -> tuple[bool, Optional[str]]:
+    latest_brief = (
+        db.query(BriefVersion)
+        .filter(BriefVersion.project_id == project.id)
+        .order_by(BriefVersion.version_number.desc())
+        .first()
+    )
+    cur_hash = latest_brief.content_hash if latest_brief else None
+    cur_task_count = db.query(Task).filter(Task.project_id == project.id, Task.is_applicable.is_(True)).count()
+    reasons: list[str] = []
+    if sim.baseline_brief_hash and cur_hash and sim.baseline_brief_hash != cur_hash:
+        reasons.append("Project brief content changed after this simulation was created.")
+    if sim.baseline_task_count != cur_task_count:
+        reasons.append(f"Project task count changed ({sim.baseline_task_count} -> {cur_task_count}).")
+    if reasons:
+        return True, " ".join(reasons)
+    return False, None
+
+
+def _apply_overrides_to_nodes(
+    baseline_nodes: list[SimTaskNode],
+    overrides: list[SimulationTaskOverride],
+) -> list[SimTaskNode]:
+    node_map: dict[str, SimTaskNode] = {
+        n.task_key: SimTaskNode(
+            task_key=n.task_key,
+            title=n.title,
+            effort_hours=n.effort_hours,
+            duration_days=n.duration_days,
+            extra_cost=n.extra_cost,
+            depends_on=list(n.depends_on),
+            milestone_id=n.milestone_id,
+            requirement_id=n.requirement_id,
+            status=n.status,
+            change_tag="baseline",
+        )
+        for n in baseline_nodes
+    }
+    for ov in overrides:
+        eff = parse_decimal_safe(ov.effort_hours_str)
+        dur = parse_decimal_safe(ov.duration_days_str)
+        extra = parse_decimal_safe(ov.extra_cost_str) or Decimal("0.00")
+        if ov.operation == "remove":
+            tgt = ov.target_task_id or ov.task_key
+            if tgt in node_map:
+                node_map[tgt].change_tag = "removed"
+        elif ov.operation == "modify":
+            tgt = ov.target_task_id or ov.task_key
+            if tgt in node_map:
+                existing = node_map[tgt]
+                existing.title = ov.title
+                if eff is not None:
+                    existing.effort_hours = eff
+                if dur is not None:
+                    existing.duration_days = dur
+                existing.extra_cost = extra
+                if ov.depends_on_keys_json is not None:
+                    existing.depends_on = list(ov.depends_on_keys_json)
+                existing.change_tag = "modified"
+            else:
+                node_map[ov.task_key] = SimTaskNode(
+                    task_key=ov.task_key,
+                    title=ov.title,
+                    effort_hours=eff,
+                    duration_days=dur,
+                    extra_cost=extra,
+                    depends_on=list(ov.depends_on_keys_json or []),
+                    requirement_id=ov.linked_requirement_id,
+                    change_tag="added",
+                )
+        else:  # add
+            node_map[ov.task_key] = SimTaskNode(
+                task_key=ov.task_key,
+                title=ov.title,
+                effort_hours=eff,
+                duration_days=dur,
+                extra_cost=extra,
+                depends_on=list(ov.depends_on_keys_json or []),
+                requirement_id=ov.linked_requirement_id,
+                change_tag="added",
+            )
+    return list(node_map.values())
+
+
+def _serialize_simulation(db: Session, project: Project, sim: ScopeSimulation) -> dict:
+    stale, reason = _check_staleness(db, project, sim)
+    if stale != sim.is_stale or reason != sim.stale_reason:
+        sim.is_stale = stale
+        sim.stale_reason = reason
+        db.commit()
+    return {
+        "id": sim.id,
+        "project_id": sim.project_id,
+        "title": sim.title,
+        "change_prompt": sim.change_prompt,
+        "created_by_role": sim.created_by_role,
+        "baseline_brief_id": sim.baseline_brief_id,
+        "baseline_brief_hash": sim.baseline_brief_hash,
+        "baseline_task_count": sim.baseline_task_count,
+        "status": sim.status,
+        "is_stale": sim.is_stale,
+        "stale_reason": sim.stale_reason,
+        "hourly_rate": sim.hourly_rate_str,
+        "baseline_budget": sim.baseline_budget_str,
+        "hours_per_day": sim.hours_per_day_str,
+        "working_days_per_week": sim.working_days_per_week,
+        "parsed_changes": sim.parsed_changes_json or {},
+        "assumptions": sim.assumptions_json or [],
+        "calculation": sim.calculation_json or {},
+        "impact_explanation": sim.impact_explanation,
+        "explanation_mode": sim.explanation_mode,
+        "resulting_change_request_id": sim.resulting_change_request_id,
+        "overrides": [
+            {
+                "id": ov.id,
+                "operation": ov.operation,
+                "target_task_id": ov.target_task_id,
+                "task_key": ov.task_key,
+                "title": ov.title,
+                "effort_hours": ov.effort_hours_str,
+                "duration_days": ov.duration_days_str,
+                "extra_cost": ov.extra_cost_str,
+                "depends_on_keys": ov.depends_on_keys_json or [],
+                "linked_requirement_id": ov.linked_requirement_id,
+                "notes": ov.notes,
+            }
+            for ov in sim.overrides
+        ],
+        "created_at": sim.created_at.isoformat() if sim.created_at else None,
+        "updated_at": sim.updated_at.isoformat() if sim.updated_at else None,
+    }
+
+
+@router.get("/projects/{project_id}/simulations")
+def list_simulations(
+    project_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    project, _ = require_project_membership(db, project_id, current_user)
+    sims = (
+        db.query(ScopeSimulation)
+        .filter(ScopeSimulation.project_id == project.id, ScopeSimulation.status != "discarded")
+        .order_by(ScopeSimulation.created_at.desc())
+        .all()
+    )
+    return [_serialize_simulation(db, project, s) for s in sims]
+
+
+@router.post("/projects/{project_id}/simulations", status_code=status.HTTP_201_CREATED)
+async def create_simulation(
+    project_id: str,
+    payload: SimulationCreateRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    project, member = require_project_membership(db, project_id, current_user)
+    hpd = parse_decimal_safe(payload.hours_per_day) or Decimal("6.0")
+    rate = parse_decimal_safe(payload.hourly_rate)
+    budget = parse_decimal_safe(payload.baseline_budget)
+
+    snapshot, baseline_nodes = capture_project_snapshot(db, project, hours_per_day=hpd)
+    parsed = await understand_proposed_change(db, project, payload.change_prompt, baseline_nodes)
+
+    sim = ScopeSimulation(
+        project_id=project.id,
+        created_by_id=current_user.id,
+        created_by_role=member.role,
+        title=(payload.title or f"Scenario: {payload.change_prompt[:64]}").strip(),
+        change_prompt=payload.change_prompt.strip(),
+        baseline_brief_id=snapshot["baseline_brief_id"],
+        baseline_brief_hash=snapshot["baseline_brief_hash"],
+        baseline_task_count=snapshot["baseline_task_count"],
+        status="saved",
+        hourly_rate_str=str(rate) if rate is not None else None,
+        baseline_budget_str=str(budget) if budget is not None else None,
+        hours_per_day_str=str(hpd),
+        working_days_per_week=payload.working_days_per_week,
+        parsed_changes_json=parsed,
+        snapshot_json=snapshot,
+        assumptions_json=payload.assumptions or [
+            f"Working schedule assumption: {hpd} hours/day, {payload.working_days_per_week} working days/week.",
+            "Estimated scenario only — does not alter approved project brief, tasks, or budget until mutually approved.",
+        ],
+    )
+    db.add(sim)
+    db.flush()
+
+    # Build overrides: user-supplied overrides take priority; otherwise materialize AI-parsed additions/removals
+    # WITHOUT inventing effort hours (leaving effort_hours=None so user edits them honestly!)
+    overrides_objs: list[SimulationTaskOverride] = []
+    if payload.task_overrides:
+        for ov in payload.task_overrides:
+            obj = SimulationTaskOverride(
+                simulation_id=sim.id,
+                operation=ov.operation,
+                target_task_id=ov.target_task_id,
+                task_key=ov.task_key,
+                title=ov.title,
+                effort_hours_str=ov.effort_hours,
+                duration_days_str=ov.duration_days,
+                extra_cost_str=ov.extra_cost,
+                depends_on_keys_json=ov.depends_on_keys,
+                linked_requirement_id=ov.linked_requirement_id,
+                notes=ov.notes,
+            )
+            db.add(obj)
+            overrides_objs.append(obj)
+    else:
+        for idx, add_item in enumerate(parsed.get("proposed_additions") or [], start=1):
+            obj = SimulationTaskOverride(
+                simulation_id=sim.id,
+                operation="add",
+                task_key=f"sim_add_{idx}",
+                title=add_item["title"],
+                effort_hours_str=None,  # Never fabricate effort hours!
+                duration_days_str=None,
+                extra_cost_str="0.00",
+                depends_on_keys_json=add_item.get("depends_on_task_keys") or [],
+                linked_requirement_id=add_item.get("linked_requirement_id"),
+                notes=add_item.get("description") or "",
+            )
+            db.add(obj)
+            overrides_objs.append(obj)
+        for idx, rem_item in enumerate(parsed.get("proposed_removals") or [], start=1):
+            if rem_item.get("target_task_key"):
+                obj = SimulationTaskOverride(
+                    simulation_id=sim.id,
+                    operation="remove",
+                    target_task_id=rem_item["target_task_key"],
+                    task_key=rem_item["target_task_key"],
+                    title=rem_item.get("title") or "Removed task",
+                    notes=rem_item.get("reason") or "",
+                )
+                db.add(obj)
+                overrides_objs.append(obj)
+    db.flush()
+
+    baseline_calc = compute_cpm_schedule(baseline_nodes, hourly_rate=rate, baseline_budget=budget, hours_per_day=hpd, working_days_per_week=payload.working_days_per_week)
+    proposed_nodes = _apply_overrides_to_nodes(baseline_nodes, overrides_objs)
+    proposed_calc = compute_cpm_schedule(proposed_nodes, hourly_rate=rate, baseline_budget=budget, hours_per_day=hpd, working_days_per_week=payload.working_days_per_week)
+    comparison = compare_baseline_and_proposed(baseline_calc, proposed_calc, baseline_budget=budget)
+    explanation, exp_mode = await explain_simulation_impact(project, payload.change_prompt, parsed, comparison)
+
+    sim.calculation_json = comparison
+    sim.impact_explanation = explanation
+    sim.explanation_mode = exp_mode
+    log_audit(db, "scope_simulation_created", "scope_simulation", sim.id, project_id=project.id, user_id=current_user.id, details={"cycle_detected": comparison.get("cycle_detected", False)})
+    db.commit()
+    db.refresh(sim)
+    return _serialize_simulation(db, project, sim)
+
+
+@router.patch("/projects/{project_id}/simulations/{sim_id}")
+async def update_simulation(
+    project_id: str,
+    sim_id: str,
+    payload: SimulationUpdateRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    project, _ = require_project_membership(db, project_id, current_user)
+    sim = db.query(ScopeSimulation).filter(ScopeSimulation.id == sim_id, ScopeSimulation.project_id == project.id).first()
+    if not sim:
+        raise HTTPException(status_code=404, detail="Simulation scenario not found.")
+
+    if payload.title is not None:
+        sim.title = payload.title.strip()
+    if payload.hourly_rate is not None:
+        r_dec = parse_decimal_safe(payload.hourly_rate)
+        sim.hourly_rate_str = str(r_dec) if r_dec is not None else None
+    if payload.baseline_budget is not None:
+        b_dec = parse_decimal_safe(payload.baseline_budget)
+        sim.baseline_budget_str = str(b_dec) if b_dec is not None else None
+    if payload.hours_per_day is not None:
+        h_dec = parse_decimal_safe(payload.hours_per_day) or Decimal("6.0")
+        sim.hours_per_day_str = str(h_dec)
+    if payload.working_days_per_week is not None:
+        sim.working_days_per_week = payload.working_days_per_week
+    if payload.assumptions is not None:
+        sim.assumptions_json = payload.assumptions
+
+    if payload.task_overrides is not None:
+        for old in list(sim.overrides):
+            db.delete(old)
+        db.flush()
+        for ov in payload.task_overrides:
+            db.add(
+                SimulationTaskOverride(
+                    simulation_id=sim.id,
+                    operation=ov.operation,
+                    target_task_id=ov.target_task_id,
+                    task_key=ov.task_key,
+                    title=ov.title,
+                    effort_hours_str=ov.effort_hours,
+                    duration_days_str=ov.duration_days,
+                    extra_cost_str=ov.extra_cost,
+                    depends_on_keys_json=ov.depends_on_keys,
+                    linked_requirement_id=ov.linked_requirement_id,
+                    notes=ov.notes,
+                )
+            )
+        db.flush()
+    db.refresh(sim)
+
+    hpd = parse_decimal_safe(sim.hours_per_day_str) or Decimal("6.0")
+    rate = parse_decimal_safe(sim.hourly_rate_str)
+    budget = parse_decimal_safe(sim.baseline_budget_str)
+
+    # Reconstruct baseline from stored isolated snapshot
+    snap_tasks = (sim.snapshot_json or {}).get("tasks") or []
+    baseline_nodes = [
+        SimTaskNode(
+            task_key=t["task_key"],
+            title=t["title"],
+            effort_hours=parse_decimal_safe(t.get("effort_hours")),
+            depends_on=list(t.get("depends_on") or []),
+            milestone_id=t.get("milestone_id"),
+            requirement_id=t.get("requirement_id"),
+            change_tag="baseline",
+        )
+        for t in snap_tasks
+    ]
+    baseline_calc = compute_cpm_schedule(baseline_nodes, hourly_rate=rate, baseline_budget=budget, hours_per_day=hpd, working_days_per_week=sim.working_days_per_week)
+    proposed_nodes = _apply_overrides_to_nodes(baseline_nodes, list(sim.overrides))
+    proposed_calc = compute_cpm_schedule(proposed_nodes, hourly_rate=rate, baseline_budget=budget, hours_per_day=hpd, working_days_per_week=sim.working_days_per_week)
+    comparison = compare_baseline_and_proposed(baseline_calc, proposed_calc, baseline_budget=budget)
+    explanation, exp_mode = await explain_simulation_impact(project, sim.change_prompt, sim.parsed_changes_json or {}, comparison)
+
+    sim.calculation_json = comparison
+    sim.impact_explanation = explanation
+    sim.explanation_mode = exp_mode
+    db.commit()
+    db.refresh(sim)
+    return _serialize_simulation(db, project, sim)
+
+
+@router.post("/projects/{project_id}/simulations/compare")
+def compare_simulations(
+    project_id: str,
+    payload: SimulationCompareRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    project, _ = require_project_membership(db, project_id, current_user)
+    sims = (
+        db.query(ScopeSimulation)
+        .filter(ScopeSimulation.project_id == project.id, ScopeSimulation.id.in_(payload.simulation_ids))
+        .all()
+    )
+    return {
+        "project_id": project.id,
+        "scenarios": [
+            {
+                "id": s.id,
+                "title": s.title,
+                "status": s.status,
+                "is_stale": _check_staleness(db, project, s)[0],
+                "delta_effort_hours": (s.calculation_json or {}).get("delta_effort_hours"),
+                "delta_working_days": (s.calculation_json or {}).get("delta_working_days"),
+                "delta_calendar_days": (s.calculation_json or {}).get("delta_calendar_days"),
+                "delta_cost": (s.calculation_json or {}).get("delta_cost"),
+                "revised_estimated_budget": (s.calculation_json or {}).get("revised_estimated_budget"),
+                "critical_path_changed": (s.calculation_json or {}).get("critical_path_changed"),
+                "cycle_detected": (s.calculation_json or {}).get("cycle_detected", False),
+            }
+            for s in sims
+        ],
+    }
+
+
+@router.post("/projects/{project_id}/simulations/{sim_id}/submit-for-approval")
+def submit_simulation_for_approval(
+    project_id: str,
+    sim_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Hand off a validated simulation to the formal ChangeRequest + Mutual Approval workflow (never mutating approved briefs directly!)."""
+    project, _ = require_project_membership(db, project_id, current_user)
+    sim = db.query(ScopeSimulation).filter(ScopeSimulation.id == sim_id, ScopeSimulation.project_id == project.id).first()
+    if not sim:
+        raise HTTPException(status_code=404, detail="Simulation scenario not found.")
+    if (sim.calculation_json or {}).get("cycle_detected"):
+        raise HTTPException(status_code=400, detail="Cannot submit a simulation containing cyclic task dependencies.")
+    stale, reason = _check_staleness(db, project, sim)
+    if stale:
+        raise HTTPException(status_code=409, detail=f"Simulation is stale and must be re-run against the latest project baseline: {reason}")
+
+    latest_brief = (
+        db.query(BriefVersion)
+        .filter(BriefVersion.project_id == project.id)
+        .order_by(BriefVersion.version_number.desc())
+        .first()
+    )
+    cr = ChangeRequest(
+        project_id=project.id,
+        baseline_brief_id=latest_brief.id if latest_brief else None,
+        requested_by_id=current_user.id,
+        requested_by_name=current_user.full_name,
+        request_text=f"[Simulated Scenario: {sim.title}] {sim.change_prompt}",
+        classification="new_requirement",
+        impact_explanation=sim.impact_explanation,
+        affected_deliverables=[ov.title for ov in sim.overrides],
+        affected_tasks=(sim.calculation_json or {}).get("proposed", {}).get("downstream_affected_tasks", []),
+        affected_milestones=[],
+        decisions_required=(sim.parsed_changes_json or {}).get("missing_estimates", []),
+        status="pending_review",
+    )
+    db.add(cr)
+    db.flush()
+    sim.status = "submitted_for_approval"
+    sim.resulting_change_request_id = cr.id
+    notify_project_members(
+        db,
+        project.id,
+        exclude_user_id=current_user.id,
+        kind="scope_simulation_submitted",
+        title=f"Simulated scope change submitted for review",
+        message=f"{current_user.full_name} submitted scenario '{sim.title}' for mutual review and approval.",
+    )
+    log_audit(db, "scope_simulation_submitted", "scope_simulation", sim.id, project_id=project.id, user_id=current_user.id, details={"change_request_id": cr.id})
+    db.commit()
+    sync_project_graph(db, project.id)
+    event_bus.publish(project.id, "change_request_created", {"change_request_id": cr.id})
+    return {"ok": True, "simulation_id": sim.id, "change_request_id": cr.id, "status": sim.status}
+
+
+@router.delete("/projects/{project_id}/simulations/{sim_id}")
+def discard_simulation(
+    project_id: str,
+    sim_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    project, _ = require_project_membership(db, project_id, current_user)
+    sim = db.query(ScopeSimulation).filter(ScopeSimulation.id == sim_id, ScopeSimulation.project_id == project.id).first()
+    if not sim:
+        raise HTTPException(status_code=404, detail="Simulation scenario not found.")
+    sim.status = "discarded"
+    db.commit()
+    return {"ok": True, "id": sim.id, "status": "discarded"}

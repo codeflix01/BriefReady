@@ -34,6 +34,9 @@ import { AlignAIPanel } from '../components/AlignAIPanel';
 import { ProjectJourneyBar } from '../components/ProjectJourneyBar';
 import { StatusBadge } from '../components/StatusBadge';
 import { SupportingMaterialsPanel } from '../components/SupportingMaterialsPanel';
+import { BriefDNAPanel } from '../components/BriefDNAPanel';
+import { ScopeSimulatorPanel } from '../components/ScopeSimulatorPanel';
+import { DoneProofPanel } from '../components/DoneProofPanel';
 import { api } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import {
@@ -52,8 +55,9 @@ import type {
 } from '../types/api';
 
 type MainSection = 'overview' | 'requirements' | 'alignment' | 'execution' | 'collaboration';
-type ReqSubTab = 'evidencetrace' | 'questions' | 'sources';
-type AlignSubTab = 'brief' | 'alignai';
+type ReqSubTab = 'evidencetrace' | 'questions' | 'sources' | 'briefdna';
+type AlignSubTab = 'brief' | 'alignai' | 'simulator';
+type ExecSubTab = 'plan' | 'doneproof';
 type CollabSubTab = 'invite' | 'comments' | 'changes' | 'assistant';
 
 interface ActionFeedback {
@@ -70,6 +74,7 @@ export function ProjectWorkspacePage() {
   const [reqSubTab, setReqSubTab] = useState<ReqSubTab>('evidencetrace');
   const [questionFilter, setQuestionFilter] = useState<'all' | 'open' | 'pending' | 'answered' | 'high' | 'medium' | 'low'>('all');
   const [alignSubTab, setAlignSubTab] = useState<AlignSubTab>('brief');
+  const [execSubTab, setExecSubTab] = useState<ExecSubTab>('plan');
   const [collabSubTab, setCollabSubTab] = useState<CollabSubTab>('invite');
 
   const [detail, setDetail] = useState<ProjectDetail | null>(null);
@@ -924,6 +929,36 @@ export function ProjectWorkspacePage() {
                   >
                     {detail.project.customer_joined ? 'Customer Joined ✓' : 'Invite Customer'}
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSection('requirements');
+                      setReqSubTab('briefdna');
+                    }}
+                    className="px-3.5 py-2 rounded-full border border-[#2F5D50] bg-emerald-50 hover:bg-[#2F5D50] hover:text-white text-[#2F5D50] text-xs font-bold transition-colors cursor-pointer"
+                  >
+                    BriefDNA Graph
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSection('alignment');
+                      setAlignSubTab('simulator');
+                    }}
+                    className="px-3.5 py-2 rounded-full border border-[#2F5D50] bg-emerald-50 hover:bg-[#2F5D50] hover:text-white text-[#2F5D50] text-xs font-bold transition-colors cursor-pointer"
+                  >
+                    Scope Simulator
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSection('execution');
+                      setExecSubTab('doneproof');
+                    }}
+                    className="px-3.5 py-2 rounded-full border border-[#2F5D50] bg-emerald-50 hover:bg-[#2F5D50] hover:text-white text-[#2F5D50] text-xs font-bold transition-colors cursor-pointer"
+                  >
+                    DoneProof Verification
+                  </button>
                 </div>
               </section>
 
@@ -966,6 +1001,7 @@ export function ProjectWorkspacePage() {
                   { id: 'evidencetrace', label: `EvidenceTrace & Scope (${detail.requirements.length})` },
                   { id: 'questions', label: `ClarityEngine Questions (${openOrPendingQuestions.length} open)` },
                   { id: 'sources', label: `Supporting Documents (${detail.sources.length})` },
+                  { id: 'briefdna', label: 'BriefDNA · Knowledge Graph' },
                 ].map((sub) => (
                   <button
                     key={sub.id}
@@ -1392,6 +1428,14 @@ export function ProjectWorkspacePage() {
                 analyzing={busyAction === 'analyse'}
               />
             )}
+
+            {reqSubTab === 'briefdna' && id && (
+              <BriefDNAPanel
+                projectId={id}
+                viewerRole="freelancer"
+                onGraphUpdated={() => void loadAll(true)}
+              />
+            )}
           </div>
         )}
 
@@ -1418,6 +1462,15 @@ export function ProjectWorkspacePage() {
                 }`}
               >
                 AlignAI · Expectation Twin &amp; Scope Mediator
+              </button>
+              <button
+                type="button"
+                onClick={() => setAlignSubTab('simulator')}
+                className={`px-4 py-1.5 rounded-full text-xs font-bold cursor-pointer transition-colors ${
+                  alignSubTab === 'simulator' ? 'bg-[#2F5D50] text-white' : 'text-[#404040] hover:bg-[#F8F7F2]'
+                }`}
+              >
+                Scope Simulator · What-If CPM
               </button>
             </div>
 
@@ -1554,14 +1607,54 @@ export function ProjectWorkspacePage() {
             {alignSubTab === 'alignai' && id && (
               <AlignAIPanel projectId={id} onUpdated={() => void loadAll()} />
             )}
+
+            {alignSubTab === 'simulator' && id && (
+              <ScopeSimulatorPanel
+                projectId={id}
+                viewerRole="freelancer"
+                tasks={tasks}
+                onSubmittedForApproval={() => void loadAll()}
+              />
+            )}
           </div>
         )}
 
         {/* ===================================================================== */}
-        {/* SECTION 4: EXECUTION (Easy Progress Updates, Plan, Tasks, Milestones) */}
+        {/* SECTION 4: EXECUTION (BriefSync Plan & Tasks + DoneProof Verification)*/}
         {/* ===================================================================== */}
         {section === 'execution' && (
           <div className="space-y-6">
+            <div className="inline-flex flex-wrap gap-1.5 bg-white p-1.5 rounded-full border border-[#E3E1DC]">
+              <button
+                type="button"
+                onClick={() => setExecSubTab('plan')}
+                className={`px-4 py-1.5 rounded-full text-xs font-bold cursor-pointer transition-colors ${
+                  execSubTab === 'plan' ? 'bg-[#4565EF] text-white' : 'text-[#404040] hover:bg-[#F8F7F2]'
+                }`}
+              >
+                BriefSync · Execution Plan &amp; Tasks ({tasks.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setExecSubTab('doneproof')}
+                className={`px-4 py-1.5 rounded-full text-xs font-bold cursor-pointer transition-colors ${
+                  execSubTab === 'doneproof' ? 'bg-[#2F5D50] text-white' : 'text-[#404040] hover:bg-[#F8F7F2]'
+                }`}
+              >
+                DoneProof · Delivery Verification &amp; Acceptance
+              </button>
+            </div>
+
+            {execSubTab === 'doneproof' && id && (
+              <DoneProofPanel
+                projectId={id}
+                viewerRole="freelancer"
+                onAcceptanceUpdated={() => void loadAll()}
+              />
+            )}
+
+            {execSubTab === 'plan' && (
+            <div className="space-y-6">
             <div className="editorial-card p-6 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div className="flex-1 min-w-[240px]">
@@ -1785,6 +1878,8 @@ export function ProjectWorkspacePage() {
                 </div>
               )}
             </div>
+            </div>
+            )}
           </div>
         )}
 
