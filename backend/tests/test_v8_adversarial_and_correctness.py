@@ -255,7 +255,26 @@ def test_v8_doneproof_adversarial_browser_soft404_broken_form_exclusion_and_waiv
             )
             assert no_waiver.status_code == 409
 
-            # With valid written waiver_reason >= 10 chars -> succeeds and persists waivers!
+            # V9 Strictness: any FAILED approved criterion in r_ok requires a Mutually Approved Waiver first!
+            for res_item in r_ok["results"]:
+                if res_item["status"] == "failed":
+                    w_prop = client.post(
+                        f"/api/projects/{pid}/doneproof/waivers",
+                        headers=c_h,
+                        json={
+                            "criterion_id": res_item["criterion_id"],
+                            "verification_run_id": r_ok["id"],
+                            "reason": "Both parties mutually waive automated check for staging test fixture.",
+                        },
+                    )
+                    assert w_prop.status_code == 201, w_prop.text
+                    w_app = client.post(
+                        f"/api/projects/{pid}/doneproof/waivers/{w_prop.json()['id']}/approve",
+                        headers=f_h,
+                    )
+                    assert w_app.status_code == 200 and w_app.json()["mutually_approved"] is True
+
+            # With mutual waivers on failed items + written customer waiver_reason >= 10 chars for partial items -> succeeds!
             ok_waiver = client.post(
                 f"/api/projects/{pid}/doneproof/accept",
                 headers=c_h,

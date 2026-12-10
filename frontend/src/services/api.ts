@@ -535,11 +535,29 @@ export const api = {
   humanReviewDoneProofCriterion: (
     projectId: string,
     criterionId: string,
-    payload: { status: 'approved' | 'rejected' | 'waived'; note: string }
+    payload: { status: 'approved' | 'rejected'; note: string }
   ) =>
     request<AcceptanceCriterionItem>(
       `/api/projects/${projectId}/doneproof/criteria/${criterionId}/human-review`,
       { method: 'POST', body: JSON.stringify(payload) }
+    ),
+  proposeMutualWaiver: (
+    projectId: string,
+    payload: { criterion_id: string; verification_run_id?: string | null; reason: string }
+  ) =>
+    request<import('../types/api').AcceptanceWaiverItem>(
+      `/api/projects/${projectId}/doneproof/waivers`,
+      { method: 'POST', body: JSON.stringify(payload) }
+    ),
+  approveMutualWaiver: (projectId: string, waiverId: string) =>
+    request<import('../types/api').AcceptanceWaiverItem & { mutually_approved: boolean }>(
+      `/api/projects/${projectId}/doneproof/waivers/${waiverId}/approve`,
+      { method: 'POST' }
+    ),
+  rejectMutualWaiver: (projectId: string, waiverId: string) =>
+    request<import('../types/api').AcceptanceWaiverItem>(
+      `/api/projects/${projectId}/doneproof/waivers/${waiverId}/reject`,
+      { method: 'POST' }
     ),
   uploadDeliveryEvidence: (projectId: string, form: FormData) =>
     request<DeliveryEvidenceItem>(`/api/projects/${projectId}/doneproof/evidence`, {

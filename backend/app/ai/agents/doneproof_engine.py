@@ -26,7 +26,9 @@ Strict V8 engineering guarantees:
 from __future__ import annotations
 
 import base64
+import hashlib
 import html
+import json
 import os
 import re
 import time
@@ -185,6 +187,8 @@ def _extract_keywords(text: str) -> list[str]:
         "the", "and", "for", "with", "that", "this", "from", "should", "must", "need", "needs",
         "have", "will", "into", "your", "our", "website", "project", "phase", "include", "including",
         "build", "create", "without", "explicitly", "excluded", "requirement", "confirmed",
+        "page", "section", "feature", "screen", "view", "deliver", "delivered", "display", "displays",
+        "show", "shows", "provide", "provides", "load", "loads", "check", "verify", "valid",
     }
     toks = [t for t in re.findall(r"[a-z0-9]{3,}", (text or "").lower()) if t not in stop]
     seen: list[str] = []
@@ -288,6 +292,65 @@ def get_mutually_approved_brief(db: Session, project_id: str) -> Optional[BriefV
         .order_by(BriefVersion.version_number.desc())
         .first()
     )
+
+
+def compute_criterion_set_fingerprint(criteria: list[AcceptanceCriterion]) -> str:
+    """Deterministic SHA-256 fingerprint over all authoritative approved acceptance criteria."""
+    payload = [
+        {
+            "id": c.id,
+            "code": c.criterion_code,
+            "version": int(c.criterion_version or 1),
+            "title": c.title,
+            "expected": c.expected_behavior,
+            "category": c.category,
+            "method": c.verification_method,
+            "brief_hash": c.approved_brief_hash or "",
+            "baseline": bool(c.is_approved_baseline),
+        }
+        for c in sorted(criteria, key=lambda x: (x.criterion_code, x.id))
+    ]
+    return hashlib.sha256(json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
+
+
+def compute_evidence_set_fingerprint(evidences: list[DeliveryEvidence]) -> str:
+    """Deterministic SHA-256 fingerprint over submitted delivery evidence records & hashes."""
+    payload = [
+        {
+            "id": e.id,
+            "type": e.evidence_type,
+            "hash": e.content_hash,
+            "url": e.source_url or "",
+            "status": e.processing_status,
+        }
+        for e in sorted(evidences, key=lambda x: x.id)
+    ]
+    return hashlib.sha256(json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
+
+
+def evaluate_run_staleness(db: Session, project_id: str, run: VerificationRun) -> tuple[bool, Optional[str]]:
+    """Determine if a VerificationRun is stale because approved scope, criteria, or delivery evidence changed."""
+    approved_brief = get_mutually_approved_brief(db, project_id)
+    if approved_brief is None:
+        return True, "No active mutually approved brief exists."
+    if not run.approved_brief_hash or run.approved_brief_hash != approved_brief.content_hash:
+        return True, f"Verification run was executed against an older brief hash; active mutually approved brief is v{approved_brief.version_number}."
+
+    approved_criteria = (
+        db.query(AcceptanceCriterion)
+        .filter(AcceptanceCriterion.project_id == project_id, AcceptanceCriterion.is_approved_baseline.is_(True))
+        .all()
+    )
+    cur_crit_fp = compute_criterion_set_fingerprint(approved_criteria)
+    if run.criterion_set_fingerprint and run.criterion_set_fingerprint != cur_crit_fp:
+        return True, "Approved acceptance criteria changed after this verification run executed."
+
+    evidences = db.query(DeliveryEvidence).filter(DeliveryEvidence.project_id == project_id).all()
+    cur_ev_fp = compute_evidence_set_fingerprint(evidences)
+    if run.evidence_set_fingerprint and run.evidence_set_fingerprint != cur_ev_fp:
+        return True, "Submitted delivery evidence changed after this verification run executed."
+
+    return False, None
 
 
 def generate_acceptance_criteria_from_brief(db: Session, project: Project) -> list[AcceptanceCriterion]:
@@ -825,11 +888,16 @@ def execute_verification_run(
         None,
     )
 
-    # Persist job in `queued` -> `preparing` -> `running`
+    # Persist job in `queued` -> `preparing` -> `running` with V9 strict scope & evidence fingerprints
+    crit_fp = compute_criterion_set_fingerprint(criteria)
+    ev_fp = compute_evidence_set_fingerprint(evidences)
     run = VerificationRun(
         project_id=project.id,
         brief_version_id=approved_brief.id if approved_brief else None,
         approved_brief_hash=approved_brief.content_hash if approved_brief else None,
+        criterion_set_fingerprint=crit_fp,
+        evidence_set_fingerprint=ev_fp,
+        method_version="v9.0",
         triggered_by_id=triggered_by_id,
         target_url=resolved_url,
         status="preparing",
@@ -888,7 +956,7 @@ def execute_verification_run(
     for ac in criteria:
         spec = ac.structured_spec_json or {}
         check_type = spec.get("check_type", "semantic_evidence")
-        keywords = spec.get("keywords") or _extract_keywords(ac.title) or _extract_keywords(ac.expected_behavior)
+        keywords = spec.get("keywords") or _extract_keywords(ac.expected_behavior) or _extract_keywords(ac.title)
 
         matching_evs = [
             e for e in evidences

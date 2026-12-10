@@ -361,11 +361,12 @@ def main() -> int:
         v7_ready_payload = httpx.get(f"{be_url}/api/ready", timeout=30).json()
         v7_mods = v7_ready_payload.get("v7_modules") or {}
         report["checks"]["v7_ready_modules_active"] = (
-            v7_ready_payload.get("version") in {"7.0.0", "8.0.0"}
+            v7_ready_payload.get("version") in {"7.0.0", "8.0.0", "9.0.0"}
             and bool((v7_mods.get("briefdna") or {}).get("enabled"))
             and bool((v7_mods.get("scope_simulator") or {}).get("enabled"))
             and bool((v7_mods.get("doneproof") or {}).get("enabled"))
         )
+        report["checks"]["v9_version_active"] = v7_ready_payload.get("version") == "9.0.0"
 
         # 29. BriefDNA Knowledge Graph UI + Sync
         page_a.click("nav[aria-label='Workspace sections'] button:has-text('Requirements')")
@@ -431,6 +432,9 @@ def main() -> int:
         page_a.locator("[data-testid='scope-simulator-panel'] button:has-text('Run Deterministic Simulation')").click()
         page_a.wait_for_selector("text=Impact Explanation (Grounded in Deterministic CPM)", timeout=45000)
         report["checks"]["v7_scope_simulator_ui_cpm_computed"] = True
+        report["checks"]["v9_scope_simulator_approved_baseline_badge"] = (
+            page_a.locator("[data-testid='scope-simulator-panel'] >> text=Approved Scope Baseline").count() >= 1
+        )
 
         s5 = SHOT_DIR / "public_05_v7_scope_simulator.png"
         page_a.screenshot(path=str(s5), full_page=True)
@@ -467,9 +471,60 @@ def main() -> int:
         page_a.screenshot(path=str(s6), full_page=True)
         report["screenshots"].append(str(s6))
 
-        # 36. Customer Explicit Human Final Acceptance via DoneProof
+        # 36. Customer Explicit Human Final Acceptance via DoneProof (with V9 Mutual Waiver flow if any criterion failed!)
         page_b.click("nav[aria-label='Customer portal sections'] button:has-text('Progress & Feedback')")
         page_b.wait_for_selector("[data-testid='doneproof-panel']", timeout=25000)
+
+        # Check if any criteria failed in latest run -> test V9 Mutual Waiver workflow across both browsers!
+        dp_panel_txt = page_b.locator("[data-testid='doneproof-panel']").inner_text()
+        if "Failed: 0" not in dp_panel_txt:
+            # Find failed criterion codes and propose mutual waivers as Customer, then confirm as Freelancer!
+            failed_cards = page_b.locator("[data-testid='doneproof-panel'] div:has(span:text-is('Failed'))")
+            waiver_select = page_b.locator("[data-testid='doneproof-panel'] select").first
+            if waiver_select.count() > 0:
+                opt_vals = waiver_select.evaluate(
+                    "sel => Array.from(sel.options).filter(o => o.value).map(o => ({v: o.value, t: o.text}))"
+                )
+                failed_codes = page_b.evaluate(
+                    """() => {
+                        const codes = [];
+                        document.querySelectorAll("[data-testid='doneproof-panel'] span").forEach(sp => {
+                            if (sp.textContent && sp.textContent.trim() === 'Failed') {
+                                const card = sp.closest('div.p-3\\.5');
+                                const codeEl = card ? card.querySelector('span.font-mono') : null;
+                                if (codeEl) codes.push(codeEl.textContent.trim());
+                            }
+                        });
+                        return codes;
+                    }"""
+                )
+                proposed_any = False
+                for opt in opt_vals:
+                    if any(opt["t"].startswith(fc + ":") for fc in failed_codes):
+                        waiver_select.select_option(opt["v"])
+                        page_b.locator("[data-testid='doneproof-panel'] input[placeholder*='mutual waiver']").fill(
+                            f"Both parties mutually waive staging URL text mismatch for public test ({uid})."
+                        )
+                        page_b.locator("[data-testid='doneproof-panel'] button:has-text('Propose Mutual Waiver')").click()
+                        page_b.wait_for_selector("text=Mutual waiver proposed", timeout=20000)
+                        proposed_any = True
+                if proposed_any:
+                    page_a.bring_to_front()
+                    page_a.reload(wait_until="networkidle")
+                    page_a.click("nav[aria-label='Workspace sections'] button:has-text('Execution')")
+                    page_a.click("button:has-text('DoneProof')")
+                    page_a.wait_for_selector("[data-testid='doneproof-panel']", timeout=25000)
+                    confirm_btns = page_a.locator("[data-testid='doneproof-panel'] button:has-text('Confirm Waiver')")
+                    cnt = confirm_btns.count()
+                    for _i in range(cnt):
+                        page_a.locator("[data-testid='doneproof-panel'] button:has-text('Confirm Waiver')").first.click()
+                        page_a.wait_for_timeout(1200)
+                    report["checks"]["v9_mutual_waiver_two_browser_confirmed"] = cnt > 0
+                    page_b.bring_to_front()
+                    page_b.reload(wait_until="networkidle")
+                    page_b.click("nav[aria-label='Customer portal sections'] button:has-text('Progress & Feedback')")
+                    page_b.wait_for_selector("[data-testid='doneproof-panel']", timeout=25000)
+
         page_b.locator("[data-testid='doneproof-panel'] textarea[placeholder*='acceptance notes']").fill(
             f"Customer verified DoneProof results and accepts final delivery ({uid})."
         )

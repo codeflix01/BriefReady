@@ -17,6 +17,7 @@ from app.ai.agents.document_agent import extract_multimodal_source_async
 from app.ai.agents.doneproof_engine import (
     browser_verifier_status,
     classify_criterion,
+    evaluate_run_staleness,
     execute_verification_run,
     generate_acceptance_criteria_from_brief,
     get_mutually_approved_brief,
@@ -25,6 +26,7 @@ from app.ai.agents.doneproof_engine import (
 from app.database import get_db
 from app.models.entities import (
     AcceptanceCriterion,
+    AcceptanceWaiver,
     BriefVersion,
     DeliveryEvidence,
     Project,
@@ -62,8 +64,14 @@ class CriterionCreateRequest(BaseModel):
 
 
 class CriterionHumanReviewRequest(BaseModel):
-    status: str = Field(..., pattern="^(approved|rejected|waived)$")
+    status: str = Field(..., pattern="^(approved|rejected)$")
     note: str = Field(default="", max_length=1500)
+
+
+class MutualWaiverCreateRequest(BaseModel):
+    criterion_id: str = Field(..., min_length=4, max_length=64)
+    verification_run_id: Optional[str] = None
+    reason: str = Field(..., min_length=10, max_length=2000)
 
 
 class VerifyRunRequest(BaseModel):
@@ -124,11 +132,42 @@ def _serialize_evidence(e: DeliveryEvidence) -> dict:
     }
 
 
-def _serialize_run(run: VerificationRun, crit_map: dict[str, AcceptanceCriterion]) -> dict:
+def _serialize_waiver(w: AcceptanceWaiver, crit_map: dict[str, AcceptanceCriterion]) -> dict:
+    c = crit_map.get(w.criterion_id)
+    return {
+        "id": w.id,
+        "criterion_id": w.criterion_id,
+        "criterion_code": c.criterion_code if c else "",
+        "criterion_title": c.title if c else "",
+        "brief_version_id": w.brief_version_id,
+        "approved_brief_hash": w.approved_brief_hash,
+        "verification_run_id": w.verification_run_id,
+        "requested_by_role": w.requested_by_role,
+        "requested_by_name": w.requested_by_name,
+        "reason": w.reason,
+        "freelancer_approved": bool(w.freelancer_approved_by_id),
+        "customer_approved": bool(w.customer_approved_by_id),
+        "status": w.status,
+        "created_at": w.created_at.isoformat() if w.created_at else None,
+        "approved_at": w.approved_at.isoformat() if w.approved_at else None,
+    }
+
+
+def _serialize_run(
+    run: VerificationRun,
+    crit_map: dict[str, AcceptanceCriterion],
+    db: Optional[Session] = None,
+) -> dict:
+    is_stale, stale_reason = (evaluate_run_staleness(db, run.project_id, run) if db is not None else (False, None))
     return {
         "id": run.id,
         "brief_version_id": run.brief_version_id,
         "approved_brief_hash": run.approved_brief_hash,
+        "criterion_set_fingerprint": run.criterion_set_fingerprint,
+        "evidence_set_fingerprint": run.evidence_set_fingerprint,
+        "method_version": run.method_version,
+        "is_stale": is_stale,
+        "stale_reason": stale_reason,
         "worker_execution_id": run.worker_execution_id,
         "target_url": run.target_url,
         "status": run.status,
@@ -205,6 +244,12 @@ def get_doneproof_state(
         .order_by(ProjectAcceptance.created_at.desc())
         .all()
     )
+    waivers = (
+        db.query(AcceptanceWaiver)
+        .filter(AcceptanceWaiver.project_id == project.id)
+        .order_by(AcceptanceWaiver.created_at.desc())
+        .all()
+    )
     return {
         "project_id": project.id,
         "viewer_role": member.role,
@@ -214,11 +259,12 @@ def get_doneproof_state(
         "browser_runtime": browser_verifier_status(),
         "criteria": [_serialize_criterion(c) for c in criteria],
         "evidence": [_serialize_evidence(e) for e in evidences],
-        "latest_run": _serialize_run(runs[0], crit_map) if runs else None,
+        "latest_run": _serialize_run(runs[0], crit_map, db=db) if runs else None,
         "run_history": [
             {
                 "id": r.id,
                 "status": r.status,
+                "is_stale": evaluate_run_staleness(db, project.id, r)[0],
                 "target_url": r.target_url,
                 "browser_engine_used": r.browser_engine_used,
                 "worker_execution_id": r.worker_execution_id,
@@ -228,6 +274,7 @@ def get_doneproof_state(
             }
             for r in runs
         ],
+        "waivers": [_serialize_waiver(w, crit_map) for w in waivers],
         "acceptances": [
             {
                 "id": a.id,
@@ -379,7 +426,10 @@ def record_criterion_human_review(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    """Record an explicit human review outcome (approved/rejected/waived) for a subjective or manual criterion."""
+    """Record an explicit human review outcome (approved/rejected) for a subjective or manual criterion.
+
+    Note: Waiving contractual criteria requires a Mutual Waiver (`POST /doneproof/waivers`) confirmed by BOTH parties.
+    """
     project, member = require_project_membership(db, project_id, current_user)
     ac = (
         db.query(AcceptanceCriterion)
@@ -388,8 +438,6 @@ def record_criterion_human_review(
     )
     if not ac:
         raise HTTPException(status_code=404, detail="Acceptance criterion not found.")
-    if payload.status == "waived" and len(payload.note.strip()) < 8:
-        raise HTTPException(status_code=400, detail="Waiving a criterion requires a clear written reason (at least 8 characters).")
 
     ac.human_review_status = payload.status
     ac.human_review_note = payload.note.strip()
@@ -407,6 +455,118 @@ def record_criterion_human_review(
     db.commit()
     db.refresh(ac)
     return _serialize_criterion(ac)
+
+
+@router.post("/projects/{project_id}/doneproof/waivers", status_code=status.HTTP_201_CREATED)
+def propose_mutual_waiver(
+    project_id: str,
+    payload: MutualWaiverCreateRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """V9 Mutual Waiver: Propose waiving an unresolved/failed approved criterion.
+    Starts as `pending_counterpart`; NEVER takes effect until the other role explicitly approves!"""
+    project, member = require_project_membership(db, project_id, current_user)
+    approved_brief = get_mutually_approved_brief(db, project.id)
+    if not approved_brief:
+        raise HTTPException(status_code=409, detail="Cannot propose a waiver without a mutually approved brief.")
+    ac = (
+        db.query(AcceptanceCriterion)
+        .filter(AcceptanceCriterion.id == payload.criterion_id, AcceptanceCriterion.project_id == project.id)
+        .first()
+    )
+    if not ac:
+        raise HTTPException(status_code=404, detail="Acceptance criterion not found.")
+
+    w = AcceptanceWaiver(
+        project_id=project.id,
+        criterion_id=ac.id,
+        brief_version_id=approved_brief.id,
+        approved_brief_hash=approved_brief.content_hash,
+        verification_run_id=payload.verification_run_id,
+        requested_by_id=current_user.id,
+        requested_by_role=member.role,
+        requested_by_name=current_user.full_name,
+        reason=payload.reason.strip(),
+        freelancer_approved_by_id=current_user.id if member.role == "freelancer" else None,
+        customer_approved_by_id=current_user.id if member.role == "customer" else None,
+        status="pending_counterpart",
+    )
+    db.add(w)
+    notify_project_members(
+        db,
+        project.id,
+        exclude_user_id=current_user.id,
+        kind="waiver_proposed",
+        title=f"Mutual waiver requested for {ac.criterion_code}",
+        message=f"{current_user.full_name} ({member.role}) proposed waiving '{ac.title}'. Your confirmation is required.",
+    )
+    log_audit(db, "acceptance_waiver_proposed", "acceptance_waiver", w.id, project_id=project.id, user_id=current_user.id, details={"criterion_id": ac.id, "role": member.role})
+    db.commit()
+    db.refresh(w)
+    return _serialize_waiver(w, {ac.id: ac})
+
+
+@router.post("/projects/{project_id}/doneproof/waivers/{waiver_id}/approve")
+def approve_mutual_waiver(
+    project_id: str,
+    waiver_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Counterpart confirms a proposed waiver -> promotes to `mutually_approved` (never marks criterion Verified)."""
+    project, member = require_project_membership(db, project_id, current_user)
+    w = db.query(AcceptanceWaiver).filter(AcceptanceWaiver.id == waiver_id, AcceptanceWaiver.project_id == project.id).first()
+    if not w:
+        raise HTTPException(status_code=404, detail="Acceptance waiver not found.")
+    if w.status == "rejected":
+        raise HTTPException(status_code=409, detail="This waiver was already rejected.")
+
+    if member.role == "freelancer":
+        w.freelancer_approved_by_id = current_user.id
+    else:
+        w.customer_approved_by_id = current_user.id
+
+    mutually_approved = bool(w.freelancer_approved_by_id and w.customer_approved_by_id)
+    if mutually_approved:
+        w.status = "mutually_approved"
+        w.approved_at = datetime.now(timezone.utc)
+
+    log_audit(
+        db,
+        "acceptance_waiver_approved",
+        "acceptance_waiver",
+        w.id,
+        project_id=project.id,
+        user_id=current_user.id,
+        details={"role": member.role, "mutually_approved": mutually_approved},
+    )
+    db.commit()
+    db.refresh(w)
+    ac = db.query(AcceptanceCriterion).filter(AcceptanceCriterion.id == w.criterion_id).first()
+    return {
+        **_serialize_waiver(w, {ac.id: ac} if ac else {}),
+        "mutually_approved": mutually_approved,
+    }
+
+
+@router.post("/projects/{project_id}/doneproof/waivers/{waiver_id}/reject")
+def reject_mutual_waiver(
+    project_id: str,
+    waiver_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    project, member = require_project_membership(db, project_id, current_user)
+    w = db.query(AcceptanceWaiver).filter(AcceptanceWaiver.id == waiver_id, AcceptanceWaiver.project_id == project.id).first()
+    if not w:
+        raise HTTPException(status_code=404, detail="Acceptance waiver not found.")
+    w.status = "rejected"
+    log_audit(db, "acceptance_waiver_rejected", "acceptance_waiver", w.id, project_id=project.id, user_id=current_user.id, details={"role": member.role})
+    db.commit()
+    db.refresh(w)
+    ac = db.query(AcceptanceCriterion).filter(AcceptanceCriterion.id == w.criterion_id).first()
+    return _serialize_waiver(w, {ac.id: ac} if ac else {})
 
 
 @router.post("/projects/{project_id}/doneproof/evidence", status_code=status.HTTP_201_CREATED)
@@ -554,7 +714,7 @@ def run_doneproof_verification(
     db.commit()
     sync_project_graph(db, project.id)
     event_bus.publish(project.id, "doneproof_verified", {"run_id": run.id, "status": run.status})
-    return _serialize_run(run, crit_map)
+    return _serialize_run(run, crit_map, db=db)
 
 
 @router.post("/projects/{project_id}/doneproof/runs/{run_id}/cancel")
@@ -588,7 +748,12 @@ def get_doneproof_report(
     crit_map = {c.id: c for c in criteria}
     latest_run = db.query(VerificationRun).filter(VerificationRun.project_id == project.id).order_by(VerificationRun.created_at.desc()).first()
     evidences = db.query(DeliveryEvidence).filter(DeliveryEvidence.project_id == project.id).all()
+    waivers = db.query(AcceptanceWaiver).filter(AcceptanceWaiver.project_id == project.id).order_by(AcceptanceWaiver.created_at.desc()).all()
     acceptances = db.query(ProjectAcceptance).filter(ProjectAcceptance.project_id == project.id).order_by(ProjectAcceptance.created_at.desc()).all()
+    mutually_waived_ids = {
+        w.criterion_id for w in waivers
+        if w.status == "mutually_approved" and (not approved_brief or w.approved_brief_hash == approved_brief.content_hash)
+    }
 
     md_lines = [
         f"# DoneProof Delivery Verification Report — {project.title}",
@@ -612,7 +777,8 @@ def get_doneproof_report(
         for res in latest_run.results:
             c = crit_map.get(res.criterion_id)
             hr = f" | Human Review: `{c.human_review_status}` ({c.human_review_note})" if (c and c.human_review_status) else ""
-            md_lines.append(f"- **{(c.criterion_code + ': ' + c.title) if c else res.criterion_id}** — `[{res.status.upper()}]` via `{res.verification_method}`{hr}")
+            wv = " | **WAIVED (Mutually Approved — NOT Verified)**" if res.criterion_id in mutually_waived_ids else ""
+            md_lines.append(f"- **{(c.criterion_code + ': ' + c.title) if c else res.criterion_id}** — `[{res.status.upper()}]` via `{res.verification_method}`{hr}{wv}")
             md_lines.append(f"  - Expected: {res.expected_condition}")
             md_lines.append(f"  - Observed: {res.observed_result}")
             if res.limitations:
@@ -621,6 +787,17 @@ def get_doneproof_report(
                 md_lines.append(f"  - Corrective Action: {res.corrective_action}")
     else:
         md_lines.append("- No verification run executed yet.")
+
+    md_lines.extend(["", "## Mutually Approved Waivers (Never Classified as Verified)"])
+    if waivers:
+        for w in waivers:
+            c = crit_map.get(w.criterion_id)
+            md_lines.append(
+                f"- **{(c.criterion_code + ': ' + c.title) if c else w.criterion_id}** — `{w.status.upper()}` "
+                f"(Requested by {w.requested_by_name} [{w.requested_by_role}]): {w.reason}"
+            )
+    else:
+        md_lines.append("- No contractual waivers recorded.")
 
     md_lines.extend(["", "## Final Human Acceptance & Waiver Records"])
     if acceptances:
@@ -635,8 +812,9 @@ def get_doneproof_report(
         "project_title": project.title,
         "approved_brief_version": approved_brief.label if approved_brief else None,
         "approved_brief_hash": approved_brief.content_hash if approved_brief else None,
-        "latest_run": _serialize_run(latest_run, crit_map) if latest_run else None,
+        "latest_run": _serialize_run(latest_run, crit_map, db=db) if latest_run else None,
         "evidence_count": len(evidences),
+        "waivers_count": len(waivers),
         "acceptances_count": len(acceptances),
         "markdown_report": "\n".join(md_lines),
     }
@@ -649,7 +827,15 @@ def record_final_acceptance(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    """Explicit authorized human final project acceptance with strict unresolved-criteria & waiver controls."""
+    """V9 Zero-Bypass Final Human Acceptance:
+    - Requires a mutually approved brief.
+    - For `decision == 'accepted'`, REQUIRES a completed/partially_completed non-stale VerificationRun
+      bound strictly to the active `approved_brief.content_hash`, current approved criteria fingerprint,
+      and current delivery evidence fingerprint (zero no-run or stale-run bypass!).
+    - Counts `partially_verified` in unresolved blocking checks.
+    - Failed criteria ALWAYS require a mutually approved `AcceptanceWaiver` (both freelancer & customer).
+    - Freelancer can NEVER unilaterally waive unresolved/unverified obligations.
+    """
     project, member = require_project_membership(db, project_id, current_user)
     approved_brief = get_mutually_approved_brief(db, project.id)
     if not approved_brief:
@@ -666,47 +852,123 @@ def record_final_acceptance(
     criteria = db.query(AcceptanceCriterion).filter(AcceptanceCriterion.project_id == project.id).all()
     crit_map = {c.id: c for c in criteria}
 
+    if payload.decision == "accepted":
+        if run is None:
+            raise HTTPException(
+                status_code=409,
+                detail="Acceptance blocked: no DoneProof verification run has been executed yet. Run DoneProof verification against the current mutually approved scope before recording final acceptance.",
+            )
+        if run.status not in {"completed", "partially_completed"} or len(run.results) == 0:
+            raise HTTPException(
+                status_code=409,
+                detail=f"Acceptance blocked: verification run status is '{run.status}' with {len(run.results)} evaluated criterion result(s). A completed verification run is required before acceptance.",
+            )
+        is_stale, stale_reason = evaluate_run_staleness(db, project.id, run)
+        if is_stale:
+            raise HTTPException(
+                status_code=409,
+                detail=f"Acceptance blocked: verification run is stale and cannot certify current scope ({stale_reason}). Re-run DoneProof verification first.",
+            )
+
+    active_mutual_waivers = {
+        w.criterion_id: w
+        for w in db.query(AcceptanceWaiver)
+        .filter(
+            AcceptanceWaiver.project_id == project.id,
+            AcceptanceWaiver.status == "mutually_approved",
+            AcceptanceWaiver.approved_brief_hash == approved_brief.content_hash,
+        )
+        .all()
+    }
+
     blocking_summary = {
         "failed": 0,
         "insufficient_evidence": 0,
         "human_review_required": 0,
         "verification_unavailable": 0,
         "partially_verified": 0,
+        "mutually_waived": 0,
     }
     waived_items: list[dict] = []
+    unwaived_failed: list[dict] = []
 
     if run:
         for res in run.results:
             c = crit_map.get(res.criterion_id)
-            hr_resolved = bool(c and c.human_review_status in {"approved", "waived"})
+            hr_approved = bool(c and c.human_review_status == "approved")
+            has_mutual_waiver = res.criterion_id in active_mutual_waivers
+
+            if has_mutual_waiver and res.status != "verified":
+                blocking_summary["mutually_waived"] += 1
+                waived_items.append({
+                    "criterion_id": res.criterion_id,
+                    "criterion_code": c.criterion_code if c else "",
+                    "status": res.status,
+                    "waiver_id": active_mutual_waivers[res.criterion_id].id,
+                    "waiver_type": "mutually_approved",
+                })
+                continue
+
             if res.status == "failed":
                 blocking_summary["failed"] += 1
-                waived_items.append({"criterion_id": res.criterion_id, "criterion_code": c.criterion_code if c else "", "status": res.status})
-            elif res.status in {"insufficient_evidence", "human_review_required", "verification_unavailable"} and not hr_resolved:
+                unwaived_failed.append({"criterion_id": res.criterion_id, "criterion_code": c.criterion_code if c else "", "status": res.status})
+            elif res.status in {"insufficient_evidence", "human_review_required", "verification_unavailable", "partially_verified"} and not hr_approved:
                 blocking_summary[res.status] += 1
-                waived_items.append({"criterion_id": res.criterion_id, "criterion_code": c.criterion_code if c else "", "status": res.status})
-            elif res.status == "partially_verified" and not hr_resolved:
-                blocking_summary["partially_verified"] += 1
+                waived_items.append({
+                    "criterion_id": res.criterion_id,
+                    "criterion_code": c.criterion_code if c else "",
+                    "status": res.status,
+                    "waiver_type": "customer_acknowledgement",
+                })
 
-    total_unresolved = (
-        blocking_summary["failed"]
-        + blocking_summary["insufficient_evidence"]
+    total_non_failed_unresolved = (
+        blocking_summary["insufficient_evidence"]
         + blocking_summary["human_review_required"]
         + blocking_summary["verification_unavailable"]
+        + blocking_summary["partially_verified"]
     )
-    if payload.decision == "accepted" and total_unresolved > 0:
-        reason_clean = (payload.waiver_reason or payload.notes or "").strip()
-        if not payload.unverified_acknowledged or len(reason_clean) < 10:
+    total_unresolved = blocking_summary["failed"] + total_non_failed_unresolved
+
+    if payload.decision == "accepted":
+        if blocking_summary["failed"] > 0:
             raise HTTPException(
                 status_code=409,
                 detail=(
-                    f"Acceptance blocked: {blocking_summary['failed']} failed and "
-                    f"{total_unresolved - blocking_summary['failed']} unresolved/unverified criterion check(s) remain. "
-                    "Fix failed items, complete Human Review decisions, or explicitly acknowledge AND enter a written waiver reason (>= 10 characters)."
+                    f"Acceptance blocked: {blocking_summary['failed']} approved criterion check(s) FAILED "
+                    f"({', '.join(x['criterion_code'] or x['criterion_id'] for x in unwaived_failed)}). "
+                    "A unilateral waiver cannot bypass failed contractual criteria — fix the delivery and re-verify, "
+                    "or record a Mutually Approved Waiver confirmed by BOTH freelancer and customer."
                 ),
             )
+        if total_non_failed_unresolved > 0:
+            if member.role == "freelancer":
+                raise HTTPException(
+                    status_code=409,
+                    detail=(
+                        f"Acceptance blocked: {total_non_failed_unresolved} unresolved/partially-verified criterion check(s) remain. "
+                        "A freelancer cannot unilaterally waive unresolved delivery checks — complete verification, record Human Review, "
+                        "or obtain mutual waiver confirmation from the customer."
+                    ),
+                )
+            reason_clean = (payload.waiver_reason or payload.notes or "").strip()
+            if not payload.unverified_acknowledged or len(reason_clean) < 10:
+                raise HTTPException(
+                    status_code=409,
+                    detail=(
+                        f"Acceptance blocked: {total_non_failed_unresolved} unresolved/partially-verified criterion check(s) remain "
+                        f"(partially_verified={blocking_summary['partially_verified']}, "
+                        f"insufficient_evidence={blocking_summary['insufficient_evidence']}, "
+                        f"human_review_required={blocking_summary['human_review_required']}, "
+                        f"verification_unavailable={blocking_summary['verification_unavailable']}). "
+                        "Complete Human Review, record a Mutual Waiver, or explicitly acknowledge AND enter a written waiver reason (>= 10 characters)."
+                    ),
+                )
 
-    waiver_text = (payload.waiver_reason or payload.notes or "").strip() if (payload.decision == "accepted" and total_unresolved > 0) else None
+    waiver_text = (
+        (payload.waiver_reason or payload.notes or "").strip()
+        if (payload.decision == "accepted" and (total_unresolved > 0 or blocking_summary["mutually_waived"] > 0))
+        else None
+    )
 
     rec = ProjectAcceptance(
         project_id=project.id,

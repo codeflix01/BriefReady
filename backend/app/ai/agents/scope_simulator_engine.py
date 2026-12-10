@@ -363,6 +363,50 @@ def compare_baseline_and_proposed(
     }
 
 
+def _resolve_baseline_brief(db: Session, project_id: str) -> tuple[Optional[BriefVersion], str]:
+    """V9 Strict Baseline Resolution: ALWAYS bind to the mutually approved BriefVersion when one exists;
+    only fall back to an unapproved draft tagged explicitly as `exploratory_draft` when none is approved yet."""
+    approved = (
+        db.query(BriefVersion)
+        .filter(BriefVersion.project_id == project_id, BriefVersion.status == "approved")
+        .order_by(BriefVersion.version_number.desc())
+        .first()
+    )
+    if approved is not None:
+        return approved, "approved_scope"
+    latest = (
+        db.query(BriefVersion)
+        .filter(BriefVersion.project_id == project_id)
+        .order_by(BriefVersion.version_number.desc())
+        .first()
+    )
+    return latest, "exploratory_draft"
+
+
+def compute_scenario_content_hash(
+    baseline_fingerprint: str,
+    hourly_rate: Optional[str],
+    baseline_budget: Optional[str],
+    proposed_customer_price: Optional[str],
+    currency: str,
+    hours_per_day: str,
+    working_days_per_week: int,
+    overrides_payload: list[dict[str, Any]],
+) -> str:
+    """Deterministic SHA-256 content hash over scenario parameters & task overrides for approval binding."""
+    canonical = {
+        "baseline_fingerprint": baseline_fingerprint,
+        "hourly_rate": hourly_rate or "",
+        "baseline_budget": baseline_budget or "",
+        "proposed_customer_price": proposed_customer_price or "",
+        "currency": (currency or "USD").upper(),
+        "hours_per_day": hours_per_day,
+        "working_days_per_week": int(working_days_per_week or 5),
+        "overrides": sorted(overrides_payload, key=lambda x: (x.get("operation", ""), x.get("task_key", ""))),
+    }
+    return hashlib.sha256(json.dumps(canonical, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
+
+
 def compute_canonical_baseline_fingerprint(
     db: Session,
     project: Project,
@@ -370,10 +414,11 @@ def compute_canonical_baseline_fingerprint(
     working_days_per_week: int = 5,
 ) -> tuple[str, dict[str, Any]]:
     """Compute a deterministic canonical SHA-256 fingerprint covering ALL simulation-relevant state:
-    brief version/hash, requirements, tasks (id/title/effort/weight/milestone/status),
-    sorted dependencies, milestones, and calendar parameters.
+    mutually approved brief (preferred) or exploratory draft, requirements, tasks (id/title/effort/weight/
+    milestone/status), sorted dependencies, milestones, and calendar parameters.
     """
-    latest_brief = (
+    baseline_brief, baseline_mode = _resolve_baseline_brief(db, project.id)
+    latest_any_brief = (
         db.query(BriefVersion)
         .filter(BriefVersion.project_id == project.id)
         .order_by(BriefVersion.version_number.desc())
@@ -405,11 +450,17 @@ def compute_canonical_baseline_fingerprint(
 
     canonical_state = {
         "project_id": project.id,
+        "baseline_mode": baseline_mode,
         "brief": {
-            "id": latest_brief.id if latest_brief else None,
-            "version": latest_brief.version_number if latest_brief else 0,
-            "status": latest_brief.status if latest_brief else None,
-            "content_hash": latest_brief.content_hash if latest_brief else None,
+            "id": baseline_brief.id if baseline_brief else None,
+            "version": baseline_brief.version_number if baseline_brief else 0,
+            "status": baseline_brief.status if baseline_brief else None,
+            "content_hash": baseline_brief.content_hash if baseline_brief else None,
+        },
+        "latest_brief_revision": {
+            "id": latest_any_brief.id if latest_any_brief else None,
+            "version": latest_any_brief.version_number if latest_any_brief else 0,
+            "content_hash": latest_any_brief.content_hash if latest_any_brief else None,
         },
         "calendar": {
             "hours_per_day": str(hours_per_day.quantize(TWO_DP, rounding=ROUND_HALF_UP)),
@@ -446,13 +497,9 @@ def capture_project_snapshot(
     project: Project,
     hours_per_day: Decimal = Decimal("6.0"),
 ) -> tuple[dict[str, Any], list[SimTaskNode]]:
-    """Capture a read-only isolated snapshot of baseline project brief, tasks, dependencies & milestones."""
-    latest_brief = (
-        db.query(BriefVersion)
-        .filter(BriefVersion.project_id == project.id)
-        .order_by(BriefVersion.version_number.desc())
-        .first()
-    )
+    """Capture a read-only isolated snapshot of baseline project brief (strictly preferring mutually
+    approved brief), tasks, dependencies & milestones."""
+    baseline_brief, baseline_mode = _resolve_baseline_brief(db, project.id)
     tasks = (
         db.query(Task)
         .filter(Task.project_id == project.id, Task.is_applicable.is_(True))
@@ -490,9 +537,10 @@ def capture_project_snapshot(
         )
 
     snapshot = {
-        "baseline_brief_id": latest_brief.id if latest_brief else None,
-        "baseline_brief_version": latest_brief.version_number if latest_brief else 0,
-        "baseline_brief_hash": latest_brief.content_hash if latest_brief else None,
+        "baseline_mode": baseline_mode,
+        "baseline_brief_id": baseline_brief.id if baseline_brief else None,
+        "baseline_brief_version": baseline_brief.version_number if baseline_brief else 0,
+        "baseline_brief_hash": baseline_brief.content_hash if baseline_brief else None,
         "baseline_task_count": len(tasks),
         "milestones": [{"id": m.id, "title": m.title, "sequence_order": m.sequence_order, "status": m.status} for m in milestones],
         "tasks": [

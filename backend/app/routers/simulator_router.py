@@ -16,6 +16,7 @@ from app.ai.agents.scope_simulator_engine import (
     compare_baseline_and_proposed,
     compute_canonical_baseline_fingerprint,
     compute_cpm_schedule,
+    compute_scenario_content_hash,
     explain_simulation_impact,
     parse_decimal_safe,
     understand_proposed_change,
@@ -55,6 +56,7 @@ class SimulationCreateRequest(BaseModel):
     hourly_rate: Optional[str] = None
     baseline_budget: Optional[str] = None
     proposed_customer_price: Optional[str] = None
+    currency: str = Field(default="USD", min_length=3, max_length=12)
     hours_per_day: str = "6.0"
     working_days_per_week: int = Field(default=5, ge=1, le=7)
     assumptions: list[str] = Field(default_factory=list)
@@ -66,6 +68,7 @@ class SimulationUpdateRequest(BaseModel):
     hourly_rate: Optional[str] = None
     baseline_budget: Optional[str] = None
     proposed_customer_price: Optional[str] = None
+    currency: Optional[str] = Field(default=None, min_length=3, max_length=12)
     hours_per_day: Optional[str] = None
     working_days_per_week: Optional[int] = Field(default=None, ge=1, le=7)
     assumptions: Optional[list[str]] = None
@@ -187,6 +190,10 @@ def _serialize_simulation(db: Session, project: Project, sim: ScopeSimulation) -
         "baseline_brief_id": sim.baseline_brief_id,
         "baseline_brief_hash": sim.baseline_brief_hash,
         "baseline_fingerprint": sim.baseline_fingerprint,
+        "baseline_mode": sim.baseline_mode,
+        "scenario_revision": sim.scenario_revision,
+        "scenario_content_hash": sim.scenario_content_hash,
+        "currency": sim.currency,
         "baseline_task_count": sim.baseline_task_count,
         "status": sim.status,
         "is_stale": sim.is_stale,
@@ -257,6 +264,9 @@ async def create_simulation(
         raise HTTPException(status_code=400, detail="hourly_rate cannot be negative.")
     if budget is not None and budget < Decimal("0"):
         raise HTTPException(status_code=400, detail="baseline_budget cannot be negative.")
+    if cust_price is not None and cust_price < Decimal("0"):
+        raise HTTPException(status_code=400, detail="proposed_customer_price cannot be negative.")
+    clean_currency = (payload.currency or "USD").strip().upper()[:12]
 
     snapshot, baseline_nodes = capture_project_snapshot(db, project, hours_per_day=hpd)
     baseline_fp, _ = compute_canonical_baseline_fingerprint(
@@ -273,6 +283,9 @@ async def create_simulation(
         baseline_brief_id=snapshot["baseline_brief_id"],
         baseline_brief_hash=snapshot["baseline_brief_hash"],
         baseline_fingerprint=baseline_fp,
+        baseline_mode=snapshot.get("baseline_mode", "exploratory_draft"),
+        scenario_revision=1,
+        currency=clean_currency,
         baseline_task_count=snapshot["baseline_task_count"],
         status="saved",
         hourly_rate_str=str(rate) if rate is not None else None,
@@ -349,7 +362,20 @@ async def create_simulation(
     sim.calculation_json = comparison
     sim.impact_explanation = explanation
     sim.explanation_mode = exp_mode
-    log_audit(db, "scope_simulation_created", "scope_simulation", sim.id, project_id=project.id, user_id=current_user.id, details={"cycle_detected": comparison.get("cycle_detected", False)})
+    sim.scenario_content_hash = compute_scenario_content_hash(
+        baseline_fingerprint=baseline_fp,
+        hourly_rate=sim.hourly_rate_str,
+        baseline_budget=sim.baseline_budget_str,
+        proposed_customer_price=sim.proposed_customer_price_str,
+        currency=sim.currency,
+        hours_per_day=sim.hours_per_day_str,
+        working_days_per_week=sim.working_days_per_week,
+        overrides_payload=[
+            {"operation": o.operation, "task_key": o.task_key, "effort": o.effort_hours_str, "dur": o.duration_days_str, "extra": o.extra_cost_str, "deps": o.depends_on_keys_json}
+            for o in overrides_objs
+        ],
+    )
+    log_audit(db, "scope_simulation_created", "scope_simulation", sim.id, project_id=project.id, user_id=current_user.id, details={"cycle_detected": comparison.get("cycle_detected", False), "baseline_mode": sim.baseline_mode})
     db.commit()
     db.refresh(sim)
     return _serialize_simulation(db, project, sim)
@@ -372,12 +398,25 @@ async def update_simulation(
         sim.title = payload.title.strip()
     if payload.hourly_rate is not None:
         r_dec = parse_decimal_safe(payload.hourly_rate)
+        if r_dec is not None and r_dec < Decimal("0"):
+            raise HTTPException(status_code=400, detail="hourly_rate cannot be negative.")
         sim.hourly_rate_str = str(r_dec) if r_dec is not None else None
     if payload.baseline_budget is not None:
         b_dec = parse_decimal_safe(payload.baseline_budget)
+        if b_dec is not None and b_dec < Decimal("0"):
+            raise HTTPException(status_code=400, detail="baseline_budget cannot be negative.")
         sim.baseline_budget_str = str(b_dec) if b_dec is not None else None
+    if payload.proposed_customer_price is not None:
+        cp_dec = parse_decimal_safe(payload.proposed_customer_price)
+        if cp_dec is not None and cp_dec < Decimal("0"):
+            raise HTTPException(status_code=400, detail="proposed_customer_price cannot be negative.")
+        sim.proposed_customer_price_str = str(cp_dec) if cp_dec is not None else None
+    if payload.currency is not None:
+        sim.currency = payload.currency.strip().upper()[:12]
     if payload.hours_per_day is not None:
         h_dec = parse_decimal_safe(payload.hours_per_day) or Decimal("6.0")
+        if h_dec <= Decimal("0") or h_dec > Decimal("24"):
+            raise HTTPException(status_code=400, detail="hours_per_day must be between 0.5 and 24.")
         sim.hours_per_day_str = str(h_dec)
     if payload.working_days_per_week is not None:
         sim.working_days_per_week = payload.working_days_per_week
@@ -405,6 +444,7 @@ async def update_simulation(
                 )
             )
         db.flush()
+    db.flush()
     db.refresh(sim)
 
     hpd = parse_decimal_safe(sim.hours_per_day_str) or Decimal("6.0")
@@ -435,6 +475,20 @@ async def update_simulation(
     sim.calculation_json = comparison
     sim.impact_explanation = explanation
     sim.explanation_mode = exp_mode
+    sim.scenario_revision = int(sim.scenario_revision or 1) + 1
+    sim.scenario_content_hash = compute_scenario_content_hash(
+        baseline_fingerprint=sim.baseline_fingerprint or "",
+        hourly_rate=sim.hourly_rate_str,
+        baseline_budget=sim.baseline_budget_str,
+        proposed_customer_price=sim.proposed_customer_price_str,
+        currency=sim.currency,
+        hours_per_day=sim.hours_per_day_str,
+        working_days_per_week=sim.working_days_per_week,
+        overrides_payload=[
+            {"operation": o.operation, "task_key": o.task_key, "effort": o.effort_hours_str, "dur": o.duration_days_str, "extra": o.extra_cost_str, "deps": o.depends_on_keys_json}
+            for o in sim.overrides
+        ],
+    )
     db.commit()
     db.refresh(sim)
     return _serialize_simulation(db, project, sim)
@@ -492,7 +546,13 @@ def submit_simulation_for_approval(
     if stale:
         raise HTTPException(status_code=409, detail=f"Simulation is stale and must be re-run against the latest project baseline: {reason}")
 
-    latest_brief = (
+    approved_brief = (
+        db.query(BriefVersion)
+        .filter(BriefVersion.project_id == project.id, BriefVersion.status == "approved")
+        .order_by(BriefVersion.version_number.desc())
+        .first()
+    )
+    baseline_brief = approved_brief or (
         db.query(BriefVersion)
         .filter(BriefVersion.project_id == project.id)
         .order_by(BriefVersion.version_number.desc())
@@ -500,10 +560,10 @@ def submit_simulation_for_approval(
     )
     cr = ChangeRequest(
         project_id=project.id,
-        baseline_brief_id=latest_brief.id if latest_brief else None,
+        baseline_brief_id=baseline_brief.id if baseline_brief else None,
         requested_by_id=current_user.id,
         requested_by_name=current_user.full_name,
-        request_text=f"[Simulated Scenario: {sim.title}] {sim.change_prompt}",
+        request_text=f"[Simulated Scenario rev.{sim.scenario_revision} ({sim.baseline_mode}): {sim.title}] {sim.change_prompt}",
         classification="new_requirement",
         impact_explanation=sim.impact_explanation,
         affected_deliverables=[ov.title for ov in sim.overrides],
@@ -548,7 +608,6 @@ async def recalculate_stale_simulation(
     rate = parse_decimal_safe(sim.hourly_rate_str)
     budget = parse_decimal_safe(sim.baseline_budget_str)
     cust_price = parse_decimal_safe(sim.proposed_customer_price_str)
-    cust_price = parse_decimal_safe(sim.proposed_customer_price_str)
 
     snapshot, baseline_nodes = capture_project_snapshot(db, project, hours_per_day=hpd)
     baseline_fp, _ = compute_canonical_baseline_fingerprint(
@@ -557,10 +616,25 @@ async def recalculate_stale_simulation(
     sim.baseline_brief_id = snapshot["baseline_brief_id"]
     sim.baseline_brief_hash = snapshot["baseline_brief_hash"]
     sim.baseline_fingerprint = baseline_fp
+    sim.baseline_mode = snapshot.get("baseline_mode", "exploratory_draft")
     sim.baseline_task_count = snapshot["baseline_task_count"]
     sim.snapshot_json = snapshot
     sim.is_stale = False
     sim.stale_reason = None
+    sim.scenario_revision = int(sim.scenario_revision or 1) + 1
+    sim.scenario_content_hash = compute_scenario_content_hash(
+        baseline_fingerprint=baseline_fp,
+        hourly_rate=sim.hourly_rate_str,
+        baseline_budget=sim.baseline_budget_str,
+        proposed_customer_price=sim.proposed_customer_price_str,
+        currency=sim.currency,
+        hours_per_day=sim.hours_per_day_str,
+        working_days_per_week=sim.working_days_per_week,
+        overrides_payload=[
+            {"operation": o.operation, "task_key": o.task_key, "effort": o.effort_hours_str, "dur": o.duration_days_str, "extra": o.extra_cost_str, "deps": o.depends_on_keys_json}
+            for o in sim.overrides
+        ],
+    )
 
     baseline_calc = compute_cpm_schedule(baseline_nodes, hourly_rate=rate, baseline_budget=budget, hours_per_day=hpd, working_days_per_week=sim.working_days_per_week)
     proposed_nodes = _apply_overrides_to_nodes(baseline_nodes, list(sim.overrides))

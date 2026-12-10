@@ -458,11 +458,26 @@ export function ScopeSimulatorPanel({
             <div className="lg:col-span-2 bg-white border border-[#E6E2D8] rounded-xl p-5 space-y-5">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <h3 className="text-base font-semibold text-[#1C1B18]">{activeSim.title}</h3>
                     <span className="text-xs px-2 py-0.5 rounded-full bg-stone-100 text-stone-700">
                       {activeSim.status.replace(/_/g, ' ')}
                     </span>
+                    <span
+                      className={`text-[11px] px-2 py-0.5 rounded-full font-medium ${
+                        activeSim.baseline_mode === 'approved_scope'
+                          ? 'bg-emerald-100 text-emerald-900'
+                          : 'bg-amber-100 text-amber-900'
+                      }`}
+                    >
+                      {activeSim.baseline_mode === 'approved_scope' ? 'Approved Scope Baseline' : 'Exploratory Draft'}
+                    </span>
+                    {activeSim.scenario_revision && (
+                      <span className="text-[11px] font-mono text-stone-500">
+                        rev.{activeSim.scenario_revision}
+                        {activeSim.baseline_fingerprint ? ` · fp:${activeSim.baseline_fingerprint.slice(0, 8)}` : ''}
+                      </span>
+                    )}
                   </div>
                   <p className="text-sm text-stone-600 mt-1">{activeSim.change_prompt}</p>
                 </div>
