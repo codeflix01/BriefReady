@@ -53,11 +53,23 @@ function resolveApiBase(): string {
     console.warn('[BriefReady] Ignoring localhost VITE_API_BASE_URL in public production host; configure an HTTPS backend URL.');
     return '';
   }
+  // In production on Vercel (.vercel.app), route /api/* through Vercel's same-origin rewrite proxy
+  // so HttpOnly session cookies behave as first-party cookies even in third-party-cookie-restricted browsers.
+  if (
+    import.meta.env.PROD &&
+    typeof window !== 'undefined' &&
+    window.location.hostname.endsWith('.vercel.app') &&
+    (!raw || /^https:\/\/briefready-api-2hy9\.onrender\.com$/i.test(raw))
+  ) {
+    return '';
+  }
   return raw;
 }
 
 const API_BASE = resolveApiBase();
-const TOKEN_KEY = 'briefready_token';
+// Ephemeral in-memory tab token ONLY (zero persistent localStorage or sessionStorage JWT exposure).
+// Cross-reload auth uses backend-issued HttpOnly (`briefready_session`) cookies via credentials: 'include'.
+let inMemoryTabToken: string | null = null;
 
 export function getApiUrl(path: string): string {
   const normalizedPath = path.startsWith('/') ? path : `/${path}`;
@@ -65,59 +77,11 @@ export function getApiUrl(path: string): string {
 }
 
 export function getStoredToken(): string | null {
-  try {
-    if (typeof window !== 'undefined') {
-      // Per-tab sessionStorage takes precedence so Freelancer Tab 1 and Customer Tab 2
-      // can stay signed in simultaneously in the same browser without overwriting each other!
-      if (typeof window.sessionStorage?.getItem === 'function') {
-        const tabToken = window.sessionStorage.getItem(TOKEN_KEY);
-        if (tabToken) return tabToken;
-      }
-      if (typeof window.localStorage?.getItem === 'function') {
-        const sharedToken = window.localStorage.getItem(TOKEN_KEY);
-        if (sharedToken && typeof window.sessionStorage?.setItem === 'function') {
-          // Pin this tab to its initial session token so a later login in another tab won't hijack it
-          window.sessionStorage.setItem(TOKEN_KEY, sharedToken);
-        }
-        return sharedToken;
-      }
-    }
-  } catch {
-    return null;
-  }
-  return null;
+  return inMemoryTabToken;
 }
 
-export function setStoredToken(token: string | null, opts?: { tabOnly?: boolean }): void {
-  try {
-    if (typeof window === 'undefined') return;
-    const prevTabToken =
-      typeof window.sessionStorage?.getItem === 'function' ? window.sessionStorage.getItem(TOKEN_KEY) : null;
-
-    if (typeof window.sessionStorage?.setItem === 'function') {
-      if (token) {
-        window.sessionStorage.setItem(TOKEN_KEY, token);
-      } else {
-        window.sessionStorage.removeItem(TOKEN_KEY);
-      }
-    }
-
-    if (typeof window.localStorage?.setItem === 'function') {
-      if (token) {
-        if (!opts?.tabOnly) {
-          window.localStorage.setItem(TOKEN_KEY, token);
-        }
-      } else {
-        // Only clear shared localStorage if it still belongs to this tab's session
-        const shared = window.localStorage.getItem(TOKEN_KEY);
-        if (!prevTabToken || shared === prevTabToken) {
-          window.localStorage.removeItem(TOKEN_KEY);
-        }
-      }
-    }
-  } catch {
-    // ignore storage restriction
-  }
+export function setStoredToken(token: string | null, _opts?: { tabOnly?: boolean }): void {
+  inMemoryTabToken = token && token.trim() ? token.trim() : null;
 }
 
 function formatHttpError(status: number, serverDetail: string | null, path: string): string {

@@ -35,6 +35,7 @@ MAX_PDF_PAGES = 60
 from app.ai.providers.llm_provider import llm_provider
 from app.config import get_settings
 from app.security.auth import detect_prompt_injection, redact_secrets, validate_safe_external_url
+from app.security.network_guard import create_pinned_async_client
 
 _OCR_ENGINE: Any = None
 _OCR_INIT_TRIED: bool = False
@@ -769,9 +770,8 @@ async def extract_url_content_async(raw_url: str) -> DocumentExtractionResult:
     final_content_type = ""
 
     try:
-        async with httpx.AsyncClient(
+        async with create_pinned_async_client(
             timeout=10.0,
-            follow_redirects=False,
             headers={"User-Agent": "BriefReady-SafeFetcher/5.0 (+https://briefready.local)"},
         ) as client:
             for _hop in range(4):

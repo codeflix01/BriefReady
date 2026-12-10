@@ -194,6 +194,9 @@ def get_optional_user(
         return None
 
     user = db.query(User).filter(User.id == user_id, User.is_active.is_(True)).first()
+    if user is not None:
+        from app.database import set_pg_tenant_context
+        set_pg_tenant_context(db, user.id)
     return user
 
 
@@ -411,84 +414,9 @@ def validate_upload(filename: str, size_bytes: int, raw_bytes: Optional[bytes] =
     return safe_name
 
 
-_NUMERIC_OBFUSCATED_HOST_RE = re.compile(r"^(?:0x[0-9a-f]+|\d+|0[0-7]+(?:\.[0-7]+)*)$", re.IGNORECASE)
-
-
-def _assert_global_ip(ip_str: str) -> None:
-    cleaned = (ip_str or "").strip().split("%")[0].strip("[]")
-    try:
-        ip_obj = ipaddress.ip_address(cleaned)
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail="Invalid IP resolution for URL.") from exc
-    if isinstance(ip_obj, ipaddress.IPv6Address) and ip_obj.ipv4_mapped is not None:
-        ip_obj = ip_obj.ipv4_mapped
-    if (
-        ip_obj.is_private
-        or ip_obj.is_loopback
-        or ip_obj.is_link_local
-        or ip_obj.is_multicast
-        or ip_obj.is_reserved
-        or ip_obj.is_unspecified
-        or not ip_obj.is_global
-    ):
-        raise HTTPException(
-            status_code=400,
-            detail="Private, loopback, or non-global IP addresses are blocked for security (SSRF protection).",
-        )
-
-
-BLOCKED_URL_HOSTS = {
-    "localhost",
-    "localhost.localdomain",
-    "metadata.google.internal",
-    "metadata",
-    "169.254.169.254",
-    "0.0.0.0",
-    "::1",
-}
-
-
 def validate_safe_external_url(raw_url: str) -> str:
-    """Strictly validate an external http(s) URL against SSRF (blocks loopback, private LAN, link-local,
-    cloud metadata, alternate octal/hex/decimal IP encodings & IPv6-mapped IPv4 addresses)."""
-    url = (raw_url or "").strip()
-    if not url or len(url) > 2048:
-        raise HTTPException(status_code=400, detail="Please enter a valid website URL (up to 2,048 characters).")
-    parsed = urlparse(url)
-    if parsed.scheme.lower() not in {"http", "https"}:
-        raise HTTPException(status_code=400, detail="Only public http:// and https:// URLs are allowed.")
-    if parsed.username or parsed.password:
-        raise HTTPException(status_code=400, detail="URLs containing embedded credentials are not allowed.")
-    host = (parsed.hostname or "").strip().lower().strip("[]").rstrip(".")
-    if not host or host in BLOCKED_URL_HOSTS or host.endswith((".local", ".internal", ".localhost", ".lan")):
-        raise HTTPException(
-            status_code=400,
-            detail="Private, local, or internal network URLs are blocked for security (SSRF protection).",
-        )
-    if _NUMERIC_OBFUSCATED_HOST_RE.match(host) or any(
-        part.startswith(("0x", "0X")) or (len(part) > 1 and part.startswith("0") and part.isdigit())
-        for part in host.split(".")
-    ):
-        raise HTTPException(
-            status_code=400,
-            detail="Obfuscated or alternate numeric IP addresses are blocked for security (SSRF protection).",
-        )
-    try:
-        _assert_global_ip(host)
-    except HTTPException as exc:
-        if "Invalid IP resolution" not in str(exc.detail):
-            raise
+    """Strictly validate an external http(s) URL against SSRF using pre-connection pinned resolution."""
+    from app.security.network_guard import validate_external_http_url
 
-    try:
-        infos = socket.getaddrinfo(host, parsed.port or (443 if parsed.scheme == "https" else 80), proto=socket.IPPROTO_TCP)
-    except socket.gaierror:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Could not resolve hostname '{host}'. Check that the website URL is publicly accessible.",
-        )
-    if not infos:
-        raise HTTPException(status_code=400, detail=f"No reachable public address found for '{host}'.")
-
-    for info in infos:
-        _assert_global_ip(info[4][0])
-    return url
+    clean_url, _pinned_ip = validate_external_http_url(raw_url, allow_localhost_test=False)
+    return clean_url

@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-10T08:36:09.965224+00:00",
+  "generated_at": "2026-12-10T11:53:13.444952+00:00",
   "version": "9.0.0",
   "graphrag_40_exact_entity_benchmark": {
     "embedding_model": "BAAI/bge-small-en-v1.5 (ONNX)",
@@ -20,7 +20,7 @@
         "recall_at_5": 0.7583,
         "evidence_path_correctness": 0.0,
         "distractor_rejection_rate": 0.9,
-        "avg_latency_ms": 0.35,
+        "avg_latency_ms": 0.16,
         "avg_context_chars": 564
       },
       {
@@ -33,7 +33,7 @@
         "recall_at_5": 0.6042,
         "evidence_path_correctness": 0.0,
         "distractor_rejection_rate": 0.7,
-        "avg_latency_ms": 17.56,
+        "avg_latency_ms": 6.99,
         "avg_context_chars": 639
       },
       {
@@ -46,21 +46,21 @@
         "recall_at_5": 0.775,
         "evidence_path_correctness": 0.975,
         "distractor_rejection_rate": 1.0,
-        "avg_latency_ms": 0.59,
+        "avg_latency_ms": 0.17,
         "avg_context_chars": 1077
       },
       {
         "method": "V9 Precision Entity-Linked GraphRAG",
         "queries": 40,
-        "exact_node_precision": 0.325,
-        "exact_node_recall": 0.8292,
-        "exact_node_f1": 0.4629,
-        "precision_at_5": 0.33,
-        "recall_at_5": 0.7125,
-        "evidence_path_correctness": 0.775,
+        "exact_node_precision": 0.4062,
+        "exact_node_recall": 0.8625,
+        "exact_node_f1": 0.547,
+        "precision_at_5": 0.4062,
+        "recall_at_5": 0.8625,
+        "evidence_path_correctness": 0.8,
         "distractor_rejection_rate": 1.0,
-        "avg_latency_ms": 26.95,
-        "avg_context_chars": 917
+        "avg_latency_ms": 10.64,
+        "avg_context_chars": 754
       }
     ]
   },
@@ -68,7 +68,7 @@
     "total_cases": 50,
     "passed": 50,
     "accuracy_pct": 100.0,
-    "avg_latency_ms": 0.128
+    "avg_latency_ms": 0.047
   },
   "doneproof_20_adversarial_benchmark": {
     "total_cases": 20,
@@ -97,7 +97,7 @@
         "actual": "failed",
         "matched": true,
         "engine": "playwright_chromium",
-        "observed": "Soft-404 / empty error page detected at http://127.0.0.1:52190/soft404 (HTTP 200, title='404 Page Not Found', body=39 chars)."
+        "observed": "Soft-404 / empty error page detected at http://127.0.0.1:62092/soft404 (HTTP 200, title='404 Page Not Found', body=39 chars)."
       },
       {
         "case_id": "DP-03",
@@ -105,7 +105,7 @@
         "actual": "failed",
         "matched": true,
         "engine": "playwright_chromium",
-        "observed": "Soft-404 / empty error page detected at http://127.0.0.1:52190/http404 (HTTP 404, title='', body=9 chars)."
+        "observed": "Soft-404 / empty error page detected at http://127.0.0.1:62092/http404 (HTTP 404, title='', body=9 chars)."
       },
       {
         "case_id": "DP-04",
@@ -113,7 +113,7 @@
         "actual": "failed",
         "matched": true,
         "engine": "playwright_chromium",
-        "observed": "Soft-404 / empty error page detected at http://127.0.0.1:52190/http500 (HTTP 500, title='', body=21 chars)."
+        "observed": "Soft-404 / empty error page detected at http://127.0.0.1:62092/http500 (HTTP 500, title='', body=21 chars)."
       },
       {
         "case_id": "DP-05",
@@ -145,7 +145,7 @@
         "actual": "failed",
         "matched": true,
         "engine": "playwright_chromium",
-        "observed": "Soft-404 / empty error page detected at http://127.0.0.1:52190/broken_form (HTTP 200, title='Spa Form', body=21 chars)."
+        "observed": "Soft-404 / empty error page detected at http://127.0.0.1:62092/broken_form (HTTP 200, title='Spa Form', body=21 chars)."
       },
       {
         "case_id": "DP-09",
@@ -153,7 +153,7 @@
         "actual": "failed",
         "matched": true,
         "engine": "playwright_chromium",
-        "observed": "0 <form> elements and 0 input controls found at http://127.0.0.1:52190/no_form."
+        "observed": "0 <form> elements and 0 input controls found at http://127.0.0.1:62092/no_form."
       },
       {
         "case_id": "DP-10",

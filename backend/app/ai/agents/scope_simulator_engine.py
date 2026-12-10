@@ -34,18 +34,52 @@ from app.models.entities import (
 )
 
 TWO_DP = Decimal("0.01")
+_STRICT_NUMBER_RE = re.compile(r"^[+-]?(?:\d+(?:,\d{3})+|\d+)(?:\.\d+)?$")
+
+
+def parse_decimal_strict(
+    val: Any,
+    *,
+    allow_negative: bool = False,
+    field_name: str = "numeric value",
+) -> Optional[Decimal]:
+    """Strictly validate decimal numeric inputs (optional single leading currency symbol and proper thousands commas).
+
+    Explicitly REJECTS:
+    - Scientific notation (`1e5`, `2E-3`)
+    - `NaN`, `Infinity`, `-Inf`
+    - Embedded junk/letters (`12abc34`, `100usd50`)
+    - Multiple decimal points (`1.2.3`) or ambiguous/European decimal commas (`1,23`, `1,2345`)
+    - Trailing/duplicate signs (`10-`, `--5`)
+    - Negative values when `allow_negative=False`
+    """
+    if val is None:
+        return None
+    raw = str(val).strip()
+    if raw == "":
+        return None
+    if re.search(r"[a-zA-Z]", raw):
+        raise ValueError(f"Invalid {field_name} '{raw}': letters, scientific notation, NaN, and Infinity are not permitted.")
+    # Allow at most one single leading currency symbol ($, €, £, ₹)
+    if raw[0] in "$€£₹":
+        raw = raw[1:].strip()
+    if not raw or not _STRICT_NUMBER_RE.match(raw):
+        raise ValueError(f"Invalid {field_name} '{val}': enter a valid decimal number (e.g., 1200 or 1200.50).")
+    cleaned = raw.replace(",", "")
+    try:
+        dec = Decimal(cleaned)
+    except (InvalidOperation, ValueError) as exc:
+        raise ValueError(f"Invalid {field_name} '{val}'.") from exc
+    if not dec.is_finite():
+        raise ValueError(f"Invalid {field_name} '{val}': value must be finite.")
+    if not allow_negative and dec < Decimal("0"):
+        raise ValueError(f"Invalid {field_name} '{val}': negative values are not permitted.")
+    return dec
 
 
 def parse_decimal_safe(val: Any) -> Optional[Decimal]:
-    if val is None or val == "":
-        return None
-    try:
-        cleaned = re.sub(r"[^0-9.\-]", "", str(val).strip())
-        if not cleaned or cleaned in {"-", ".", "-."}:
-            return None
-        return Decimal(cleaned)
-    except (InvalidOperation, ValueError):
-        return None
+    """Compatibility wrapper using strict validated Decimal parsing (returns None ONLY for empty/None)."""
+    return parse_decimal_strict(val, allow_negative=True, field_name="decimal value")
 
 
 def parse_effort_hours_from_label(label: Optional[str], hours_per_day: Decimal = Decimal("6.0")) -> Optional[Decimal]:

@@ -6,13 +6,14 @@ self-hosted Docker).
 
 V9 Security & Reliability Guarantees:
 - Constant-time HMAC/token authentication (`X-Worker-Token`).
-- Strict SSRF + DNS-rebinding + alternate-IP-encoding defense:
-  - Rejects octal/hex/decimal integer IPv4 encodings (`0177.0.0.1`, `0x7f000001`, `2130706433`).
-  - Unwraps IPv6-mapped IPv4 (`::ffff:127.0.0.1`) before checking private/loopback/link-local/reserved.
-  - Validates EVERY resolved IP via `socket.getaddrinfo()` BEFORE navigation, inside `page.route('**/*', ...)`,
-    AND validates the ACTUAL connected peer IP via `response.server_addr()` AFTER navigation!
+- Pre-connection SSRF + DNS-rebinding + redirect + subresource + ServiceWorker defense:
+  - Rejects octal/hex/decimal integer IPv4 (`0177.0.0.1`, `0x7f000001`, `2130706433`) and IPv6-mapped IPv4 (`::ffff:127.0.0.1`).
+  - Validates scheme (`http`/`https` ONLY; blocks `ws://`, `wss://`, `ftp://`, `file://`).
+  - Pins EVERY HTTP(S) navigation, redirect (<= 4 hops), and subresource via `httpcore.SyncBackend.connect_tcp()`
+    so TCP connects strictly to the single pre-validated public IP (no Chromium raw DNS-rebinding window).
+  - Blocks Service Worker registration (`service_workers="block"`), downloads (`accept_downloads=False`),
+    and WebRTC non-proxied UDP host leaks (`--force-webrtc-ip-handling-policy=disable_non_proxied_udp`).
 - Bounded concurrency semaphore (`MAX_CONCURRENT_JOBS=2`) preventing OOM / resource exhaustion.
-- `accept_downloads=False`, isolated ephemeral BrowserContext per job, bounded timeout (<= 28s).
 - Allowlisted structured assertions ONLY (Desktop/Tablet/Mobile layout overflow, form validation,
   interactive buttons/tabs/search controls, same-origin link liveness, soft-404, payment DOM signatures)
   — ZERO arbitrary user/AI JavaScript execution.
@@ -33,6 +34,8 @@ from datetime import datetime, timezone
 from typing import Any, Optional
 from urllib.parse import urljoin, urlparse
 
+import httpcore
+import httpx
 from fastapi import Depends, FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field
 
@@ -67,7 +70,7 @@ def _require_worker_auth(x_worker_token: Optional[str] = Header(default=None)) -
         raise HTTPException(status_code=401, detail="Invalid or missing X-Worker-Token.")
 
 
-def _assert_public_ip(ip_str: str, context_label: str) -> None:
+def _assert_public_ip(ip_str: str, context_label: str) -> ipaddress.IPv4Address | ipaddress.IPv6Address:
     cleaned = (ip_str or "").strip().split("%")[0].strip("[]")
     try:
         ip_obj = ipaddress.ip_address(cleaned)
@@ -88,6 +91,7 @@ def _assert_public_ip(ip_str: str, context_label: str) -> None:
             status_code=400,
             detail=f"Blocked non-public IP destination ({ip_obj}) for {context_label}.",
         )
+    return ip_obj
 
 
 def validate_ssrf_safe_url(raw_url: str) -> str:
@@ -107,8 +111,10 @@ def validate_ssrf_safe_url(raw_url: str) -> str:
     ):
         raise HTTPException(status_code=400, detail=f"Blocked unsafe host: {host}")
 
-    # Reject alternate numeric IP encodings (decimal integer, hex, octal dotted quads like 0177.0.0.1)
-    if _NUMERIC_HOST_RE.match(host) or any(part.startswith(("0x", "0X")) or (len(part) > 1 and part.startswith("0") and part.isdigit()) for part in host.split(".")):
+    if _NUMERIC_HOST_RE.match(host) or any(
+        part.startswith(("0x", "0X")) or (len(part) > 1 and part.startswith("0") and part.isdigit())
+        for part in host.split(".")
+    ):
         raise HTTPException(status_code=400, detail=f"Blocked obfuscated/alternate numeric IP host: {host}")
 
     try:
@@ -122,6 +128,75 @@ def validate_ssrf_safe_url(raw_url: str) -> str:
     for _fam, _type, _proto, _canon, sockaddr in infos:
         _assert_public_ip(sockaddr[0], host)
     return url
+
+
+def _resolve_and_pin_public_ip(host: str, port: int) -> str:
+    clean_host = (host or "").strip().lower().strip("[]")
+    if ALLOW_TEST_LOCALHOST and clean_host in {"127.0.0.1", "localhost"}:
+        return "127.0.0.1"
+    validate_ssrf_safe_url(f"https://{clean_host}:{port}/")
+    infos = socket.getaddrinfo(clean_host, port, type=socket.SOCK_STREAM)
+    pinned: Optional[str] = None
+    for _fam, _type, _proto, _canon, sockaddr in infos:
+        ip_obj = _assert_public_ip(sockaddr[0], clean_host)
+        if pinned is None:
+            pinned = str(ip_obj)
+    if not pinned:
+        raise HTTPException(status_code=400, detail=f"No verified public IP found for {clean_host}.")
+    return pinned
+
+
+class _WorkerPinnedSyncBackend(httpcore.SyncBackend):
+    """Pre-connection DNS pinning inside httpcore so neither redirects nor subresources can rebind DNS."""
+
+    def __init__(self, verified_ips: Optional[set[str]] = None) -> None:
+        super().__init__()
+        self._verified_ips = verified_ips
+
+    def connect_tcp(self, host: str, port: int, timeout: float | None = None, local_address: str | None = None, socket_options: Any = None):
+        pinned_ip = _resolve_and_pin_public_ip(host, port)
+        if self._verified_ips is not None:
+            self._verified_ips.add(pinned_ip)
+        return super().connect_tcp(
+            host=pinned_ip,
+            port=port,
+            timeout=timeout,
+            local_address=local_address,
+            socket_options=socket_options,
+        )
+
+
+def _create_pinned_client(timeout_s: float = 10.0, verified_ips: Optional[set[str]] = None) -> httpx.Client:
+    transport = httpx.HTTPTransport(http1=True)
+    transport._pool._network_backend = _WorkerPinnedSyncBackend(verified_ips=verified_ips)  # type: ignore[attr-defined]
+    return httpx.Client(transport=transport, timeout=timeout_s, follow_redirects=False)
+
+
+def _pinned_http_get_with_redirects(url: str, timeout_s: float = 7.0, max_redirects: int = 4, verified_ips: Optional[set[str]] = None) -> tuple[str, int, str]:
+    cur = validate_ssrf_safe_url(url)
+    with _create_pinned_client(timeout_s=timeout_s, verified_ips=verified_ips) as client:
+        for _ in range(max_redirects + 1):
+            cur = validate_ssrf_safe_url(cur)
+            r = client.get(cur, headers={"User-Agent": "BriefReady-DoneProof-Worker/9.0"})
+            if r.status_code in {301, 302, 303, 307, 308} and r.headers.get("location"):
+                cur = urljoin(cur, r.headers["location"])
+                continue
+            return str(r.url), r.status_code, (r.text or "")[:12000]
+    raise HTTPException(status_code=400, detail="Exceeded bounded redirect limit (max 4 hops).")
+
+
+def _pinned_host_resolver_rule(raw_url: str) -> Optional[str]:
+    parsed = urlparse((raw_url or "").strip())
+    host = (parsed.hostname or "").strip().lower().strip("[]")
+    if not host or (ALLOW_TEST_LOCALHOST and host in {"127.0.0.1", "localhost"}):
+        return None
+    try:
+        ipaddress.ip_address(host)
+        return None
+    except ValueError:
+        pass
+    pinned = _resolve_and_pin_public_ip(host, parsed.port or (443 if parsed.scheme == "https" else 80))
+    return f"MAP {host} {pinned}"
 
 
 class BrowserVerifyRequest(BaseModel):
@@ -155,43 +230,97 @@ def run_browser_verify(payload: BrowserVerifyRequest) -> dict[str, Any]:
     try:
         from playwright.sync_api import sync_playwright
 
-        with sync_playwright() as p:
+        launch_args = [
+            "--disable-dev-shm-usage",
+            "--no-sandbox",
+            "--disable-gpu",
+            "--disable-extensions",
+            "--disable-features=AsyncDns",
+            "--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
+        ]
+        resolver_rule = _pinned_host_resolver_rule(safe_url)
+        if resolver_rule:
+            launch_args.append(f"--host-resolver-rules={resolver_rule}")
+
+        verified_pinned_ips: set[str] = set()
+        blocked_requests: list[str] = []
+
+        with sync_playwright() as p, _create_pinned_client(
+            timeout_s=min(10.0, payload.timeout_ms / 1000.0),
+            verified_ips=verified_pinned_ips,
+        ) as pinned_client:
             try:
-                browser = p.chromium.launch(
-                    headless=True,
-                    args=["--disable-dev-shm-usage", "--no-sandbox", "--disable-gpu", "--disable-extensions"],
-                )
+                browser = p.chromium.launch(headless=True, args=launch_args)
             except Exception:
                 browser = p.chromium.launch(
                     channel="chrome",
                     headless=True,
-                    args=["--disable-dev-shm-usage", "--no-sandbox", "--disable-extensions"],
+                    args=[a for a in launch_args if a != "--disable-gpu"],
                 )
 
-            blocked_requests: list[str] = []
+            def _make_guard_route():
+                nav_redirects = {"count": 0}
 
-            def _guard_route(route):
-                req_url = route.request.url
-                if req_url.startswith(("data:", "blob:", "about:")):
-                    route.continue_()
-                    return
-                try:
-                    validate_ssrf_safe_url(req_url)
-                    route.continue_()
-                except Exception:
-                    blocked_requests.append(req_url[:160])
-                    route.abort("blockedbyclient")
+                def _guard_route(route):
+                    req = route.request
+                    req_url = req.url
+                    if req_url.startswith(("data:", "blob:", "about:")):
+                        route.continue_()
+                        return
+                    try:
+                        validate_ssrf_safe_url(req_url)
+                        parsed_req = urlparse(req_url)
+                        host_req = (parsed_req.hostname or "").strip().lower().strip("[]")
+                        if ALLOW_TEST_LOCALHOST and host_req in {"127.0.0.1", "localhost"}:
+                            route.continue_()
+                            return
 
-            # 1. Desktop 1280x800
-            d_ctx = browser.new_context(viewport={"width": 1280, "height": 800}, accept_downloads=False)
+                        # Proxy EVERY external HTTP(S) navigation, redirect, & subresource through pre-pinned IP socket!
+                        safe_req_headers = {
+                            k: v
+                            for k, v in (req.headers or {}).items()
+                            if k.lower() not in {"host", "content-length", "connection", "accept-encoding"}
+                        }
+                        safe_req_headers["Accept-Encoding"] = "identity"
+                        body_bytes = req.post_data_buffer if hasattr(req, "post_data_buffer") else None
+                        proxied = pinned_client.request(
+                            method=req.method,
+                            url=req_url,
+                            headers=safe_req_headers,
+                            content=body_bytes,
+                        )
+                        if proxied.status_code in {301, 302, 303, 307, 308} and proxied.headers.get("location"):
+                            nav_redirects["count"] += 1
+                            if nav_redirects["count"] > 4:
+                                raise HTTPException(status_code=400, detail="Exceeded max 4 redirects.")
+                            redir_target = urljoin(req_url, proxied.headers["location"])
+                            validate_ssrf_safe_url(redir_target)
+
+                        resp_headers = {
+                            k: v
+                            for k, v in proxied.headers.items()
+                            if k.lower() not in {"content-encoding", "transfer-encoding", "connection", "content-length"}
+                        }
+                        route.fulfill(status=proxied.status_code, headers=resp_headers, body=proxied.content)
+                    except Exception:
+                        blocked_requests.append(req_url[:160])
+                        route.abort("blockedbyclient")
+
+                return _guard_route
+
+            # 1. Desktop 1280x800 (Service Workers blocked to prevent fetch/route bypass)
+            d_ctx = browser.new_context(
+                viewport={"width": 1280, "height": 800},
+                accept_downloads=False,
+                service_workers="block",
+            )
             page = d_ctx.new_page()
             page.set_default_timeout(payload.timeout_ms)
-            page.route("**/*", _guard_route)
+            page.route("**/*", _make_guard_route())
 
             resp = page.goto(safe_url, wait_until="domcontentloaded", timeout=payload.timeout_ms)
             page.wait_for_timeout(650)
 
-            # Post-navigation DNS-rebinding defense: verify actual connected peer IP!
             if resp is not None and not ALLOW_TEST_LOCALHOST:
                 try:
                     srv_addr = resp.server_addr()
@@ -220,7 +349,6 @@ def run_browser_verify(payload: BrowserVerifyRequest) -> dict[str, Any]:
                 page.evaluate("() => Math.max(0, document.documentElement.scrollWidth - window.innerWidth)") or 0
             )
 
-            # Allowlisted interactive controls inspection (non-destructive)
             interactive_summary = page.evaluate(
                 """() => {
                     const buttons = Array.from(document.querySelectorAll('button, [role="button"], a.btn, input[type="submit"]'))
@@ -232,7 +360,6 @@ def run_browser_verify(payload: BrowserVerifyRequest) -> dict[str, Any]:
                 }"""
             ) or {}
 
-            # Structured 7-state form inspection (non-destructive)
             form_count = page.locator("form").count()
             input_count = page.locator("form input, form textarea, form select").count()
             required_inputs = page.locator("form [required], form [aria-required='true']").count()
@@ -270,7 +397,6 @@ def run_browser_verify(payload: BrowserVerifyRequest) -> dict[str, Any]:
 
             payment_signatures = sorted(set(m.group(0)[:60] for m in _PAYMENT_SIG_RE.finditer(raw_html)))
 
-            # Same-origin internal links (bounded <= 6)
             base_host = urlparse(final_url).netloc
             hrefs = page.eval_on_selector_all("a[href]", "els => els.map(e => e.getAttribute('href')).slice(0, 24)") or []
             internal_links_checked: list[dict[str, Any]] = []
@@ -282,14 +408,13 @@ def run_browser_verify(payload: BrowserVerifyRequest) -> dict[str, Any]:
                 if urlparse(abs_u).netloc == base_host and abs_u not in seen_links and len(seen_links) < 6:
                     seen_links.add(abs_u)
                     try:
-                        validate_ssrf_safe_url(abs_u)
-                        lr = page.request.get(abs_u, timeout=6000)
-                        ltxt = (lr.text() or "")[:2000] if lr.status == 200 else ""
-                        l_soft404 = lr.status == 200 and bool(_SOFT_404_RE.search(ltxt)) and len(ltxt) < 1200
+                        _lu, lstatus, lraw = _pinned_http_get_with_redirects(abs_u, timeout_s=6.0, verified_ips=verified_pinned_ips)
+                        ltxt = lraw[:2000] if lstatus == 200 else ""
+                        l_soft404 = lstatus == 200 and bool(_SOFT_404_RE.search(ltxt)) and len(ltxt) < 1200
                         internal_links_checked.append({
                             "url": abs_u,
-                            "status": lr.status,
-                            "ok": (200 <= lr.status < 400) and not l_soft404,
+                            "status": lstatus,
+                            "ok": (200 <= lstatus < 400) and not l_soft404,
                             "soft_404": l_soft404,
                         })
                     except Exception as le:
@@ -301,15 +426,19 @@ def run_browser_verify(payload: BrowserVerifyRequest) -> dict[str, Any]:
                 desktop_shot_uri = "data:image/jpeg;base64," + base64.b64encode(shot_bytes).decode("ascii")
             d_ctx.close()
 
-            # 2. Tablet 768x1024 + Mobile 390x844 viewports
+            # 2. Tablet 768x1024 + Mobile 390x844 viewports (Service Workers blocked)
             tablet_overflow_px = None
             mobile_overflow_px = None
             mobile_shot_uri = None
             if payload.check_viewports:
-                t_ctx = browser.new_context(viewport={"width": 768, "height": 1024}, accept_downloads=False)
+                t_ctx = browser.new_context(
+                    viewport={"width": 768, "height": 1024},
+                    accept_downloads=False,
+                    service_workers="block",
+                )
                 t_page = t_ctx.new_page()
                 t_page.set_default_timeout(payload.timeout_ms)
-                t_page.route("**/*", _guard_route)
+                t_page.route("**/*", _make_guard_route())
                 t_page.goto(safe_url, wait_until="domcontentloaded", timeout=payload.timeout_ms)
                 t_page.wait_for_timeout(350)
                 tablet_overflow_px = int(
@@ -317,10 +446,14 @@ def run_browser_verify(payload: BrowserVerifyRequest) -> dict[str, Any]:
                 )
                 t_ctx.close()
 
-                m_ctx = browser.new_context(viewport={"width": 390, "height": 844}, accept_downloads=False)
+                m_ctx = browser.new_context(
+                    viewport={"width": 390, "height": 844},
+                    accept_downloads=False,
+                    service_workers="block",
+                )
                 m_page = m_ctx.new_page()
                 m_page.set_default_timeout(payload.timeout_ms)
-                m_page.route("**/*", _guard_route)
+                m_page.route("**/*", _make_guard_route())
                 m_page.goto(safe_url, wait_until="domcontentloaded", timeout=payload.timeout_ms)
                 m_page.wait_for_timeout(400)
                 mobile_overflow_px = int(
@@ -362,6 +495,8 @@ def run_browser_verify(payload: BrowserVerifyRequest) -> dict[str, Any]:
             "viewports_tested": ["1280x800", "768x1024", "390x844"] if payload.check_viewports else ["1280x800"],
             "internal_links_checked": internal_links_checked,
             "blocked_unsafe_requests": blocked_requests[:10],
+            "verified_pinned_ips": sorted(verified_pinned_ips),
+            "service_workers_blocked": True,
             "desktop_screenshot_uri": desktop_shot_uri,
             "mobile_screenshot_uri": mobile_shot_uri,
             "duration_ms": int((time.perf_counter() - t0) * 1000),
