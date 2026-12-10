@@ -522,8 +522,11 @@ def main() -> int:
                     confirm_btns = page_a.locator("[data-testid='doneproof-panel'] button:has-text('Confirm Waiver')")
                     cnt = confirm_btns.count()
                     for _i in range(cnt):
-                        page_a.locator("[data-testid='doneproof-panel'] button:has-text('Confirm Waiver')").first.click()
-                        page_a.wait_for_timeout(1200)
+                        btn = page_a.locator("[data-testid='doneproof-panel'] button:has-text('Confirm Waiver')").first
+                        btn.wait_for(state="visible", timeout=20000)
+                        with page_a.expect_response(lambda r: "/doneproof/waivers/" in r.url and r.url.endswith("/approve") and r.request.method == "POST", timeout=25000):
+                            btn.click()
+                        page_a.wait_for_selector("[data-testid='doneproof-panel']", timeout=25000)
                     report["checks"]["v9_mutual_waiver_two_browser_confirmed"] = cnt > 0
                     page_b.bring_to_front()
                     page_b.reload(wait_until="networkidle")
@@ -539,7 +542,9 @@ def main() -> int:
         waiver_input = page_b.locator("[data-testid='doneproof-panel'] input[placeholder*='Written waiver reason']")
         if waiver_input.count() > 0:
             waiver_input.first.fill(f"Customer manually reviewed remaining items and waives automated checks ({uid}).")
-        page_b.locator("[data-testid='doneproof-panel'] button:has-text('Record Human Decision')").click()
+        with page_b.expect_response(lambda r: "/doneproof/accept" in r.url and r.request.method == "POST", timeout=25000) as acc_resp:
+            page_b.locator("[data-testid='doneproof-panel'] button:has-text('Record Human Decision')").click()
+        assert acc_resp.value.status == 200, f"DoneProof accept returned {acc_resp.value.status}: {acc_resp.value.text()}"
         page_b.wait_for_selector("text=recorded permanently in the project audit log", timeout=25000)
         report["checks"]["v7_doneproof_customer_final_acceptance"] = True
 

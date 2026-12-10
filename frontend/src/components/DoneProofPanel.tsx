@@ -638,31 +638,41 @@ export function DoneProofPanel({ projectId, viewerRole, onAcceptanceUpdated }: D
                     <div className="flex items-center gap-1.5">
                       <button
                         type="button"
+                        disabled={busy !== null}
                         onClick={async () => {
                           setBusy(`approve-waiver:${w.id}`);
+                          setError(null);
                           try {
                             await api.approveMutualWaiver(projectId, w.id);
+                            setFeedback(`Mutual waiver for ${w.criterion_code} confirmed by ${viewerRole}.`);
                             await loadState();
+                          } catch (err) {
+                            setError(err instanceof Error ? err.message : 'Unable to confirm mutual waiver.');
                           } finally {
                             setBusy(null);
                           }
                         }}
-                        className="px-2.5 py-1 rounded bg-[#2F5D50] text-white font-semibold"
+                        className="px-2.5 py-1 rounded bg-[#2F5D50] text-white font-semibold disabled:opacity-60"
                       >
                         Confirm Waiver ({viewerRole})
                       </button>
                       <button
                         type="button"
+                        disabled={busy !== null}
                         onClick={async () => {
                           setBusy(`reject-waiver:${w.id}`);
+                          setError(null);
                           try {
                             await api.rejectMutualWaiver(projectId, w.id);
+                            setFeedback(`Mutual waiver for ${w.criterion_code} rejected by ${viewerRole}.`);
                             await loadState();
+                          } catch (err) {
+                            setError(err instanceof Error ? err.message : 'Unable to reject mutual waiver.');
                           } finally {
                             setBusy(null);
                           }
                         }}
-                        className="px-2.5 py-1 rounded border border-red-300 text-red-700 font-semibold"
+                        className="px-2.5 py-1 rounded border border-red-300 text-red-700 font-semibold disabled:opacity-60"
                       >
                         Reject
                       </button>
