@@ -73,17 +73,8 @@ export function InviteAcceptPage() {
         password,
         otp_code: otpCode.trim() || undefined,
       });
-      // On another device/mobile/WhatsApp browser (no existing session in localStorage), persist the customer session
-      // normally so reloads stay signed in; if testing two tabs in the same browser where a freelancer is already signed in,
-      // isolate this customer session to this tab so the freelancer tab is never overwritten!
-      const hasExistingSharedSession = (() => {
-        try {
-          return Boolean(typeof window !== 'undefined' && window.localStorage?.getItem('briefready_token'));
-        } catch {
-          return false;
-        }
-      })();
-      setSession(res.auth, { tabOnly: hasExistingSharedSession });
+      // Store in-memory tab token (zero persistent Web Storage JWT) alongside backend HttpOnly session cookie
+      setSession(res.auth, { tabOnly: true });
       navigate(`/portal/${res.project_id}`);
     } catch (err) {
       setSubmitError(err instanceof Error ? err.message : 'Could not verify invitation.');

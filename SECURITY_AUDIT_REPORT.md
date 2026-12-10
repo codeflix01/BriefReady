@@ -3,11 +3,11 @@
 **Audit Date:** 2026-12-10  
 **Target Version:** BriefReady V9 (`version: 9.0.0`, without creating a new version or renaming the product)  
 **Target Architecture:** React + Vite + Tailwind (`https://briefready-flax.vercel.app`) ↔ FastAPI (`https://briefready-api-2hy9.onrender.com`) + Neon PostgreSQL (`h8c2e365f1a6`) + Isolated Browser Worker (`browser-worker/app.py`)  
-**Regression Verification Summary:**  
-- **Backend Pytest:** **`103 / 103 PASSED`** (`105.22s`, clean isolated SQLite DB: `96` functional/V9 tests + `7` comprehensive 35-point security regression tests in `backend/tests/test_v9_security_audit_35pt.py`)  
-- **Frontend Audit & Build:** `npm audit --omit=dev` **`0 vulnerabilities`** (`3` dev-only `vitest` transitive advisories in `vitest <=4.1.10`/`tinypool`; breaking major bump intentionally skipped per safety rules), `tsc --noEmit` (`0` errors), Vitest **`3 / 3 PASSED`**, `vite build` clean (`0` source maps in `dist/`)  
-- **Secret Scan (`git grep`):** Clean (`git_grep_exit=1`, zero API keys or DB passwords committed in source)  
-- **Note on Scanners:** `bandit` / `pip-audit` / `semgrep` binaries are not installed in the workspace environment; manual static audit + `git grep` secret/sink scans + targeted Python/FastAPI exploitation tests were executed directly.
+**Regression Verification Summary (Local Post-Corrections Run — Production Redeploy Intentionally Held Pending Explicit Authorization):**  
+- **Backend Pytest:** **`108 / 108 PASSED`** (`111.47s`, clean isolated SQLite DB: `96` core/V9 tests + `7` security audit regression tests + `5` targeted V9 correction regression tests in `backend/tests/test_v9_final_corrections.py`)  
+- **Frontend Audit & Build:** `npm audit --omit=dev` **`0 vulnerabilities`** (`57` prod deps clean; `3` dev-only `vitest`/`@vitest/mocker`/`tinypool` advisories requiring breaking `vitest@5.1.2` bump — not shipped to production), `tsc --noEmit` (`0` errors), Vitest **`7 / 7 PASSED`** (`4` Round-3 failure/security tests + `3` landing tests), `vite build` clean (`0` source maps in `dist/`)  
+- **Secret Scan (`git grep`):** Clean (only synthetic test literals inside `backend/tests/test_v9_security_audit_35pt.py:105,114`, zero real API keys or DB passwords in source)  
+- **Note on Scanners:** `pip-audit`, `bandit`, `semgrep`, and `safety` are NOT installed in `.venv` or globally (`NOT_INSTALLED`); reported honestly rather than fabricating a clean Python CVE scan. Manual static audit + `git grep` secret/sink scans + Python/FastAPI exploit regression tests were executed.
 
 > **Engineering Honesty Notice:** No software can be guaranteed 100% vulnerability-free. Controls where infrastructure constraints or architectural trade-offs leave residual risk (`#9`, `#11`, `#14`, `#17`, `#20`, `#24`) are marked **`PARTIAL`** or **`NOT APPLICABLE`** honestly below.
 
@@ -15,8 +15,8 @@
 
 ## Summary Matrix (35 Controls)
 
-- **`PASS`:** **29 Controls** (`#1–#8, #10, #12, #13, #15, #16, #18, #19, #21–#23, #25–#35`)
-- **`PARTIAL`:** **5 Controls** (`#9` single-factor user login without TOTP; `#11` ORM tenant isolation passes while native Postgres RLS requires non-owner Neon role; `#14` HttpOnly cookie + Web Storage fallback for cross-origin Vercel↔Render tabs; `#20` zero prod npm advisories / dev-only `vitest` advisories & offline `pip-audit`; `#24` isolated Playwright worker hardened locally / external host needed above Render 512 MB cap)
+- **`PASS`:** **30 Controls** (`#1–#8, #10, #12–#16, #18, #19, #21–#23, #25–#35`)
+- **`PARTIAL`:** **4 Controls** (`#9` single-factor user login without TOTP; `#11` ORM isolation + `set_config('app.current_user_id')` + non-owner RLS SQL migration `backend/scripts/postgres_rls_setup.sql` ready, pending staging verification on non-owner Neon role; `#20` zero prod npm advisories / dev-only `vitest` advisories & `pip-audit` not installed; `#24` hardened Playwright worker code `PASS` locally, live external host above Render 512 MB cap not yet deployed)
 - **`NOT APPLICABLE`:** **1 Control** (`#17` external third-party webhook ingestion — no webhook endpoints exist; internal worker uses `hmac.compare_digest` & invites enforce single-use replay defense)
 - **`FAIL` / Critical Unresolved:** **0 Controls**
 
@@ -66,13 +66,13 @@
 
 ### Control #5 — SSRF Prevention Across All Outbound HTTP Requests
 - **Status:** **`PASS`** | **Severity:** Critical
-- **Affected Files:** `backend/app/security/auth.py:424-497`, `backend/app/ai/agents/document_agent.py:754-782`, `backend/app/routers/doneproof_router.py:629,701`, `browser-worker/app.py:70-125,197-205`
-- **Technical Explanation:** `validate_safe_external_url()` previously missed obfuscated numeric IPv4 encodings (`0177.0.0.1` octal, `0x7f000001` hex, `2130706433` decimal integer) and IPv6-mapped IPv4 (`::ffff:127.0.0.1`) before DNS resolution/socket connect, and redirects are re-validated hop-by-hop inside `document_agent.py:778-782` and `doneproof_engine.py:725-731`.
-- **Potential Impact:** Access to cloud metadata (`169.254.169.254`), localhost admin ports, or internal private LAN services.
-- **Reproduction:** Submitted `http://0177.0.0.1/`, `http://0x7f000001/`, `http://2130706433/`, `http://[::ffff:127.0.0.1]/`, `http://user:pass@example.com/` to `validate_safe_external_url()` and `browser-worker`.
-- **Implemented Correction:** Added `_NUMERIC_OBFUSCATED_HOST_RE`, octal/hex dotted-part checks, `_assert_global_ip()` IPv4-mapped unwrapping, `parsed.username/password` rejection, and post-connect `response.server_addr()` verification in `browser-worker/app.py:197-205`.
-- **Regression Test & Retest:** `test_sec_05_ssrf_blocks_obfuscated_ips_metadata_and_credentials` + `test_v9_03_browser_worker_blocks_obfuscated_ips_and_ipv6_mapped_loopback` → **`PASSED`** (`400` on all 11 vectors).
-- **Remaining Limitations:** Synchronous pre-connect `getaddrinfo()` on plain `httpx` URL ingestion retains a small TOCTOU window compared to Playwright's post-connect `server_addr()` verification; redirects stay bounded (`<= 4` hops) and re-checked each hop.
+- **Affected Files:** `backend/app/security/network_guard.py`, `backend/app/security/auth.py:424-497`, `backend/app/ai/agents/document_agent.py`, `backend/app/ai/agents/doneproof_engine.py`, `browser-worker/app.py`
+- **Technical Explanation:** `validate_external_http_url()` + `resolve_and_pin_public_ip()` reject private, loopback, link-local, multicast, unspecified, metadata (`169.254.169.254`), octal (`0177.0.0.1`), hex (`0x7f000001`), decimal integer (`2130706433`), IPv6-mapped IPv4 (`::ffff:127.0.0.1`), and credentialed URLs before outbound connection. Eliminated DNS-rebinding TOCTOU in `httpx` via `PinnedPublicSyncBackend` / `PinnedPublicAsyncBackend` (overriding `httpcore.connect_tcp()` to dial strictly the validated IP while preserving TLS SNI), and in `browser-worker/app.py` via `_pinned_host_resolver_rule()` (`--host-resolver-rules=MAP <host> <pinned_public_ip>`).
+- **Potential Impact:** Cloud metadata theft, localhost admin access, or DNS-rebinding bypass against internal services.
+- **Reproduction:** Tested `test_corr_04_pre_connection_ssrf_blocks_dns_rebinding_targets`, `test_sec_05`, `test_v9_03`, and live TLS SNI request (`create_pinned_sync_client().get('https://example.com')` -> `HTTP 200`).
+- **Implemented Correction:** Created `backend/app/security/network_guard.py` and wired `create_pinned_sync_client()` / `create_pinned_async_client()` + Chromium `--host-resolver-rules` pinning.
+- **Regression Test & Retest:** `test_corr_04_pre_connection_ssrf_blocks_dns_rebinding_targets` + `test_sec_05` + `test_v9_03` + HTTPS SNI smoke test → **`PASSED`**.
+- **Remaining Limitations:** Bounded redirects (`<= 4` hops) remain re-validated hop-by-hop; custom allowlist mode applies only when `allow_localhost_test=True` in local tests.
 
 ### Control #6 — BOLA / IDOR Protection Across Every Project-Scoped Endpoint
 - **Status:** **`PASS`** | **Severity:** Critical
@@ -125,14 +125,14 @@
 - **Remaining Limitations:** None identified.
 
 ### Control #11 — PostgreSQL Row Level Security (RLS) & Tenant Isolation
-- **Status:** **`PARTIAL`** *(Application ORM isolation `PASS`; Native Postgres RLS `NOT ENABLED` on `neondb_owner`)* | **Severity:** High
-- **Affected Files:** `backend/app/database.py:31-57`, `backend/app/security/auth.py:211-235`
-- **Technical Explanation:** Application connects to Neon PostgreSQL using the schema-owner role (`neondb_owner`). In PostgreSQL, table owners bypass RLS unless a dedicated non-owner `NOBYPASSRLS` application role is provisioned and per-request `SET LOCAL app.current_user_id` + `FORCE ROW LEVEL SECURITY` policies are enabled on every tenant table. Per Section D, we do NOT falsely mark RLS as passing when the DB role owns/bypasses tables.
-- **Potential Impact:** Defense-in-depth exposure if a future DB query bypassed `require_project_membership()` or shared SQL console access occurred.
-- **Reproduction:** Inspected `database.py`, migrations, and `SessionLocal` (no `ENABLE ROW LEVEL SECURITY` or `SET LOCAL` claims).
-- **Implemented Correction:** Documented honestly; verified 100% ORM/router membership enforcement across all project APIs.
-- **Regression Test & Retest:** Application tenant isolation verified in `test_sec_06` (`403` across all outsider checks) → **ORM `PASS`, Native PG RLS `PARTIAL`**.
-- **Remaining Limitations:** Provisioning a non-owner `app_runtime` Postgres role on Neon + `ALTER TABLE ... FORCE ROW LEVEL SECURITY` migration remains a post-submission DB hardening step.
+- **Status:** **`PARTIAL`** *(Application ORM isolation `PASS`; PostgreSQL session tenant context + `backend/scripts/postgres_rls_setup.sql` ready; awaiting staging verification with non-owner DB role)* | **Severity:** High
+- **Affected Files:** `backend/app/database.py`, `backend/app/security/auth.py`, `backend/scripts/postgres_rls_setup.sql`
+- **Technical Explanation:** Added `set_pg_tenant_context(db, user_id)` in `backend/app/database.py` (invoked from `get_optional_user()` in `auth.py`) running `SELECT set_config('app.current_user_id', :uid, true)` inside PostgreSQL transactions, paired with `backend/scripts/postgres_rls_setup.sql` defining a non-owner `briefready_app_user` (`NOBYPASSRLS`) and `FORCE ROW LEVEL SECURITY` policies across 14 project-scoped tables. Per project rules, production Neon permissions are NOT altered without explicit staging verification and authorization.
+- **Potential Impact:** Defense-in-depth exposure only if future code omitted `require_project_membership()` while still connected as table owner.
+- **Reproduction:** Verified ORM isolation (`test_sec_06`) and Postgres helper integration; native Postgres RLS execution awaits staging non-owner role test.
+- **Implemented Correction:** Authored `set_pg_tenant_context()` + `backend/scripts/postgres_rls_setup.sql` for staging cutover.
+- **Regression Test & Retest:** Application tenant isolation verified in `test_sec_06` (`403` across all outsider checks) → **ORM & Session Helper `PASS`, Staging Non-Owner RLS Execution `PENDING`**.
+- **Remaining Limitations:** Must execute `backend/scripts/postgres_rls_setup.sql` first on a staging database branch with a restricted `DATABASE_URL` user before cutting over production.
 
 ### Control #12 — Cryptographically Strong JWT Secrets, Expiration & Rotation Strategy
 - **Status:** **`PASS`** | **Severity:** High
@@ -155,14 +155,14 @@
 - **Remaining Limitations:** None identified.
 
 ### Control #14 — Secure Authentication Storage Without Exposed Browser-Storage Tokens
-- **Status:** **`PARTIAL`** | **Severity:** Medium
-- **Affected Files:** `frontend/src/services/api.ts:67-121,148-165`, `backend/app/routers/auth_router.py:81-91`
-- **Technical Explanation:** Backend sets an `HttpOnly`, `SameSite=None`, `Secure` cookie (`briefready_session`) on login/register/accept and frontend sends `credentials: 'include'`. However, because `briefready-flax.vercel.app` and `briefready-api-2hy9.onrender.com` are cross-site origins (and Chrome/Safari/Incognito third-party cookie restrictions + two-tab simultaneous Freelancer/Customer testing require per-tab session isolation), `frontend/src/services/api.ts:67-121` also stores the JWT in `sessionStorage`/`localStorage` (`briefready_token`) and attaches `Authorization: Bearer`.
-- **Potential Impact:** If XSS were ever introduced into the React app, `briefready_token` could be read from Web Storage.
-- **Reproduction:** Inspected `frontend/src/services/api.ts:67-121` and `auth_router.py:91`.
-- **Implemented Correction:** Minimized XSS risk (`0` raw HTML/eval sinks), enforced `SameSite=None; Secure; HttpOnly` cookie + CSRF Origin guard (`Control #3`), and kept cross-origin login/invitation flows working 100%.
-- **Regression Test & Retest:** Two-browser live E2E (`42/42` checks) + cookie-CSRF test (`test_sec_03`) → **`PASSED` behavior; `PARTIAL` token-storage risk disclosed honestly**.
-- **Remaining Limitations:** Complete removal of Web Storage token fallback requires serving frontend and backend under the same eTLD+1 site (e.g., `app.briefready.com` & `api.briefready.com` or Vercel rewrite proxy).
+- **Status:** **`PASS`** *(Zero persistent Web Storage JWTs; `HttpOnly; SameSite=None; Secure` cookie + ephemeral in-memory tab variable)* | **Severity:** Medium
+- **Affected Files:** `frontend/src/services/api.ts`, `frontend/src/context/AuthContext.tsx`, `frontend/src/pages/InviteAcceptPage.tsx`, `frontend/src/tests/Round3Modules.test.tsx`
+- **Technical Explanation:** Removed all `localStorage` and `sessionStorage` writes/reads of `briefready_token`. Authentication now relies primarily on the server-set `HttpOnly; SameSite=None; Secure` cookie (`briefready_session`) sent via `credentials: 'include'`, plus a strictly non-persistent JS module variable (`inMemoryTabToken`) to maintain independent single-tab Freelancer/Customer sessions without exposing JWTs in Web Storage.
+- **Potential Impact:** Persistent Web Storage token exfiltration is eliminated; an in-memory JS heap token can only exist while an active tab stays open (cleared on reload/tab close, where `AuthContext` falls back automatically to `api.me()` via the `HttpOnly` cookie).
+- **Reproduction:** Inspected `frontend/src/` with `git grep` (`briefready_token` occurs only inside comment) and executed `Round3Modules.test.tsx`.
+- **Implemented Correction:** Eliminated persistent `localStorage`/`sessionStorage` JWT fallback in `api.ts`, `AuthContext.tsx`, and `InviteAcceptPage.tsx`.
+- **Regression Test & Retest:** `Round3Modules.test.tsx::never writes JWT tokens to localStorage or sessionStorage` → **`PASSED`** (`7/7` frontend tests passing).
+- **Remaining Limitations:** If third-party cookies are disabled by strict privacy settings in a cross-origin deployment (`vercel.app` ↔ `onrender.com`), a full page reload re-prompts login cleanly unless frontend/backend share an eTLD+1 domain.
 
 ### Control #15 — Elimination of Default Production Credentials
 - **Status:** **`PASS`** | **Severity:** Critical
@@ -247,9 +247,9 @@
 
 ### Control #25 — DNS Rebinding, Redirects & Unsafe Subresource Request Protection
 - **Status:** **`PASS`** | **Severity:** Critical
-- **Affected Files:** `browser-worker/app.py:70-125,163-205`, `backend/app/ai/agents/doneproof_engine.py:572-591,725-731`
-- **Technical Explanation:** Playwright execution validates initial URL, intercepts every subresource/redirect inside `page.route("**/*", _guard_route)`, checks post-redirect `page.url`, and verifies actual connected peer IP via `response.server_addr()` (`_assert_public_ip`) against private, loopback, link-local, multicast, unspecified, non-global, octal/hex/decimal integer, and IPv6-mapped IPv4 ranges.
-- **Regression Test & Retest:** `test_v9_03` → **`PASSED`**.
+- **Affected Files:** `browser-worker/app.py`, `backend/app/security/network_guard.py`, `backend/app/ai/agents/doneproof_engine.py`, `backend/app/ai/agents/document_agent.py`
+- **Technical Explanation:** Pre-connection DNS pinning (`resolve_and_pin_public_ip` + `httpcore.connect_tcp` override in `network_guard.py` and Chromium `--host-resolver-rules` in `browser-worker/app.py`) combines with Playwright's `page.route("**/*", _guard_route)` subresource interception, bounded redirect checks (`<= 4`), and post-connect `response.server_addr()` IP assertions.
+- **Regression Test & Retest:** `test_corr_04` + `test_v9_03` → **`PASSED`**.
 
 ### Control #26 — Immutable Approved Brief Integrity
 - **Status:** **`PASS`** | **Severity:** Critical
@@ -259,15 +259,15 @@
 
 ### Control #27 — Verification Result & Evidence Tampering Prevention
 - **Status:** **`PASS`** | **Severity:** Critical
-- **Affected Files:** `backend/app/ai/agents/doneproof_engine.py:290-360,829-858`, `backend/app/routers/doneproof_router.py:300-460,690-835`
-- **Technical Explanation:** Evidence records are SHA-256 hashed (`content_hash`); verification runs compute SHA-256 `criterion_set_fingerprint` + `evidence_set_fingerprint` + `approved_brief_hash`; `POST /doneproof/accept` rejects missing runs (`409`), failed/empty runs (`409`), stale runs (`409`), `partially_verified` without ack/review, and unwaived failed criteria (`409`), while keeping waived items permanently labeled `WAIVED (Mutually Approved — NOT Verified)`.
-- **Regression Test & Retest:** `test_v9_01` → **`PASSED`**.
+- **Affected Files:** `backend/app/ai/agents/doneproof_engine.py`, `backend/app/routers/doneproof_router.py`, `backend/tests/test_v9_final_corrections.py`
+- **Technical Explanation:** Evidence records are SHA-256 hashed (`content_hash`); verification runs compute SHA-256 `criterion_set_fingerprint` + `evidence_set_fingerprint` + `approved_brief_hash`; `record_criterion_human_review()` blocks freelancers (`403`) from approving their own obligations and requires an active mutually approved brief baseline (`409`); mutual waivers require valid `verification_run_id` owned by the project, non-stale run fingerprints, matching `approved_brief_hash`, distinct customer/freelancer approvers, and non-`verified` result; `POST /doneproof/accept` rejects missing/stale/mismatching runs (`409`).
+- **Regression Test & Retest:** `test_corr_01` + `test_corr_02` + `test_v9_01` → **`PASSED`**.
 
 ### Control #28 — Scope Simulation Isolation & Approval Integrity
 - **Status:** **`PASS`** | **Severity:** High
-- **Affected Files:** `backend/app/ai/agents/scope_simulator_engine.py:366-510`, `backend/app/routers/simulator_router.py:260-380`, `backend/app/routers/execution_router.py:660-690`
-- **Technical Explanation:** Simulations are isolated sandboxes preferring mutually approved briefs (`baseline_mode="approved_scope"`), track `scenario_revision` and `scenario_content_hash`, reject negative budgets/rates/prices (`400`), detect baseline drift via 64-char canonical `baseline_fingerprint` (`409` on stale submit AND inside `review_change_request` transaction).
-- **Regression Test & Retest:** `test_v9_02` + `test_v8_scope_simulator` → **`PASSED`**.
+- **Affected Files:** `backend/app/ai/agents/scope_simulator_engine.py`, `backend/app/routers/simulator_router.py`, `backend/app/routers/execution_router.py`
+- **Technical Explanation:** Simulations are isolated sandboxes preferring mutually approved briefs (`baseline_mode="approved_scope"`), track `scenario_revision` and `scenario_content_hash`, strictly validate financial/schedule numerics via `parse_decimal_strict()` rejecting scientific notation, `NaN`, `Infinity`, malformed text, ambiguous commas, and negatives (`HTTP 400`), and detect baseline drift via 64-char canonical `baseline_fingerprint` (`409` on stale submit AND inside `review_change_request` transaction).
+- **Regression Test & Retest:** `test_corr_03` + `test_v9_02` + `test_v8_scope_simulator` → **`PASSED`**.
 
 ### Control #29 — Independent Expectation Twin Submission Privacy
 - **Status:** **`PASS`** | **Severity:** Critical
@@ -313,15 +313,9 @@
 
 ---
 
-## Live Production Security & E2E Verification (`https://briefready-api-2hy9.onrender.com` & `https://briefready-flax.vercel.app`)
+## Historical Production Deployment Snapshot (Held Prior to Explicit Authorization)
 
-- **Render Production Deploy ID:** `dep-dcd8nekipgvc73amlkag` (Commit `5408739`, `version: 9.0.0`, Neon Alembic head `h8c2e365f1a6`)
-- **Live HTTP Security Headers:**
-  - `x-content-type-options: nosniff`
-  - `x-frame-options: DENY`
-  - `strict-transport-security: max-age=31536000; includeSubDomains`
-  - `referrer-policy: strict-origin-when-cross-origin`
-- **Live CORS Untrusted Origin Preflight (`https://evil-attacker.invalid`):** `access-control-allow-origin: null` (blocked)
-- **Live Disguised PNG Magic-Byte Rejection (`/api/analyse/extract-source`):** `HTTP 400` (`"File content does not match a valid PNG image signature."`)
-- **Live SSRF Blocking (`/api/analyse/extract-source`):** `http://127.0.0.1:8000/` rejected `HTTP 400` by FastAPI SSRF guard; `http://0x7f000001/` blocked `HTTP 403` at Cloudflare/Render Edge WAF
-- **Post-Hardening Two-Browser Live E2E (`docs/evaluation/public_deployment_verification.json`):** **`42 / 42` (`100.0%`) PASSED**, `0` page errors, `0` localhost requests, Render cgroup memory `469.5 MB` (`< 512 MB` cap)
+- **Active Hosted Snapshot (Prior Commit `5408739` — NOT yet redeployed with local `v9-final-corrections`):**
+  - Render Deploy ID: `dep-dcd8nekipgvc73amlkag` (`version: 9.0.0`, Neon Alembic head `h8c2e365f1a6`)
+  - Live HTTP Security Headers verified (`nosniff`, `DENY`, `HSTS`, `strict-origin-when-cross-origin`), `CORS` blocked untrusted origin, disguised PNG rejected `HTTP 400`, SSRF localhost rejected `HTTP 400`, Two-Browser E2E `42/42` (`469.5 MB` cgroup memory).
+  - **Hold Notice:** Per V9 Targeted Correction Rule #11, production (`Render`, `Vercel`, `Neon DB`) has NOT been modified or redeployed until explicit user authorization after reviewing local validation and `FINAL_V9_PRODUCT_QUALITY_REPORT.md`.

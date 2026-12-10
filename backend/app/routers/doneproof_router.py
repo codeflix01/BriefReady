@@ -70,7 +70,7 @@ class CriterionHumanReviewRequest(BaseModel):
 
 class MutualWaiverCreateRequest(BaseModel):
     criterion_id: str = Field(..., min_length=4, max_length=64)
-    verification_run_id: Optional[str] = None
+    verification_run_id: str = Field(..., min_length=4, max_length=64)
     reason: str = Field(..., min_length=10, max_length=2000)
 
 
@@ -426,11 +426,25 @@ def record_criterion_human_review(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    """Record an explicit human review outcome (approved/rejected) for a subjective or manual criterion.
-
-    Note: Waiving contractual criteria requires a Mutual Waiver (`POST /doneproof/waivers`) confirmed by BOTH parties.
+    """V9 Strict Human Review:
+    - Freelancers CANNOT self-approve their own delivery obligations (`403`).
+    - Requires an active mutually approved brief and baseline criterion (`409`).
+    - Restricted to subjective/human-review/partial/unverifiable checks; CANNOT override an automated `failed` check (`409`).
     """
     project, member = require_project_membership(db, project_id, current_user)
+    if payload.status == "approved" and member.role != "customer":
+        raise HTTPException(
+            status_code=403,
+            detail="Only the customer can approve delivery obligations via Human Review. Freelancers cannot self-approve deliverables.",
+        )
+
+    approved_brief = get_mutually_approved_brief(db, project.id)
+    if not approved_brief:
+        raise HTTPException(
+            status_code=409,
+            detail="Human review is disabled until the project brief is mutually approved.",
+        )
+
     ac = (
         db.query(AcceptanceCriterion)
         .filter(AcceptanceCriterion.id == criterion_id, AcceptanceCriterion.project_id == project.id)
@@ -438,6 +452,34 @@ def record_criterion_human_review(
     )
     if not ac:
         raise HTTPException(status_code=404, detail="Acceptance criterion not found.")
+    if not ac.is_approved_baseline or ac.approved_brief_hash != approved_brief.content_hash:
+        raise HTTPException(
+            status_code=409,
+            detail="Criterion is a proposal or belongs to an older brief version. Only criteria bound to the active mutually approved brief can be reviewed.",
+        )
+
+    latest_run = (
+        db.query(VerificationRun)
+        .filter(VerificationRun.project_id == project.id)
+        .order_by(VerificationRun.created_at.desc())
+        .first()
+    )
+    latest_res = next((r for r in (latest_run.results if latest_run else []) if r.criterion_id == ac.id), None)
+    if payload.status == "approved":
+        if latest_res and latest_res.status == "failed":
+            raise HTTPException(
+                status_code=409,
+                detail="Cannot manually approve a criterion whose verification check FAILED. Fix and re-verify or use Mutual Waiver.",
+            )
+        eligible_category = ac.category in {"subjective", "human_review_required"} or ac.verification_method == "human_review"
+        eligible_result = bool(
+            latest_res and latest_res.status in {"human_review_required", "partially_verified", "verification_unavailable", "insufficient_evidence"}
+        )
+        if not (eligible_category or eligible_result):
+            raise HTTPException(
+                status_code=409,
+                detail="Run automated DoneProof verification before manually reviewing objective machine-verifiable criteria.",
+            )
 
     ac.human_review_status = payload.status
     ac.human_review_note = payload.note.strip()
@@ -450,7 +492,7 @@ def record_criterion_human_review(
         ac.id,
         project_id=project.id,
         user_id=current_user.id,
-        details={"status": payload.status, "role": member.role},
+        details={"status": payload.status, "role": member.role, "approved_brief_hash": approved_brief.content_hash},
     )
     db.commit()
     db.refresh(ac)
@@ -464,8 +506,9 @@ def propose_mutual_waiver(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    """V9 Mutual Waiver: Propose waiving an unresolved/failed approved criterion.
-    Starts as `pending_counterpart`; NEVER takes effect until the other role explicitly approves!"""
+    """V9 Strict Mutual Waiver Proposal:
+    Validates project ownership, active mutually approved brief hash, criterion version/hash binding,
+    non-stale current verification run & evidence fingerprint, and non-verified criterion result."""
     project, member = require_project_membership(db, project_id, current_user)
     approved_brief = get_mutually_approved_brief(db, project.id)
     if not approved_brief:
@@ -477,13 +520,34 @@ def propose_mutual_waiver(
     )
     if not ac:
         raise HTTPException(status_code=404, detail="Acceptance criterion not found.")
+    if not ac.is_approved_baseline or ac.approved_brief_hash != approved_brief.content_hash:
+        raise HTTPException(status_code=409, detail="Criterion does not match the active mutually approved brief version.")
+
+    run = (
+        db.query(VerificationRun)
+        .filter(VerificationRun.id == payload.verification_run_id, VerificationRun.project_id == project.id)
+        .first()
+    )
+    if not run:
+        raise HTTPException(status_code=404, detail="Referenced verification run not found for this project.")
+    if run.status not in {"completed", "partially_completed"}:
+        raise HTTPException(status_code=409, detail=f"Cannot propose waiver for non-completed verification run ('{run.status}').")
+    is_stale, stale_reason = evaluate_run_staleness(db, project.id, run)
+    if is_stale:
+        raise HTTPException(status_code=409, detail=f"Cannot propose waiver against a stale verification run: {stale_reason}")
+
+    target_res = next((r for r in run.results if r.criterion_id == ac.id), None)
+    if not target_res:
+        raise HTTPException(status_code=409, detail="Referenced criterion was not evaluated in this verification run.")
+    if target_res.status == "verified":
+        raise HTTPException(status_code=409, detail="Cannot waive a criterion that already passed verification.")
 
     w = AcceptanceWaiver(
         project_id=project.id,
         criterion_id=ac.id,
         brief_version_id=approved_brief.id,
         approved_brief_hash=approved_brief.content_hash,
-        verification_run_id=payload.verification_run_id,
+        verification_run_id=run.id,
         requested_by_id=current_user.id,
         requested_by_role=member.role,
         requested_by_name=current_user.full_name,
@@ -501,7 +565,21 @@ def propose_mutual_waiver(
         title=f"Mutual waiver requested for {ac.criterion_code}",
         message=f"{current_user.full_name} ({member.role}) proposed waiving '{ac.title}'. Your confirmation is required.",
     )
-    log_audit(db, "acceptance_waiver_proposed", "acceptance_waiver", w.id, project_id=project.id, user_id=current_user.id, details={"criterion_id": ac.id, "role": member.role})
+    log_audit(
+        db,
+        "acceptance_waiver_proposed",
+        "acceptance_waiver",
+        w.id,
+        project_id=project.id,
+        user_id=current_user.id,
+        details={
+            "criterion_id": ac.id,
+            "criterion_version": ac.criterion_version,
+            "verification_run_id": run.id,
+            "evidence_set_fingerprint": run.evidence_set_fingerprint,
+            "role": member.role,
+        },
+    )
     db.commit()
     db.refresh(w)
     return _serialize_waiver(w, {ac.id: ac})
@@ -514,20 +592,47 @@ def approve_mutual_waiver(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    """Counterpart confirms a proposed waiver -> promotes to `mutually_approved` (never marks criterion Verified)."""
+    """Counterpart confirms a proposed waiver -> verifies scope/run freshness before promoting to `mutually_approved`."""
     project, member = require_project_membership(db, project_id, current_user)
+    approved_brief = get_mutually_approved_brief(db, project.id)
+    if not approved_brief:
+        raise HTTPException(status_code=409, detail="No active mutually approved brief exists.")
     w = db.query(AcceptanceWaiver).filter(AcceptanceWaiver.id == waiver_id, AcceptanceWaiver.project_id == project.id).first()
     if not w:
         raise HTTPException(status_code=404, detail="Acceptance waiver not found.")
     if w.status == "rejected":
         raise HTTPException(status_code=409, detail="This waiver was already rejected.")
+    if w.approved_brief_hash != approved_brief.content_hash:
+        raise HTTPException(status_code=409, detail="Waiver belongs to an outdated brief version and is no longer valid.")
+
+    ac = db.query(AcceptanceCriterion).filter(AcceptanceCriterion.id == w.criterion_id, AcceptanceCriterion.project_id == project.id).first()
+    if not ac or not ac.is_approved_baseline or ac.approved_brief_hash != approved_brief.content_hash:
+        raise HTTPException(status_code=409, detail="Associated criterion is no longer part of the active approved baseline.")
+
+    run = (
+        db.query(VerificationRun)
+        .filter(VerificationRun.id == w.verification_run_id, VerificationRun.project_id == project.id)
+        .first()
+    )
+    if not run:
+        raise HTTPException(status_code=409, detail="Referenced verification run for this waiver no longer exists.")
+    is_stale, stale_reason = evaluate_run_staleness(db, project.id, run)
+    if is_stale:
+        raise HTTPException(status_code=409, detail=f"Waiver cannot be approved because verification state is now stale ({stale_reason}).")
+
+    if (member.role == "freelancer" and w.freelancer_approved_by_id) or (member.role == "customer" and w.customer_approved_by_id):
+        raise HTTPException(status_code=409, detail="Your role has already signed this waiver; confirmation from the counterpart is required.")
 
     if member.role == "freelancer":
         w.freelancer_approved_by_id = current_user.id
     else:
         w.customer_approved_by_id = current_user.id
 
-    mutually_approved = bool(w.freelancer_approved_by_id and w.customer_approved_by_id)
+    mutually_approved = bool(
+        w.freelancer_approved_by_id
+        and w.customer_approved_by_id
+        and w.freelancer_approved_by_id != w.customer_approved_by_id
+    )
     if mutually_approved:
         w.status = "mutually_approved"
         w.approved_at = datetime.now(timezone.utc)
@@ -539,13 +644,12 @@ def approve_mutual_waiver(
         w.id,
         project_id=project.id,
         user_id=current_user.id,
-        details={"role": member.role, "mutually_approved": mutually_approved},
+        details={"role": member.role, "mutually_approved": mutually_approved, "verification_run_id": run.id},
     )
     db.commit()
     db.refresh(w)
-    ac = db.query(AcceptanceCriterion).filter(AcceptanceCriterion.id == w.criterion_id).first()
     return {
-        **_serialize_waiver(w, {ac.id: ac} if ac else {}),
+        **_serialize_waiver(w, {ac.id: ac}),
         "mutually_approved": mutually_approved,
     }
 
@@ -852,6 +956,12 @@ def record_final_acceptance(
     criteria = db.query(AcceptanceCriterion).filter(AcceptanceCriterion.project_id == project.id).all()
     crit_map = {c.id: c for c in criteria}
 
+    if payload.verification_run_id and run is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Referenced verification run was not found for this project.",
+        )
+
     if payload.decision == "accepted":
         if run is None:
             raise HTTPException(
@@ -870,16 +980,24 @@ def record_final_acceptance(
                 detail=f"Acceptance blocked: verification run is stale and cannot certify current scope ({stale_reason}). Re-run DoneProof verification first.",
             )
 
-    active_mutual_waivers = {
-        w.criterion_id: w
-        for w in db.query(AcceptanceWaiver)
-        .filter(
-            AcceptanceWaiver.project_id == project.id,
-            AcceptanceWaiver.status == "mutually_approved",
-            AcceptanceWaiver.approved_brief_hash == approved_brief.content_hash,
-        )
-        .all()
-    }
+    active_mutual_waivers = (
+        {
+            w.criterion_id: w
+            for w in db.query(AcceptanceWaiver)
+            .filter(
+                AcceptanceWaiver.project_id == project.id,
+                AcceptanceWaiver.status == "mutually_approved",
+                AcceptanceWaiver.approved_brief_hash == approved_brief.content_hash,
+                AcceptanceWaiver.verification_run_id == run.id,
+                AcceptanceWaiver.freelancer_approved_by_id.isnot(None),
+                AcceptanceWaiver.customer_approved_by_id.isnot(None),
+            )
+            .all()
+            if w.freelancer_approved_by_id != w.customer_approved_by_id
+        }
+        if run is not None
+        else {}
+    )
 
     blocking_summary = {
         "failed": 0,

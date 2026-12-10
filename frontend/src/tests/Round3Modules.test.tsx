@@ -1,0 +1,152 @@
+import React from 'react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { BriefDNAPanel } from '../components/BriefDNAPanel';
+import { ScopeSimulatorPanel } from '../components/ScopeSimulatorPanel';
+import { DoneProofPanel } from '../components/DoneProofPanel';
+import { api, getStoredToken, setStoredToken } from '../services/api';
+
+vi.mock('../services/api', async () => {
+  const actual = await vi.importActual<typeof import('../services/api')>('../services/api');
+  return {
+    ...actual,
+    api: {
+      ...actual.api,
+      getBriefDNA: vi.fn(),
+      queryBriefDNA: vi.fn(),
+      syncBriefDNA: vi.fn(),
+      listSimulations: vi.fn(),
+      createSimulation: vi.fn(),
+      recalculateSimulation: vi.fn(),
+      getDoneProof: vi.fn(),
+      proposeMutualWaiver: vi.fn(),
+      approveMutualWaiver: vi.fn(),
+      submitFinalAcceptance: vi.fn(),
+    },
+  };
+});
+
+describe('BriefReady V9 Auth Storage & Three Major Modules + Failure States', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    window.localStorage.clear();
+    window.sessionStorage.clear();
+    setStoredToken(null);
+  });
+
+  it('stores active tab token strictly in memory and NEVER writes JWT to localStorage or sessionStorage', () => {
+    setStoredToken('eyJ.tab.only.jwt');
+    expect(getStoredToken()).toBe('eyJ.tab.only.jwt');
+    expect(window.localStorage.getItem('briefready_token')).toBeNull();
+    expect(window.sessionStorage.getItem('briefready_token')).toBeNull();
+    setStoredToken(null);
+    expect(getStoredToken()).toBeNull();
+  });
+
+  it('BriefDNAPanel renders graph stats, handles API query error cleanly, and shows GraphRAG trace', async () => {
+    vi.mocked(api.getBriefDNA).mockResolvedValueOnce({
+      project_id: 'p1',
+      viewer_role: 'freelancer',
+      stats: { total_nodes: 4, total_edges: 3, open_conflicts: 1, type_counts: { requirement: 2, conflict: 1 } },
+      nodes: [
+        { id: 'n1', canonical_key: 'req:1', node_type: 'requirement', label: 'REQ-001: Room Gallery', summary: '12 suites', status: 'confirmed', visibility: 'shared', metadata: {} },
+        { id: 'n2', canonical_key: 'conflict:1', node_type: 'conflict', label: 'Budget Conflict', summary: '$3200 vs $4800', status: 'open', visibility: 'shared', metadata: {} },
+      ],
+      edges: [],
+      conflicts: [
+        { id: 'cf1', project_id: 'p1', conflict_type: 'budget_change', severity: 'high', original_quote: '$3200', new_quote: '$4800', explanation: 'Budget mismatch', affected_deliverables: ['REQ-001'], resolution_options: [], status: 'open' },
+      ],
+    });
+    vi.mocked(api.queryBriefDNA).mockRejectedValueOnce(new Error('Rate limit exceeded on GraphRAG'));
+
+    render(<BriefDNAPanel projectId="p1" viewerRole="freelancer" />);
+    await waitFor(() => expect(screen.getByText(/BriefDNA — Living Project Knowledge Graph/i)).toBeTruthy());
+    expect(screen.getByText(/Budget mismatch/i)).toBeTruthy();
+
+    const qInput = screen.getByPlaceholderText(/What depends on/i);
+    fireEvent.change(qInput, { target: { value: 'Which source supports REQ-001?' } });
+    fireEvent.click(screen.getByRole('button', { name: /Traverse & Answer/i }));
+    await waitFor(() => expect(screen.getByText(/Rate limit exceeded on GraphRAG/i)).toBeTruthy());
+  });
+
+  it('ScopeSimulatorPanel renders Approved Scope badge, stale warning + recalculate flow, and surfaces validation errors', async () => {
+    vi.mocked(api.listSimulations).mockResolvedValueOnce([
+      {
+        id: 'sim1',
+        project_id: 'p1',
+        title: 'Add Booking Calendar',
+        change_prompt: 'Add calendar',
+        created_by_role: 'freelancer',
+        baseline_mode: 'approved_scope',
+        scenario_revision: 2,
+        baseline_fingerprint: 'abcdef1234567890',
+        status: 'saved',
+        is_stale: true,
+        stale_reason: 'Baseline task durations changed.',
+        hours_per_day: '6.0',
+        working_days_per_week: 5,
+        assumptions: [],
+        calculation: {
+          baseline: { cycle_detected: false, cyclic_tasks: [], active_task_count: 1, total_effort_hours: '6.00', project_working_days: '1.00', project_calendar_days: '1.00', additional_expenses: '0.00', critical_path: ['t1'], directly_affected_tasks: [], downstream_affected_tasks: [], upstream_dependencies: [], tasks: [] },
+          proposed: { cycle_detected: false, cyclic_tasks: [], active_task_count: 2, total_effort_hours: '12.00', project_working_days: '2.00', project_calendar_days: '2.00', additional_expenses: '0.00', critical_path: ['t1', 't2'], directly_affected_tasks: ['t2'], downstream_affected_tasks: [], upstream_dependencies: [], tasks: [] },
+          delta_effort_hours: '6.00',
+          delta_working_days: '1.00',
+          delta_calendar_days: '1.00',
+          critical_path_changed: true,
+        },
+        impact_explanation: 'Adds 6 hours.',
+        overrides: [],
+      },
+    ]);
+    vi.mocked(api.createSimulation).mockRejectedValueOnce(new Error('Invalid hourly_rate: negative values are not permitted.'));
+
+    render(<ScopeSimulatorPanel projectId="p1" viewerRole="freelancer" tasks={[]} />);
+    await waitFor(() => expect(screen.getByText(/Approved Scope Baseline/i)).toBeTruthy());
+    expect(screen.getByText(/Baseline task durations changed/i)).toBeTruthy();
+
+    fireEvent.change(screen.getByPlaceholderText(/Describe what you want to add/i), { target: { value: 'Add payment module' } });
+    fireEvent.click(screen.getByRole('button', { name: /Run Deterministic Simulation/i }));
+    await waitFor(() => expect(screen.getByText(/negative values are not permitted/i)).toBeTruthy());
+  });
+
+  it('DoneProofPanel displays stale warning, mutual waiver workflow, and surfaces 409 acceptance failure cleanly', async () => {
+    vi.mocked(api.getDoneProof).mockResolvedValueOnce({
+      project_id: 'p1',
+      viewer_role: 'customer',
+      has_approved_brief: true,
+      approved_brief_version: 1,
+      approved_brief_hash: 'hash1',
+      browser_runtime: { available: false, playwright_installed: false, chromium_available: false, engine: 'http_dom_structural', mode: 'unavailable', reason: 'No remote worker' },
+      criteria: [
+        { id: 'c1', criterion_code: 'AC-001', title: 'Form Validation', expected_behavior: 'Form validates email', category: 'functionally_testable', verification_method: 'playwright_browser', required_evidence: 'Live URL', is_approved_baseline: true, is_proposal: false },
+      ],
+      evidence: [],
+      latest_run: {
+        id: 'run1',
+        status: 'completed',
+        is_stale: true,
+        stale_reason: 'Submitted delivery evidence changed.',
+        browser_engine_used: 'http_dom_structural',
+        duration_ms: 120,
+        summary: { verified: 0, failed: 1, partially_verified: 0, insufficient_evidence: 0, human_review_required: 0, verification_unavailable: 0 },
+        limitations: ['Chromium unavailable'],
+        results: [
+          { id: 'r1', criterion_id: 'c1', criterion_code: 'AC-001', criterion_title: 'Form Validation', status: 'failed', verification_method: 'http_dom_structural', supporting_evidence_ids: [], observed_result: 'Form check failed', expected_condition: 'Valid email check', explanation: 'Failed check', browser_checks: [] },
+        ],
+      },
+      run_history: [],
+      waivers: [
+        { id: 'w1', criterion_id: 'c1', criterion_code: 'AC-001', criterion_title: 'Form Validation', requested_by_role: 'freelancer', requested_by_name: 'Alex', reason: 'Deferred to phase 2 by agreement', freelancer_approved: true, customer_approved: false, status: 'pending_counterpart' },
+      ],
+      acceptances: [],
+    });
+    vi.mocked(api.submitFinalAcceptance).mockRejectedValueOnce(new Error('Acceptance blocked: verification run is stale'));
+
+    render(<DoneProofPanel projectId="p1" viewerRole="customer" />);
+    await waitFor(() => expect(screen.getByText(/Stale Run:/i)).toBeTruthy());
+    expect(screen.getByRole('button', { name: /Confirm Waiver \(customer\)/i })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: /Record Human Decision/i }));
+    await waitFor(() => expect(screen.getByText(/Acceptance blocked: verification run is stale/i)).toBeTruthy());
+  });
+});

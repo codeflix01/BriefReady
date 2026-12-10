@@ -65,6 +65,12 @@ def get_db() -> Generator[Session, None, None]:
         db.close()
 
 
+def set_pg_tenant_context(db: Session, user_id: str) -> None:
+    """Bind transaction-local PostgreSQL `app.current_user_id` for RLS policies (no-op on SQLite)."""
+    if engine.url.drivername.startswith("postgresql") and user_id:
+        db.execute(text("SELECT set_config('app.current_user_id', :uid, true)"), {"uid": user_id})
+
+
 def init_db() -> None:
     """Create tables if they do not exist (Alembic migrations are also provided)."""
     from app.models import entities  # noqa: F401

@@ -19,6 +19,7 @@ from app.ai.agents.scope_simulator_engine import (
     compute_scenario_content_hash,
     explain_simulation_impact,
     parse_decimal_safe,
+    parse_decimal_strict,
     understand_proposed_change,
 )
 from app.database import get_db
@@ -254,18 +255,15 @@ async def create_simulation(
     current_user: User = Depends(get_current_user),
 ):
     project, member = require_project_membership(db, project_id, current_user)
-    hpd = parse_decimal_safe(payload.hours_per_day) or Decimal("6.0")
-    rate = parse_decimal_safe(payload.hourly_rate)
-    budget = parse_decimal_safe(payload.baseline_budget)
-    cust_price = parse_decimal_safe(payload.proposed_customer_price)
+    try:
+        hpd = parse_decimal_strict(payload.hours_per_day, allow_negative=False, field_name="hours_per_day") or Decimal("6.0")
+        rate = parse_decimal_strict(payload.hourly_rate, allow_negative=False, field_name="hourly_rate")
+        budget = parse_decimal_strict(payload.baseline_budget, allow_negative=False, field_name="baseline_budget")
+        cust_price = parse_decimal_strict(payload.proposed_customer_price, allow_negative=False, field_name="proposed_customer_price")
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     if hpd <= Decimal("0") or hpd > Decimal("24"):
         raise HTTPException(status_code=400, detail="hours_per_day must be between 0.5 and 24.")
-    if rate is not None and rate < Decimal("0"):
-        raise HTTPException(status_code=400, detail="hourly_rate cannot be negative.")
-    if budget is not None and budget < Decimal("0"):
-        raise HTTPException(status_code=400, detail="baseline_budget cannot be negative.")
-    if cust_price is not None and cust_price < Decimal("0"):
-        raise HTTPException(status_code=400, detail="proposed_customer_price cannot be negative.")
     clean_currency = (payload.currency or "USD").strip().upper()[:12]
 
     snapshot, baseline_nodes = capture_project_snapshot(db, project, hours_per_day=hpd)
@@ -308,6 +306,14 @@ async def create_simulation(
     overrides_objs: list[SimulationTaskOverride] = []
     if payload.task_overrides:
         for ov in payload.task_overrides:
+            try:
+                if ov.effort_hours is not None:
+                    parse_decimal_strict(ov.effort_hours, allow_negative=False, field_name="override effort_hours")
+                if ov.duration_days is not None:
+                    parse_decimal_strict(ov.duration_days, allow_negative=False, field_name="override duration_days")
+                parse_decimal_strict(ov.extra_cost, allow_negative=False, field_name="override extra_cost")
+            except ValueError as exc:
+                raise HTTPException(status_code=400, detail=str(exc)) from exc
             obj = SimulationTaskOverride(
                 simulation_id=sim.id,
                 operation=ov.operation,
@@ -396,28 +402,25 @@ async def update_simulation(
 
     if payload.title is not None:
         sim.title = payload.title.strip()
-    if payload.hourly_rate is not None:
-        r_dec = parse_decimal_safe(payload.hourly_rate)
-        if r_dec is not None and r_dec < Decimal("0"):
-            raise HTTPException(status_code=400, detail="hourly_rate cannot be negative.")
-        sim.hourly_rate_str = str(r_dec) if r_dec is not None else None
-    if payload.baseline_budget is not None:
-        b_dec = parse_decimal_safe(payload.baseline_budget)
-        if b_dec is not None and b_dec < Decimal("0"):
-            raise HTTPException(status_code=400, detail="baseline_budget cannot be negative.")
-        sim.baseline_budget_str = str(b_dec) if b_dec is not None else None
-    if payload.proposed_customer_price is not None:
-        cp_dec = parse_decimal_safe(payload.proposed_customer_price)
-        if cp_dec is not None and cp_dec < Decimal("0"):
-            raise HTTPException(status_code=400, detail="proposed_customer_price cannot be negative.")
-        sim.proposed_customer_price_str = str(cp_dec) if cp_dec is not None else None
-    if payload.currency is not None:
-        sim.currency = payload.currency.strip().upper()[:12]
-    if payload.hours_per_day is not None:
-        h_dec = parse_decimal_safe(payload.hours_per_day) or Decimal("6.0")
-        if h_dec <= Decimal("0") or h_dec > Decimal("24"):
-            raise HTTPException(status_code=400, detail="hours_per_day must be between 0.5 and 24.")
-        sim.hours_per_day_str = str(h_dec)
+    try:
+        if payload.hourly_rate is not None:
+            r_dec = parse_decimal_strict(payload.hourly_rate, allow_negative=False, field_name="hourly_rate")
+            sim.hourly_rate_str = str(r_dec) if r_dec is not None else None
+        if payload.baseline_budget is not None:
+            b_dec = parse_decimal_strict(payload.baseline_budget, allow_negative=False, field_name="baseline_budget")
+            sim.baseline_budget_str = str(b_dec) if b_dec is not None else None
+        if payload.proposed_customer_price is not None:
+            cp_dec = parse_decimal_strict(payload.proposed_customer_price, allow_negative=False, field_name="proposed_customer_price")
+            sim.proposed_customer_price_str = str(cp_dec) if cp_dec is not None else None
+        if payload.currency is not None:
+            sim.currency = payload.currency.strip().upper()[:12]
+        if payload.hours_per_day is not None:
+            h_dec = parse_decimal_strict(payload.hours_per_day, allow_negative=False, field_name="hours_per_day") or Decimal("6.0")
+            if h_dec <= Decimal("0") or h_dec > Decimal("24"):
+                raise HTTPException(status_code=400, detail="hours_per_day must be between 0.5 and 24.")
+            sim.hours_per_day_str = str(h_dec)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     if payload.working_days_per_week is not None:
         sim.working_days_per_week = payload.working_days_per_week
     if payload.assumptions is not None:

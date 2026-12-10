@@ -124,6 +124,26 @@ def validate_ssrf_safe_url(raw_url: str) -> str:
     return url
 
 
+def _pinned_host_resolver_rule(raw_url: str) -> Optional[str]:
+    """Resolve hostname ONCE to a verified public IP and return a Chromium `--host-resolver-rules` MAP rule
+    so Chromium CANNOT perform a second DNS lookup (pre-connection DNS-rebinding prevention!)."""
+    parsed = urlparse((raw_url or "").strip())
+    host = (parsed.hostname or "").strip().lower().strip("[]")
+    if not host or (ALLOW_TEST_LOCALHOST and host in {"127.0.0.1", "localhost"}):
+        return None
+    try:
+        ipaddress.ip_address(host)
+        return None
+    except ValueError:
+        pass
+    infos = socket.getaddrinfo(host, parsed.port or (443 if parsed.scheme == "https" else 80))
+    if not infos:
+        return None
+    pinned = infos[0][4][0].split("%")[0]
+    _assert_public_ip(pinned, host)
+    return f"MAP {host} {pinned}"
+
+
 class BrowserVerifyRequest(BaseModel):
     target_url: str = Field(..., min_length=8, max_length=2048)
     required_paths: list[str] = Field(default_factory=list, max_length=5)
@@ -155,17 +175,22 @@ def run_browser_verify(payload: BrowserVerifyRequest) -> dict[str, Any]:
     try:
         from playwright.sync_api import sync_playwright
 
+        launch_args = ["--disable-dev-shm-usage", "--no-sandbox", "--disable-gpu", "--disable-extensions"]
+        resolver_rule = _pinned_host_resolver_rule(safe_url)
+        if resolver_rule:
+            launch_args.append(f"--host-resolver-rules={resolver_rule}")
+
         with sync_playwright() as p:
             try:
                 browser = p.chromium.launch(
                     headless=True,
-                    args=["--disable-dev-shm-usage", "--no-sandbox", "--disable-gpu", "--disable-extensions"],
+                    args=launch_args,
                 )
             except Exception:
                 browser = p.chromium.launch(
                     channel="chrome",
                     headless=True,
-                    args=["--disable-dev-shm-usage", "--no-sandbox", "--disable-extensions"],
+                    args=[a for a in launch_args if a != "--disable-gpu"],
                 )
 
             blocked_requests: list[str] = []

@@ -17,13 +17,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
 
   const refreshUser = async () => {
-    const token = getStoredToken();
-    if (!token) {
-      setUser(null);
-      setLoading(false);
-      return;
-    }
     try {
+      // Authenticates cleanly via HttpOnly briefready_session cookie OR active in-memory tab token
       const me = await api.me();
       setUser(me);
     } catch {

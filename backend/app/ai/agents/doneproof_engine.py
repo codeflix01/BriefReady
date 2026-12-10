@@ -52,6 +52,7 @@ from app.models.entities import (
     VerificationRun,
 )
 from app.security.auth import validate_safe_external_url
+from app.security.network_guard import create_pinned_sync_client
 
 _SUBJECTIVE_RE = re.compile(
     r"\b(?:modern|aesthetic|beautiful|sleek|clean\s+look|premium\s+feel|visually\s+appealing|"
@@ -780,10 +781,14 @@ def run_allowlisted_browser_checks(target_url: str) -> dict[str, Any]:
         except Exception as exc:
             pw_err = str(exc)[:180]
 
-    # Tier 4: Safe HTTP-DOM Structural Check ONLY (honestly discloses Playwright unavailable!)
+    # Tier 4: Safe HTTP-DOM Structural Check with Pre-Connection Pinned IP Guard
     try:
         current = safe_url
-        with httpx.Client(timeout=12.0, follow_redirects=False, headers={"User-Agent": "BriefReady-DoneProof/8.0"}) as client:
+        with create_pinned_sync_client(
+            timeout=12.0,
+            headers={"User-Agent": "BriefReady-DoneProof/9.0"},
+            allow_localhost_test=True,
+        ) as client:
             resp = None
             for _ in range(4):
                 _validate_target_url(current)

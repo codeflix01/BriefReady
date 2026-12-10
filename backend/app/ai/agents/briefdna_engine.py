@@ -779,13 +779,15 @@ def graph_rag_retrieve(
         scored_seeds.append((round(float(score), 4), n))
 
     scored_seeds.sort(key=lambda pair: pair[0], reverse=True)
-    # Keep high-signal precision seeds; if exact code matched, keep tightly focused around matched entity
-    if code_matches and scored_seeds and scored_seeds[0][0] >= 0.90:
-        seed_threshold = max(0.55, scored_seeds[0][0] * 0.58)
-        filtered_seeds = [pair for pair in scored_seeds if pair[0] >= seed_threshold][:3]
+    # Keep tightly focused high-signal seeds; avoid flooding off-target seeds when primary lead is clear
+    if code_matches and scored_seeds and scored_seeds[0][0] >= 0.85:
+        seed_threshold = max(0.75, scored_seeds[0][0] * 0.68)
+        filtered_seeds = [pair for pair in scored_seeds if pair[0] >= seed_threshold][:2]
+    elif len(scored_seeds) >= 2 and scored_seeds[0][0] >= max(0.45, scored_seeds[1][0] * 1.28):
+        filtered_seeds = [scored_seeds[0]]
     else:
-        seed_threshold = max(0.24, (scored_seeds[0][0] * 0.52) if scored_seeds else 0.24)
-        filtered_seeds = [pair for pair in scored_seeds if pair[0] >= seed_threshold][:3]
+        seed_threshold = max(0.28, (scored_seeds[0][0] * 0.58) if scored_seeds else 0.28)
+        filtered_seeds = [pair for pair in scored_seeds if pair[0] >= seed_threshold][:2]
     top_seeds = filtered_seeds or scored_seeds[: min(2, len(scored_seeds))]
 
     # V9 FIX: Intent-aware preferred edge types using ACTUAL persisted edge relation names!
@@ -823,7 +825,7 @@ def graph_rag_retrieve(
 
     traversed_edges_out: list[dict[str, Any]] = []
     seen_edge_ids: set[str] = set()
-    effective_cap = min(max_nodes, 8)
+    effective_cap = min(max_nodes, 6)
 
     while queue and len(visited) < effective_cap:
         cur_id, depth, rel_chain = queue.popleft()
@@ -833,7 +835,7 @@ def graph_rag_retrieve(
         neighbors = sorted(
             adj.get(cur_id, []),
             key=lambda item: (
-                (1.45 if item[0].relation_type in preferred_edges else 0.45)
+                (1.65 if item[0].relation_type in preferred_edges else 0.40)
                 * RELATION_WEIGHTS.get(item[0].relation_type, 1.0)
                 * (0.45 + node_query_sim.get(item[1], 0.0))
             ),
@@ -845,12 +847,12 @@ def graph_rag_retrieve(
                 continue
             is_preferred_edge = edge.relation_type in preferred_edges
             direct_sim = node_query_sim.get(nbr_id, 0.0)
-            # Suppress generic RELATES_TO fan-out & off-intent 2-hop noise (prevents distractors!)
-            if edge.relation_type == "RELATES_TO" and direct_sim < 0.30:
+            # Always suppress generic RELATES_TO fan-out & off-intent edges; keep direct 1-hop preferred evidence!
+            if edge.relation_type == "RELATES_TO" and direct_sim < 0.35:
                 continue
-            if depth >= 1 and not is_preferred_edge and direct_sim < 0.30:
+            if depth >= 1 and not is_preferred_edge:
                 continue
-            if not is_preferred_edge and direct_sim < 0.22:
+            if not is_preferred_edge and direct_sim < 0.28:
                 continue
 
             if edge.id not in seen_edge_ids:
@@ -864,11 +866,11 @@ def graph_rag_retrieve(
                     "evidence_quote": edge.evidence_quote,
                 })
             if nbr_id not in visited and len(visited) < effective_cap:
-                hop_decay = 0.80 if depth == 0 else 0.56
-                rel_w = RELATION_WEIGHTS.get(edge.relation_type, 1.0) * (1.25 if is_preferred_edge else 0.65)
+                hop_decay = 0.82 if depth == 0 else 0.54
+                rel_w = RELATION_WEIGHTS.get(edge.relation_type, 1.0) * (1.30 if is_preferred_edge else 0.65)
                 ver_w = VERIFICATION_WEIGHTS.get(nbr.verification_state, 1.0)
-                nbr_score = round(float((cur_score * hop_decay * rel_w + direct_sim * 0.40) * ver_w), 4)
-                if nbr_score < 0.28 and depth >= 1:
+                nbr_score = round(float((cur_score * hop_decay * rel_w + direct_sim * 0.42) * ver_w), 4)
+                if nbr_score < 0.25 and depth >= 1:
                     continue
                 new_chain = rel_chain + [f"{edge.relation_type}({direction})"]
                 visited[nbr_id] = {
@@ -881,14 +883,20 @@ def graph_rag_retrieve(
                 queue.append((nbr_id, depth + 1, new_chain))
 
     ranked_items = sorted(visited.values(), key=lambda x: (x["score"], -x["hop"]), reverse=True)
-    # V9 Precision Tail Pruning: keep top high-signal seeds + preferred-relation neighbors without flooding low-score noise
+    # V9 Precision Tail Pruning: preserve top seed + direct 1-hop preferred-relation evidence (capped floor prevents exact-seed starvation!)
     if ranked_items:
         top_sc = ranked_items[0]["score"]
+        score_floor = max(0.28, min(0.55, top_sc * 0.36))
         pruned = [
             it for idx, it in enumerate(ranked_items)
-            if idx < 3 or it["score"] >= max(0.32, top_sc * 0.44)
+            if idx < 3 or it["hop"] <= 1 or it["score"] >= score_floor
         ]
-        ranked_items = pruned[:6]
+        ranked_items = pruned[:5]
+    kept_ids = {item["node"].id for item in ranked_items}
+    traversed_edges_out = [
+        e for e in traversed_edges_out
+        if e["source_node_id"] in kept_ids and e["target_node_id"] in kept_ids
+    ]
     serialized_nodes = [
         {
             "id": item["node"].id,
