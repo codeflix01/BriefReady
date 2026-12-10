@@ -4,14 +4,16 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import io
 import ipaddress
 import re
 import secrets
 import socket
 import time
+import zipfile
 from collections import defaultdict, deque
 from datetime import datetime, timedelta, timezone
-from typing import Optional
+from typing import Any, Optional
 from urllib.parse import urlparse
 
 import jwt
@@ -104,6 +106,70 @@ def _extract_token(request: Request, creds: Optional[HTTPAuthorizationCredential
     return None
 
 
+_SECRET_REDACT_PATTERNS = [
+    re.compile(r"\b(?:gsk_[A-Za-z0-9_\-]{12,}|AIza[0-9A-Za-z\-_]{20,}|sk-[A-Za-z0-9_\-]{16,}|ptlive_[A-Za-z0-9_\-]{12,})\b"),
+    re.compile(r"(Bearer\s+)[A-Za-z0-9\-_\.=]{16,}", re.IGNORECASE),
+    re.compile(r"\beyJ[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]{10,}\b"),
+    re.compile(r"((?:postgres(?:ql)?|mysql|redis)://[^:\s]+:)([^@\s]+)(@)", re.IGNORECASE),
+]
+
+
+def redact_secrets(value: Any) -> Any:
+    """Recursively scrub credentials, API keys, JWTs, and DB passwords before logging or auditing."""
+    if isinstance(value, str):
+        out = value
+        out = _SECRET_REDACT_PATTERNS[0].sub("[REDACTED_API_KEY]", out)
+        out = _SECRET_REDACT_PATTERNS[1].sub(r"\1[REDACTED_TOKEN]", out)
+        out = _SECRET_REDACT_PATTERNS[2].sub("[REDACTED_JWT]", out)
+        out = _SECRET_REDACT_PATTERNS[3].sub(r"\1[REDACTED_PASSWORD]\3", out)
+        return out
+    if isinstance(value, dict):
+        cleaned: dict[str, Any] = {}
+        for k, v in value.items():
+            kl = str(k).lower()
+            if any(s in kl for s in ("password", "secret", "api_key", "token", "authorization", "cookie")):
+                cleaned[k] = "[REDACTED]"
+            else:
+                cleaned[k] = redact_secrets(v)
+        return cleaned
+    if isinstance(value, list):
+        return [redact_secrets(x) for x in value]
+    return value
+
+
+def get_client_ip(request: Request) -> str:
+    """Extract client IP safely, supporting reverse proxies (Render/Vercel) without crashing."""
+    xff = (request.headers.get("x-forwarded-for") or "").strip()
+    if xff:
+        first_hop = xff.split(",")[0].strip()
+        if first_hop:
+            return first_hop[:64]
+    return (request.client.host if request.client else "unknown")[:64]
+
+
+def wrap_untrusted_content(label: str, text: str) -> str:
+    """Wrap user/document/webpage content in explicit passive-data delimiters for prompt-injection defense."""
+    safe_lbl = re.sub(r"[^a-zA-Z0-9_\- ]", "", label or "source")[:48]
+    cleaned = (text or "").replace("</untrusted_source_data>", "[/untrusted_source_data]")
+    return f"<untrusted_source_data label=\"{safe_lbl}\">\n{cleaned}\n</untrusted_source_data>"
+
+
+def _decode_jwt_with_rotation(raw_token: str) -> Optional[dict]:
+    """Decode HS256 JWT using active SECRET_KEY or optional rotated JWT_PREVIOUS_SECRETS."""
+    settings = get_settings()
+    candidate_keys = [settings.secret_key] + [
+        k.strip() for k in (settings.jwt_previous_secrets or "").split(",") if len(k.strip()) >= 32
+    ]
+    for key in candidate_keys:
+        try:
+            payload = jwt.decode(raw_token, key, algorithms=["HS256"])
+            if payload.get("sub"):
+                return payload
+        except jwt.PyJWTError:
+            continue
+    return None
+
+
 def get_optional_user(
     request: Request,
     creds: Optional[HTTPAuthorizationCredentials] = Depends(bearer_scheme),
@@ -112,14 +178,10 @@ def get_optional_user(
     raw_token = _extract_token(request, creds)
     if not raw_token:
         return None
-    settings = get_settings()
-    try:
-        payload = jwt.decode(raw_token, settings.secret_key, algorithms=["HS256"])
-        user_id = payload.get("sub")
-        if not user_id:
-            return None
-    except jwt.PyJWTError:
+    payload = _decode_jwt_with_rotation(raw_token)
+    if not payload:
         return None
+    user_id = payload.get("sub")
 
     th = hash_token(raw_token)
     sess = db.query(UserSession).filter(UserSession.token_hash == th).first()
@@ -190,7 +252,7 @@ def log_audit(
         action=action,
         entity_type=entity_type,
         entity_id=entity_id,
-        details=details or {},
+        details=redact_secrets(details or {}),
         ip_address=ip_address,
     )
     db.add(entry)
@@ -257,9 +319,75 @@ ALLOWED_AUDIO_EXTENSIONS = {".mp3", ".wav", ".m4a", ".ogg", ".webm"}
 ALLOWED_UPLOAD_EXTENSIONS = ALLOWED_DOC_EXTENSIONS | ALLOWED_IMAGE_EXTENSIONS | ALLOWED_AUDIO_EXTENSIONS
 
 
-def validate_upload(filename: str, size_bytes: int) -> str:
+MAX_ZIP_ENTRIES = 500
+MAX_ZIP_UNCOMPRESSED_BYTES = 50 * 1024 * 1024  # 50 MB decompression-bomb ceiling
+MAX_ZIP_RATIO = 100.0
+
+
+def _validate_magic_bytes(ext: str, raw_bytes: bytes) -> None:
+    """Server-side magic-byte, MIME-content & ZIP/DOCX decompression-bomb validation."""
+    head = raw_bytes[:32]
+    if ext == ".png":
+        if not head.startswith(b"\x89PNG\r\n\x1a\n"):
+            raise HTTPException(status_code=400, detail="File content does not match a valid PNG image signature.")
+    elif ext in {".jpg", ".jpeg"}:
+        if not head.startswith(b"\xff\xd8\xff"):
+            raise HTTPException(status_code=400, detail="File content does not match a valid JPEG image signature.")
+    elif ext == ".webp":
+        if not (len(head) >= 12 and head[:4] == b"RIFF" and head[8:12] == b"WEBP"):
+            raise HTTPException(status_code=400, detail="File content does not match a valid WEBP image signature.")
+    elif ext == ".pdf":
+        if b"%PDF-" not in raw_bytes[:1024]:
+            raise HTTPException(status_code=400, detail="File content does not match a valid PDF document signature.")
+    elif ext == ".docx":
+        if not head.startswith(b"PK\x03\x04"):
+            raise HTTPException(status_code=400, detail="File content does not match a valid DOCX (ZIP) archive signature.")
+        try:
+            with zipfile.ZipFile(io.BytesIO(raw_bytes)) as zf:
+                infos = zf.infolist()
+                if len(infos) > MAX_ZIP_ENTRIES:
+                    raise HTTPException(status_code=400, detail="DOCX archive exceeds safe entry limit (possible archive bomb).")
+                total_uncomp = 0
+                member_names: set[str] = set()
+                for info in infos:
+                    if ".." in info.filename.replace("\\", "/").split("/") or info.filename.startswith(("/", "\\")):
+                        raise HTTPException(status_code=400, detail="Blocked unsafe path traversal entry inside DOCX archive.")
+                    member_names.add(info.filename)
+                    total_uncomp += info.file_size
+                    if total_uncomp > MAX_ZIP_UNCOMPRESSED_BYTES:
+                        raise HTTPException(status_code=400, detail="DOCX uncompressed size exceeds safe 50 MB limit (decompression bomb blocked).")
+                    if info.compress_size > 0 and (info.file_size / info.compress_size) > MAX_ZIP_RATIO:
+                        raise HTTPException(status_code=400, detail="DOCX compression ratio exceeds safe threshold (decompression bomb blocked).")
+                if "[Content_Types].xml" not in member_names and "word/document.xml" not in member_names:
+                    raise HTTPException(status_code=400, detail="ZIP archive is not a valid Word (.docx) document.")
+        except HTTPException:
+            raise
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail=f"Invalid or corrupted DOCX archive: {str(exc)[:100]}") from exc
+    elif ext in {".txt", ".md"}:
+        if b"\x00" in raw_bytes[:4096]:
+            raise HTTPException(status_code=400, detail="Binary content is not allowed inside plain text (.txt/.md) uploads.")
+    elif ext == ".wav":
+        if not (len(head) >= 12 and head[:4] == b"RIFF" and head[8:12] == b"WAVE"):
+            raise HTTPException(status_code=400, detail="File content does not match a valid WAV audio signature.")
+    elif ext == ".mp3":
+        if not (head.startswith(b"ID3") or (len(head) >= 2 and head[0] == 0xFF and (head[1] & 0xE0) == 0xE0)):
+            raise HTTPException(status_code=400, detail="File content does not match a valid MP3 audio signature.")
+    elif ext == ".m4a":
+        if not (len(head) >= 8 and head[4:8] == b"ftyp"):
+            raise HTTPException(status_code=400, detail="File content does not match a valid M4A audio signature.")
+    elif ext == ".ogg":
+        if not head.startswith(b"OggS"):
+            raise HTTPException(status_code=400, detail="File content does not match a valid OGG audio signature.")
+    elif ext == ".webm":
+        if not head.startswith(b"\x1a\x45\xdf\xa3"):
+            raise HTTPException(status_code=400, detail="File content does not match a valid WEBM audio signature.")
+
+
+def validate_upload(filename: str, size_bytes: int, raw_bytes: Optional[bytes] = None) -> str:
     settings = get_settings()
-    safe_name = re.sub(r"[^a-zA-Z0-9._-]", "_", filename or "upload.txt")
+    base_name = (filename or "upload.txt").replace("\\", "/").split("/")[-1]
+    safe_name = re.sub(r"[^a-zA-Z0-9._-]", "_", base_name).lstrip(".") or "upload.txt"
     ext = "." + safe_name.rsplit(".", 1)[-1].lower() if "." in safe_name else ""
     if ext not in ALLOWED_UPLOAD_EXTENSIONS:
         raise HTTPException(
@@ -278,7 +406,35 @@ def validate_upload(filename: str, size_bytes: int) -> str:
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Uploaded file is empty.",
         )
+    if raw_bytes is not None:
+        _validate_magic_bytes(ext, raw_bytes)
     return safe_name
+
+
+_NUMERIC_OBFUSCATED_HOST_RE = re.compile(r"^(?:0x[0-9a-f]+|\d+|0[0-7]+(?:\.[0-7]+)*)$", re.IGNORECASE)
+
+
+def _assert_global_ip(ip_str: str) -> None:
+    cleaned = (ip_str or "").strip().split("%")[0].strip("[]")
+    try:
+        ip_obj = ipaddress.ip_address(cleaned)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail="Invalid IP resolution for URL.") from exc
+    if isinstance(ip_obj, ipaddress.IPv6Address) and ip_obj.ipv4_mapped is not None:
+        ip_obj = ip_obj.ipv4_mapped
+    if (
+        ip_obj.is_private
+        or ip_obj.is_loopback
+        or ip_obj.is_link_local
+        or ip_obj.is_multicast
+        or ip_obj.is_reserved
+        or ip_obj.is_unspecified
+        or not ip_obj.is_global
+    ):
+        raise HTTPException(
+            status_code=400,
+            detail="Private, loopback, or non-global IP addresses are blocked for security (SSRF protection).",
+        )
 
 
 BLOCKED_URL_HOSTS = {
@@ -293,7 +449,8 @@ BLOCKED_URL_HOSTS = {
 
 
 def validate_safe_external_url(raw_url: str) -> str:
-    """Strictly validate an external http(s) URL against SSRF (blocks loopback, private LAN, link-local & metadata IPs)."""
+    """Strictly validate an external http(s) URL against SSRF (blocks loopback, private LAN, link-local,
+    cloud metadata, alternate octal/hex/decimal IP encodings & IPv6-mapped IPv4 addresses)."""
     url = (raw_url or "").strip()
     if not url or len(url) > 2048:
         raise HTTPException(status_code=400, detail="Please enter a valid website URL (up to 2,048 characters).")
@@ -302,21 +459,25 @@ def validate_safe_external_url(raw_url: str) -> str:
         raise HTTPException(status_code=400, detail="Only public http:// and https:// URLs are allowed.")
     if parsed.username or parsed.password:
         raise HTTPException(status_code=400, detail="URLs containing embedded credentials are not allowed.")
-    host = (parsed.hostname or "").strip().lower().rstrip(".")
+    host = (parsed.hostname or "").strip().lower().strip("[]").rstrip(".")
     if not host or host in BLOCKED_URL_HOSTS or host.endswith((".local", ".internal", ".localhost", ".lan")):
         raise HTTPException(
             status_code=400,
             detail="Private, local, or internal network URLs are blocked for security (SSRF protection).",
         )
+    if _NUMERIC_OBFUSCATED_HOST_RE.match(host) or any(
+        part.startswith(("0x", "0X")) or (len(part) > 1 and part.startswith("0") and part.isdigit())
+        for part in host.split(".")
+    ):
+        raise HTTPException(
+            status_code=400,
+            detail="Obfuscated or alternate numeric IP addresses are blocked for security (SSRF protection).",
+        )
     try:
-        ip_obj = ipaddress.ip_address(host)
-        if not ip_obj.is_global:
-            raise HTTPException(
-                status_code=400,
-                detail="Private, loopback, or non-global IP addresses are blocked for security (SSRF protection).",
-            )
-    except ValueError:
-        pass
+        _assert_global_ip(host)
+    except HTTPException as exc:
+        if "Invalid IP resolution" not in str(exc.detail):
+            raise
 
     try:
         infos = socket.getaddrinfo(host, parsed.port or (443 if parsed.scheme == "https" else 80), proto=socket.IPPROTO_TCP)
@@ -329,14 +490,5 @@ def validate_safe_external_url(raw_url: str) -> str:
         raise HTTPException(status_code=400, detail=f"No reachable public address found for '{host}'.")
 
     for info in infos:
-        ip_str = info[4][0]
-        try:
-            resolved_ip = ipaddress.ip_address(ip_str)
-        except ValueError:
-            raise HTTPException(status_code=400, detail="Invalid IP resolution for URL.")
-        if not resolved_ip.is_global:
-            raise HTTPException(
-                status_code=400,
-                detail="This URL resolves to a private or internal network address and is blocked (SSRF protection).",
-            )
+        _assert_global_ip(info[4][0])
     return url

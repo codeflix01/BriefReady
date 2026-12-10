@@ -29,11 +29,13 @@ class Settings(BaseSettings):
 
     # Security
     secret_key: str = "dev-only-briefready-secret-key-change-in-production-32bytes"
+    jwt_previous_secrets: str = ""  # Optional comma-separated previous signing keys for zero-downtime JWT rotation
     session_expire_hours: int = 24
     invitation_expiry_hours: int = 72
     max_upload_mb: int = 10
     max_request_chars: int = 25000
     rate_limit_per_minute: int = 90
+    ai_rate_limit_per_minute: int = 30
 
     # AI Provider
     llm_provider: str = "auto"  # auto | gemini | openai | ollama | openai_compatible | rule_based

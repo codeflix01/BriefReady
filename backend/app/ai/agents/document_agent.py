@@ -29,9 +29,12 @@ import pymupdf
 from bs4 import BeautifulSoup
 from PIL import Image
 
+Image.MAX_IMAGE_PIXELS = 25_000_000  # Protect against image decompression bombs (~75MB RGB max)
+MAX_PDF_PAGES = 60
+
 from app.ai.providers.llm_provider import llm_provider
 from app.config import get_settings
-from app.security.auth import detect_prompt_injection, validate_safe_external_url
+from app.security.auth import detect_prompt_injection, redact_secrets, validate_safe_external_url
 
 _OCR_ENGINE: Any = None
 _OCR_INIT_TRIED: bool = False
@@ -278,6 +281,9 @@ def extract_document(filename: str, raw_bytes: bytes) -> DocumentExtractionResul
         empty_pages = 0
 
         for page_idx, page in enumerate(doc, start=1):
+            if page_idx > MAX_PDF_PAGES:
+                warnings.append(f"PDF truncated at safe ceiling of {MAX_PDF_PAGES} pages to prevent resource exhaustion.")
+                break
             ptxt = page.get_text("text").strip()
             if not ptxt:
                 # Scanned page -> render at 180 DPI and run real RapidOCR!

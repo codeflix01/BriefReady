@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 import logging
+import re
 from contextlib import asynccontextmanager
+from urllib.parse import urlparse
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 logger = logging.getLogger("briefready")
 
@@ -28,6 +31,7 @@ from app.routers import (
     projects_router,
     simulator_router,
 )
+from app.security.auth import _decode_jwt_with_rotation, get_client_ip, rate_limiter
 
 settings = get_settings()
 
@@ -71,6 +75,86 @@ app.add_middleware(
     allow_headers=["Authorization", "Content-Type", "Accept", "Origin", "X-Requested-With", "Cache-Control"],
     expose_headers=["X-Correlation-Id"],
 )
+
+_EXPENSIVE_AI_PATH_RE = re.compile(
+    r"^/api/projects/[^/]+/(?:analyse|sources|alignai/perspective|alignai/compare|alignai/findings/[^/]+/mediate|briefdna/query|simulations|doneproof/verify|assistant|execution-plan/generate)$"
+)
+
+
+def _origin_is_allowed(origin_value: str) -> bool:
+    cfg = get_settings()
+    clean = (origin_value or "").strip().rstrip("/")
+    if not clean:
+        return False
+    if clean in cfg.cors_origin_list:
+        return True
+    dev_rx = cfg.dev_cors_origin_regex
+    if dev_rx and re.match(dev_rx, clean):
+        return True
+    return False
+
+
+@app.middleware("http")
+async def security_controls_middleware(request: Request, call_next):
+    cfg = get_settings()
+    path = request.url.path
+    method = request.method.upper()
+
+    # 1. Control #3 — CSRF Origin enforcement for cookie-authenticated state-changing requests
+    #    (Bearer-header requests and non-cookie endpoints like /login, /register, guest /analyse
+    #     are naturally CSRF-safe; cookie-authenticated mutations MUST come from an allowlisted Origin/Referer!)
+    _csrf_exempt_paths = {
+        "/api/auth/login",
+        "/api/auth/register",
+        "/api/analyse",
+        "/api/analyse/clarify",
+        "/api/analyse/extract-source",
+    }
+    _is_invite_token_post = bool(re.match(r"^/api/invitations/[^/]+/(?:request-otp|accept)$", path))
+    if method in {"POST", "PUT", "PATCH", "DELETE"} and path not in _csrf_exempt_paths and not _is_invite_token_post:
+        has_bearer = (request.headers.get("authorization") or "").lower().startswith("bearer ")
+        has_session_cookie = bool(request.cookies.get("briefready_session"))
+        if has_session_cookie and not has_bearer:
+            req_origin = (request.headers.get("origin") or "").strip()
+            if not req_origin and request.headers.get("referer"):
+                p_ref = urlparse(request.headers["referer"])
+                if p_ref.scheme and p_ref.netloc:
+                    req_origin = f"{p_ref.scheme}://{p_ref.netloc}"
+            if not _origin_is_allowed(req_origin):
+                return JSONResponse(
+                    status_code=403,
+                    content={"detail": "CSRF protection blocked cookie-authenticated request from an untrusted or missing Origin."},
+                )
+
+    # 2. Control #7 & #31 — Dual IP + User rate limiting on expensive AI / Multimodal / Verification endpoints
+    if method == "POST" and _EXPENSIVE_AI_PATH_RE.match(path):
+        client_ip = get_client_ip(request)
+        ai_limit = max(5, int(cfg.ai_rate_limit_per_minute or 30))
+        try:
+            rate_limiter.check(f"ai_ip:{client_ip}", limit=ai_limit, window_seconds=60)
+            auth_h = request.headers.get("authorization") or ""
+            raw_tok = auth_h[7:].strip() if auth_h.lower().startswith("bearer ") else request.cookies.get("briefready_session")
+            if raw_tok:
+                payload = _decode_jwt_with_rotation(raw_tok)
+                if payload and payload.get("sub"):
+                    rate_limiter.check(f"ai_user:{payload['sub']}", limit=ai_limit, window_seconds=60)
+        except Exception as exc:
+            if getattr(exc, "status_code", None) == 429:
+                return JSONResponse(status_code=429, content={"detail": getattr(exc, "detail", "AI rate limit exceeded.")})
+
+    response = await call_next(request)
+
+    # 3. Defensive HTTP Security Headers
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+    if cfg.app_env.lower() == "production":
+        response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+    if path.startswith("/api/auth/"):
+        response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate"
+        response.headers["Pragma"] = "no-cache"
+    return response
 
 app.include_router(auth_router.router)
 app.include_router(analyse_router.router)

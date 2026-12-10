@@ -96,7 +96,7 @@ async def extract_guest_supporting_source(
     raw_bytes: Optional[bytes] = None
     if file is not None:
         raw_bytes = await file.read()
-        safe_name = validate_upload(file.filename or "upload.txt", len(raw_bytes))
+        safe_name = validate_upload(file.filename or "upload.txt", len(raw_bytes), raw_bytes=raw_bytes)
         ext = "." + safe_name.rsplit(".", 1)[-1].lower() if "." in safe_name else ""
         if ext in ALLOWED_AUDIO_EXTENSIONS and not audio_consent:
             raise HTTPException(

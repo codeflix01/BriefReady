@@ -7,6 +7,7 @@ rather than silently mutating the approved baseline.
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.ai.retrieval.rag_engine import index_project_record
@@ -234,17 +235,38 @@ def approve_brief(
             "workflow_disclaimer": "Approval records scope alignment inside BriefReady and is not a legally binding contract.",
         }
 
-    db.add(
-        BriefApproval(
-            brief_version_id=bv.id,
-            project_id=project.id,
-            user_id=current_user.id,
-            user_role=member.role,
-            user_name=current_user.full_name,
-            note=payload.note,
+    try:
+        db.add(
+            BriefApproval(
+                brief_version_id=bv.id,
+                project_id=project.id,
+                user_id=current_user.id,
+                user_role=member.role,
+                user_name=current_user.full_name,
+                note=payload.note,
+            )
         )
-    )
-    db.flush()
+        db.flush()
+    except IntegrityError:
+        # Control #34: Atomic race-condition handling on simultaneous double-click approvals
+        db.rollback()
+        bv = db.query(BriefVersion).filter(BriefVersion.id == brief_id).first()
+        stage = compute_brief_approval_stage(bv)
+        msg = (
+            "Mutually approved — ready for execution."
+            if stage == "mutually_approved"
+            else (
+                "Freelancer approved. Awaiting customer approval."
+                if member.role == "freelancer"
+                else "Customer approved. Awaiting freelancer approval."
+            )
+        )
+        return {
+            **serialize_brief(bv),
+            "idempotent_replay": True,
+            "message": msg,
+            "workflow_disclaimer": "Approval records scope alignment inside BriefReady and is not a legally binding contract.",
+        }
 
     approvals = db.query(BriefApproval).filter(BriefApproval.brief_version_id == bv.id).all()
     approved_roles = {a.user_role for a in approvals}

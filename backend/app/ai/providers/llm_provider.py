@@ -29,6 +29,11 @@ class LLMResult:
     completion_tokens: int = 0
     error: Optional[str] = None
 
+    def __post_init__(self) -> None:
+        if self.error:
+            from app.security.auth import redact_secrets
+            self.error = str(redact_secrets(self.error))
+
 
 def _extract_json_block(text: str) -> Optional[dict[str, Any]]:
     """Safely parse strict JSON from an LLM response (handling optional markdown fences)."""

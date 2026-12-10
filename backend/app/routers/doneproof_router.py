@@ -597,7 +597,7 @@ async def upload_delivery_evidence(
 
     if file is not None:
         raw = await file.read()
-        safe_name = validate_upload(file.filename or "evidence.txt", len(raw))
+        safe_name = validate_upload(file.filename or "evidence.txt", len(raw), raw_bytes=raw)
         filename = safe_name
         mime_type = file.content_type
         size_bytes = len(raw)
