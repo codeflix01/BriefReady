@@ -728,6 +728,7 @@ async def extract_requirements(
             status = "unclear"
 
         # Category/type normalization so confirmed timeline/budget/responsibility/acceptance/revision items map into Brief parameters
+        _pre_ctx = text[max(0, grounded.start - 32) : grounded.start].lower()
         _combined_lbl = f"{title} {desc} {g_quote}".lower()
         if rtype != "negative_constraint":
             if rtype == "timeline" or re.search(r"\b(?:deadline|due\s+date|launch\s+date|delivery\s+date|target\s+timeline|turnaround|eta)\b", _combined_lbl):
@@ -738,8 +739,11 @@ async def extract_requirements(
                 rtype = "budget"
             elif rtype == "responsibility":
                 cat = "responsibilities"
-            elif re.search(r"\b(?:acceptance\s+criteri|sign[- ]off|uat|approval\s+criteri)\b", _combined_lbl):
+            elif re.search(r"\b(?:acceptance\s+criteri|sign[- ]off|signed\s+off|uat|approval\s+criteri)\b", f"{_pre_ctx} {_combined_lbl}"):
                 cat = "acceptance"
+            elif re.search(r"\b(?:\d+\s+(?:rounds?\s+of\s+)?revisions?|revision\s+rounds?|revision\s+policy)\b", _combined_lbl):
+                cat = "constraints"
+                rtype = "constraint"
 
         prio = score_requirement_priority(
             title=title[:200],
@@ -801,6 +805,15 @@ async def extract_requirements(
                 already = True
                 break
             if len(sq) <= 45 and dq and sq and (dq in sq or sq in dq):
+                if (
+                    dreq.status == "confirmed"
+                    and m.status == "confirmed"
+                    and dreq.category in {"timeline", "budget", "responsibilities", "acceptance"}
+                    and m.category in {"constraints", "functional", "deliverables", "objectives"}
+                ):
+                    m.category = dreq.category
+                    if dreq.requirement_type in {"timeline", "budget", "responsibility"}:
+                        m.requirement_type = dreq.requirement_type
                 already = True
                 break
             if d_title_toks and m_title_toks and (len(d_title_toks & m_title_toks) / max(len(d_title_toks), 1)) >= 0.65:

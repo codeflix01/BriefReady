@@ -135,7 +135,7 @@ def generate_project_brief(
         if r.category == "acceptance"
         or any(
             k in f"{r.title} {r.description}".lower()
-            for k in ("acceptance", "sign-off", "sign off", "uat", "approval criteria", "revision policy", "revision round")
+            for k in ("acceptance", "sign-off", "sign off", "signed off", "uat", "approval criteria")
         )
     ]
 
