@@ -296,6 +296,7 @@ def create_task(
         customer_visible=payload.customer_visible,
         required_customer_input=payload.required_customer_input,
         acceptance_check=payload.acceptance_check,
+        estimated_effort=payload.estimated_effort,
         planned_date=payload.planned_date,
         completed_at=datetime.now(timezone.utc) if payload.status == "completed" else None,
     )
@@ -343,6 +344,8 @@ def update_task(
         t.required_customer_input = payload.required_customer_input
     if payload.acceptance_check is not None:
         t.acceptance_check = payload.acceptance_check
+    if payload.estimated_effort is not None:
+        t.estimated_effort = payload.estimated_effort
     if payload.planned_date is not None:
         t.planned_date = payload.planned_date
     if payload.status is not None:

@@ -56,6 +56,7 @@ export function DoneProofPanel({ projectId, viewerRole, onAcceptanceUpdated }: D
   // Final Human Acceptance
   const [acceptDecision, setAcceptDecision] = useState<'accepted' | 'revisions_requested'>('accepted');
   const [acceptNotes, setAcceptNotes] = useState('');
+  const [waiverReason, setWaiverReason] = useState('');
   const [ackUnverified, setAckUnverified] = useState(false);
 
   const loadState = async () => {
@@ -188,9 +189,11 @@ export function DoneProofPanel({ projectId, viewerRole, onAcceptanceUpdated }: D
         decision: acceptDecision,
         notes: acceptNotes.trim(),
         unverified_acknowledged: ackUnverified,
+        waiver_reason: waiverReason.trim() || acceptNotes.trim(),
         verification_run_id: state?.latest_run?.id || null,
       });
       setAcceptNotes('');
+      setWaiverReason('');
       setFeedback(`Human decision '${acceptDecision.replace(/_/g, ' ')}' recorded permanently in the project audit log.`);
       await loadState();
       onAcceptanceUpdated?.();
@@ -214,6 +217,7 @@ export function DoneProofPanel({ projectId, viewerRole, onAcceptanceUpdated }: D
   const summary = latestRun?.summary || {};
   const hasUnverifiedOrFailed =
     (summary.failed || 0) > 0 ||
+    (summary.insufficient_evidence || 0) > 0 ||
     (summary.unverifiable_from_evidence || 0) > 0 ||
     (summary.human_review_required || 0) > 0 ||
     (summary.verification_unavailable || 0) > 0;
@@ -339,6 +343,36 @@ export function DoneProofPanel({ projectId, viewerRole, onAcceptanceUpdated }: D
               </div>
               <div className="font-semibold text-sm text-[#1C1B18]">{c.title}</div>
               <div className="text-stone-600">{c.expected_behavior}</div>
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${c.is_approved_baseline ? 'bg-emerald-100 text-emerald-900' : 'bg-amber-100 text-amber-900'}`}>
+                  {c.is_approved_baseline ? 'Approved Baseline' : 'Proposal (Requires Mutual Approval)'}
+                </span>
+                {c.is_proposal && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      setBusy(`approve-crit:${c.id}`);
+                      setError(null);
+                      try {
+                        await api.approveDoneProofCriterion(projectId, c.id);
+                        await loadState();
+                      } catch (err) {
+                        setError(err instanceof Error ? err.message : 'Unable to approve criterion.');
+                      } finally {
+                        setBusy(null);
+                      }
+                    }}
+                    className="px-2.5 py-0.5 rounded bg-[#2F5D50] text-white text-[11px] font-semibold hover:bg-[#254A40]"
+                  >
+                    Approve Criterion ({viewerRole})
+                  </button>
+                )}
+                {c.human_review_status && (
+                  <span className="px-2 py-0.5 rounded bg-indigo-100 text-indigo-900 text-[11px] font-semibold">
+                    Human Review: {c.human_review_status}
+                  </span>
+                )}
+              </div>
             </div>
           ))}
         </div>
@@ -559,17 +593,26 @@ export function DoneProofPanel({ projectId, viewerRole, onAcceptanceUpdated }: D
           />
 
           {acceptDecision === 'accepted' && hasUnverifiedOrFailed && (
-            <label className="flex items-start gap-2 p-3 rounded-lg bg-amber-50 border border-amber-300 text-xs text-amber-900 cursor-pointer">
+            <div className="p-3 rounded-lg bg-amber-50 border border-amber-300 space-y-2 text-xs text-amber-900">
+              <label className="flex items-start gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={ackUnverified}
+                  onChange={(e) => setAckUnverified(e.target.checked)}
+                  className="mt-0.5"
+                />
+                <span>
+                  I explicitly acknowledge that one or more criteria are currently failed, unverified, or pending human review, and I accept this delivery with a recorded waiver.
+                </span>
+              </label>
               <input
-                type="checkbox"
-                checked={ackUnverified}
-                onChange={(e) => setAckUnverified(e.target.checked)}
-                className="mt-0.5"
+                type="text"
+                value={waiverReason}
+                onChange={(e) => setWaiverReason(e.target.value)}
+                placeholder="Written waiver reason (minimum 10 characters, required for audit trail)..."
+                className="w-full px-3 py-1.5 text-xs rounded border border-amber-300 bg-white text-stone-800"
               />
-              <span>
-                I explicitly acknowledge that one or more criteria are currently failed, unverifiable, or pending human review, and I still choose to accept this delivery.
-              </span>
-            </label>
+            </div>
           )}
 
           <button

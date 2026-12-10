@@ -10,6 +10,8 @@ Strict engineering guarantees:
 
 from __future__ import annotations
 
+import hashlib
+import json
 import math
 import re
 from collections import deque
@@ -280,11 +282,18 @@ def compare_baseline_and_proposed(
     baseline_calc: dict[str, Any],
     proposed_calc: dict[str, Any],
     baseline_budget: Optional[Decimal] = None,
+    proposed_customer_price: Optional[Decimal] = None,
 ) -> dict[str, Any]:
-    """Produce deterministic delta metrics between baseline and proposed isolated scenario."""
+    """Produce deterministic delta metrics between baseline and proposed isolated scenario.
+
+    Explicitly separates approved fixed budget, estimated execution labor cost, additional
+    fixed/expense cost, cost reductions, proposed customer price, and unknown cost items
+    using exact Decimal arithmetic (zero double counting, zero invented rates).
+    """
     if proposed_calc.get("cycle_detected"):
         return {
             "cycle_detected": True,
+            "cyclic_tasks": proposed_calc.get("cyclic_tasks") or [],
             "error": proposed_calc.get("error"),
             "baseline": baseline_calc,
             "proposed": proposed_calc,
@@ -302,25 +311,134 @@ def compare_baseline_and_proposed(
     p_cal = Decimal(proposed_calc.get("project_calendar_days") or "0.00")
     delta_cal = (p_cal - b_cal).quantize(TWO_DP, rounding=ROUND_HALF_UP)
 
+    b_labor = parse_decimal_safe(baseline_calc.get("labor_cost"))
+    p_labor = parse_decimal_safe(proposed_calc.get("labor_cost"))
+    b_extra = parse_decimal_safe(baseline_calc.get("additional_expenses")) or Decimal("0.00")
+    p_extra = parse_decimal_safe(proposed_calc.get("additional_expenses")) or Decimal("0.00")
+
     b_cost = parse_decimal_safe(baseline_calc.get("total_estimated_cost"))
     p_cost = parse_decimal_safe(proposed_calc.get("total_estimated_cost"))
     delta_cost = (p_cost - b_cost).quantize(TWO_DP, rounding=ROUND_HALF_UP) if (b_cost is not None and p_cost is not None) else None
+
+    delta_labor = (p_labor - b_labor).quantize(TWO_DP, rounding=ROUND_HALF_UP) if (b_labor is not None and p_labor is not None) else None
+    delta_fixed = (p_extra - b_extra).quantize(TWO_DP, rounding=ROUND_HALF_UP)
+
+    additional_labor_cost = max(Decimal("0.00"), delta_labor) if delta_labor is not None else None
+    additional_fixed_cost = max(Decimal("0.00"), delta_fixed)
+    cost_reduction = abs(min(Decimal("0.00"), delta_cost)) if delta_cost is not None else None
 
     revised_budget = None
     if baseline_budget is not None and delta_cost is not None:
         revised_budget = (baseline_budget + delta_cost).quantize(TWO_DP, rounding=ROUND_HALF_UP)
 
+    unknown_costs: list[str] = []
+    if b_labor is None:
+        unknown_costs.append("Hourly rate not set — labor execution cost delta is unknown.")
+    if proposed_calc.get("missing_estimates"):
+        unknown_costs.append(f"{len(proposed_calc['missing_estimates'])} task(s) lack effort/duration estimates.")
+    if proposed_customer_price is None:
+        unknown_costs.append("Proposed customer price is separate from execution cost and has not been explicitly specified.")
+
     return {
         "cycle_detected": False,
+        "cyclic_tasks": [],
         "delta_effort_hours": str(delta_eff),
         "delta_working_days": str(delta_days),
         "delta_calendar_days": str(delta_cal),
         "delta_cost": str(delta_cost) if delta_cost is not None else None,
         "revised_estimated_budget": str(revised_budget) if revised_budget is not None else None,
+        "financial_breakdown": {
+            "approved_fixed_budget": str(baseline_budget.quantize(TWO_DP, rounding=ROUND_HALF_UP)) if baseline_budget is not None else None,
+            "baseline_execution_cost": str(b_cost) if b_cost is not None else None,
+            "proposed_execution_cost": str(p_cost) if p_cost is not None else None,
+            "additional_labor_cost": str(additional_labor_cost) if additional_labor_cost is not None else None,
+            "additional_fixed_cost": str(additional_fixed_cost),
+            "cost_reduction": str(cost_reduction) if cost_reduction is not None else None,
+            "proposed_customer_price": str(proposed_customer_price.quantize(TWO_DP, rounding=ROUND_HALF_UP)) if proposed_customer_price is not None else None,
+            "unknown_cost_items": unknown_costs,
+        },
         "critical_path_changed": baseline_calc.get("critical_path") != proposed_calc.get("critical_path"),
         "baseline": baseline_calc,
         "proposed": proposed_calc,
     }
+
+
+def compute_canonical_baseline_fingerprint(
+    db: Session,
+    project: Project,
+    hours_per_day: Decimal = Decimal("6.0"),
+    working_days_per_week: int = 5,
+) -> tuple[str, dict[str, Any]]:
+    """Compute a deterministic canonical SHA-256 fingerprint covering ALL simulation-relevant state:
+    brief version/hash, requirements, tasks (id/title/effort/weight/milestone/status),
+    sorted dependencies, milestones, and calendar parameters.
+    """
+    latest_brief = (
+        db.query(BriefVersion)
+        .filter(BriefVersion.project_id == project.id)
+        .order_by(BriefVersion.version_number.desc())
+        .first()
+    )
+    reqs = (
+        db.query(Requirement)
+        .filter(Requirement.project_id == project.id)
+        .order_by(Requirement.id.asc())
+        .all()
+    )
+    tasks = (
+        db.query(Task)
+        .filter(Task.project_id == project.id, Task.is_applicable.is_(True))
+        .order_by(Task.id.asc())
+        .all()
+    )
+    milestones = (
+        db.query(Milestone)
+        .filter(Milestone.project_id == project.id)
+        .order_by(Milestone.id.asc())
+        .all()
+    )
+    task_ids = [t.id for t in tasks]
+    dep_rows = db.query(TaskDependency).filter(TaskDependency.task_id.in_(task_ids)).all() if task_ids else []
+    dep_map: dict[str, list[str]] = {}
+    for d in dep_rows:
+        dep_map.setdefault(d.task_id, []).append(d.depends_on_task_id)
+
+    canonical_state = {
+        "project_id": project.id,
+        "brief": {
+            "id": latest_brief.id if latest_brief else None,
+            "version": latest_brief.version_number if latest_brief else 0,
+            "status": latest_brief.status if latest_brief else None,
+            "content_hash": latest_brief.content_hash if latest_brief else None,
+        },
+        "calendar": {
+            "hours_per_day": str(hours_per_day.quantize(TWO_DP, rounding=ROUND_HALF_UP)),
+            "working_days_per_week": int(working_days_per_week or 5),
+        },
+        "requirements": [
+            {"id": r.id, "status": r.status, "type": r.requirement_type}
+            for r in reqs
+        ],
+        "milestones": [
+            {"id": m.id, "title": m.title, "order": m.sequence_order, "target_date": m.target_date or ""}
+            for m in milestones
+        ],
+        "tasks": [
+            {
+                "id": t.id,
+                "title": t.title,
+                "estimated_effort": (t.estimated_effort or "").strip(),
+                "effort_hours": str(parse_effort_hours_from_label(t.estimated_effort, hours_per_day=hours_per_day) or ""),
+                "weight": int(t.weight or 1),
+                "milestone_id": t.milestone_id or "",
+                "requirement_id": t.requirement_id or "",
+                "depends_on": sorted(dep_map.get(t.id, [])),
+            }
+            for t in tasks
+        ],
+    }
+    raw = json.dumps(canonical_state, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest(), canonical_state
 
 
 def capture_project_snapshot(

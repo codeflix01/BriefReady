@@ -14,6 +14,7 @@ from app.ai.agents.scope_simulator_engine import (
     SimTaskNode,
     capture_project_snapshot,
     compare_baseline_and_proposed,
+    compute_canonical_baseline_fingerprint,
     compute_cpm_schedule,
     explain_simulation_impact,
     parse_decimal_safe,
@@ -53,6 +54,7 @@ class SimulationCreateRequest(BaseModel):
     change_prompt: str = Field(..., min_length=5, max_length=4000)
     hourly_rate: Optional[str] = None
     baseline_budget: Optional[str] = None
+    proposed_customer_price: Optional[str] = None
     hours_per_day: str = "6.0"
     working_days_per_week: int = Field(default=5, ge=1, le=7)
     assumptions: list[str] = Field(default_factory=list)
@@ -63,6 +65,7 @@ class SimulationUpdateRequest(BaseModel):
     title: Optional[str] = Field(default=None, max_length=220)
     hourly_rate: Optional[str] = None
     baseline_budget: Optional[str] = None
+    proposed_customer_price: Optional[str] = None
     hours_per_day: Optional[str] = None
     working_days_per_week: Optional[int] = Field(default=None, ge=1, le=7)
     assumptions: Optional[list[str]] = None
@@ -74,16 +77,28 @@ class SimulationCompareRequest(BaseModel):
 
 
 def _check_staleness(db: Session, project: Project, sim: ScopeSimulation) -> tuple[bool, Optional[str]]:
-    latest_brief = (
-        db.query(BriefVersion)
-        .filter(BriefVersion.project_id == project.id)
-        .order_by(BriefVersion.version_number.desc())
-        .first()
+    """V8 Canonical Baseline Fingerprint validation — catches brief edits, task duration/effort changes,
+    dependency edits, milestone changes, and task additions/removals even when task count is unchanged."""
+    hpd = parse_decimal_safe(sim.hours_per_day_str) or Decimal("6.0")
+    cur_fp, cur_state = compute_canonical_baseline_fingerprint(
+        db, project, hours_per_day=hpd, working_days_per_week=sim.working_days_per_week
     )
-    cur_hash = latest_brief.content_hash if latest_brief else None
-    cur_task_count = db.query(Task).filter(Task.project_id == project.id, Task.is_applicable.is_(True)).count()
     reasons: list[str] = []
-    if sim.baseline_brief_hash and cur_hash and sim.baseline_brief_hash != cur_hash:
+    if sim.baseline_fingerprint and sim.baseline_fingerprint != cur_fp:
+        cur_brief_hash = (cur_state.get("brief") or {}).get("content_hash")
+        cur_task_count = len(cur_state.get("tasks") or [])
+        if sim.baseline_brief_hash and cur_brief_hash and sim.baseline_brief_hash != cur_brief_hash:
+            reasons.append("Project brief content changed after this simulation was created.")
+        elif sim.baseline_task_count != cur_task_count:
+            reasons.append(f"Project task count changed ({sim.baseline_task_count} -> {cur_task_count}).")
+        else:
+            reasons.append("Baseline task durations, dependencies, milestones, or requirements changed since this simulation ran.")
+        return True, " ".join(reasons)
+
+    # Fallback for pre-V8 rows without baseline_fingerprint
+    cur_brief_hash = (cur_state.get("brief") or {}).get("content_hash")
+    cur_task_count = len(cur_state.get("tasks") or [])
+    if sim.baseline_brief_hash and cur_brief_hash and sim.baseline_brief_hash != cur_brief_hash:
         reasons.append("Project brief content changed after this simulation was created.")
     if sim.baseline_task_count != cur_task_count:
         reasons.append(f"Project task count changed ({sim.baseline_task_count} -> {cur_task_count}).")
@@ -171,12 +186,14 @@ def _serialize_simulation(db: Session, project: Project, sim: ScopeSimulation) -
         "created_by_role": sim.created_by_role,
         "baseline_brief_id": sim.baseline_brief_id,
         "baseline_brief_hash": sim.baseline_brief_hash,
+        "baseline_fingerprint": sim.baseline_fingerprint,
         "baseline_task_count": sim.baseline_task_count,
         "status": sim.status,
         "is_stale": sim.is_stale,
         "stale_reason": sim.stale_reason,
         "hourly_rate": sim.hourly_rate_str,
         "baseline_budget": sim.baseline_budget_str,
+        "proposed_customer_price": sim.proposed_customer_price_str,
         "hours_per_day": sim.hours_per_day_str,
         "working_days_per_week": sim.working_days_per_week,
         "parsed_changes": sim.parsed_changes_json or {},
@@ -233,8 +250,18 @@ async def create_simulation(
     hpd = parse_decimal_safe(payload.hours_per_day) or Decimal("6.0")
     rate = parse_decimal_safe(payload.hourly_rate)
     budget = parse_decimal_safe(payload.baseline_budget)
+    cust_price = parse_decimal_safe(payload.proposed_customer_price)
+    if hpd <= Decimal("0") or hpd > Decimal("24"):
+        raise HTTPException(status_code=400, detail="hours_per_day must be between 0.5 and 24.")
+    if rate is not None and rate < Decimal("0"):
+        raise HTTPException(status_code=400, detail="hourly_rate cannot be negative.")
+    if budget is not None and budget < Decimal("0"):
+        raise HTTPException(status_code=400, detail="baseline_budget cannot be negative.")
 
     snapshot, baseline_nodes = capture_project_snapshot(db, project, hours_per_day=hpd)
+    baseline_fp, _ = compute_canonical_baseline_fingerprint(
+        db, project, hours_per_day=hpd, working_days_per_week=payload.working_days_per_week
+    )
     parsed = await understand_proposed_change(db, project, payload.change_prompt, baseline_nodes)
 
     sim = ScopeSimulation(
@@ -245,10 +272,12 @@ async def create_simulation(
         change_prompt=payload.change_prompt.strip(),
         baseline_brief_id=snapshot["baseline_brief_id"],
         baseline_brief_hash=snapshot["baseline_brief_hash"],
+        baseline_fingerprint=baseline_fp,
         baseline_task_count=snapshot["baseline_task_count"],
         status="saved",
         hourly_rate_str=str(rate) if rate is not None else None,
         baseline_budget_str=str(budget) if budget is not None else None,
+        proposed_customer_price_str=str(cust_price) if cust_price is not None else None,
         hours_per_day_str=str(hpd),
         working_days_per_week=payload.working_days_per_week,
         parsed_changes_json=parsed,
@@ -314,7 +343,7 @@ async def create_simulation(
     baseline_calc = compute_cpm_schedule(baseline_nodes, hourly_rate=rate, baseline_budget=budget, hours_per_day=hpd, working_days_per_week=payload.working_days_per_week)
     proposed_nodes = _apply_overrides_to_nodes(baseline_nodes, overrides_objs)
     proposed_calc = compute_cpm_schedule(proposed_nodes, hourly_rate=rate, baseline_budget=budget, hours_per_day=hpd, working_days_per_week=payload.working_days_per_week)
-    comparison = compare_baseline_and_proposed(baseline_calc, proposed_calc, baseline_budget=budget)
+    comparison = compare_baseline_and_proposed(baseline_calc, proposed_calc, baseline_budget=budget, proposed_customer_price=cust_price)
     explanation, exp_mode = await explain_simulation_impact(project, payload.change_prompt, parsed, comparison)
 
     sim.calculation_json = comparison
@@ -381,6 +410,7 @@ async def update_simulation(
     hpd = parse_decimal_safe(sim.hours_per_day_str) or Decimal("6.0")
     rate = parse_decimal_safe(sim.hourly_rate_str)
     budget = parse_decimal_safe(sim.baseline_budget_str)
+    cust_price = parse_decimal_safe(sim.proposed_customer_price_str)
 
     # Reconstruct baseline from stored isolated snapshot
     snap_tasks = (sim.snapshot_json or {}).get("tasks") or []
@@ -399,7 +429,7 @@ async def update_simulation(
     baseline_calc = compute_cpm_schedule(baseline_nodes, hourly_rate=rate, baseline_budget=budget, hours_per_day=hpd, working_days_per_week=sim.working_days_per_week)
     proposed_nodes = _apply_overrides_to_nodes(baseline_nodes, list(sim.overrides))
     proposed_calc = compute_cpm_schedule(proposed_nodes, hourly_rate=rate, baseline_budget=budget, hours_per_day=hpd, working_days_per_week=sim.working_days_per_week)
-    comparison = compare_baseline_and_proposed(baseline_calc, proposed_calc, baseline_budget=budget)
+    comparison = compare_baseline_and_proposed(baseline_calc, proposed_calc, baseline_budget=budget, proposed_customer_price=cust_price)
     explanation, exp_mode = await explain_simulation_impact(project, sim.change_prompt, sim.parsed_changes_json or {}, comparison)
 
     sim.calculation_json = comparison
@@ -499,6 +529,52 @@ def submit_simulation_for_approval(
     sync_project_graph(db, project.id)
     event_bus.publish(project.id, "change_request_created", {"change_request_id": cr.id})
     return {"ok": True, "simulation_id": sim.id, "change_request_id": cr.id, "status": sim.status}
+
+
+@router.post("/projects/{project_id}/simulations/{sim_id}/recalculate")
+async def recalculate_stale_simulation(
+    project_id: str,
+    sim_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Recalculate a stale scenario against the current project baseline snapshot while preserving user overrides."""
+    project, _ = require_project_membership(db, project_id, current_user)
+    sim = db.query(ScopeSimulation).filter(ScopeSimulation.id == sim_id, ScopeSimulation.project_id == project.id).first()
+    if not sim:
+        raise HTTPException(status_code=404, detail="Simulation scenario not found.")
+
+    hpd = parse_decimal_safe(sim.hours_per_day_str) or Decimal("6.0")
+    rate = parse_decimal_safe(sim.hourly_rate_str)
+    budget = parse_decimal_safe(sim.baseline_budget_str)
+    cust_price = parse_decimal_safe(sim.proposed_customer_price_str)
+    cust_price = parse_decimal_safe(sim.proposed_customer_price_str)
+
+    snapshot, baseline_nodes = capture_project_snapshot(db, project, hours_per_day=hpd)
+    baseline_fp, _ = compute_canonical_baseline_fingerprint(
+        db, project, hours_per_day=hpd, working_days_per_week=sim.working_days_per_week
+    )
+    sim.baseline_brief_id = snapshot["baseline_brief_id"]
+    sim.baseline_brief_hash = snapshot["baseline_brief_hash"]
+    sim.baseline_fingerprint = baseline_fp
+    sim.baseline_task_count = snapshot["baseline_task_count"]
+    sim.snapshot_json = snapshot
+    sim.is_stale = False
+    sim.stale_reason = None
+
+    baseline_calc = compute_cpm_schedule(baseline_nodes, hourly_rate=rate, baseline_budget=budget, hours_per_day=hpd, working_days_per_week=sim.working_days_per_week)
+    proposed_nodes = _apply_overrides_to_nodes(baseline_nodes, list(sim.overrides))
+    proposed_calc = compute_cpm_schedule(proposed_nodes, hourly_rate=rate, baseline_budget=budget, hours_per_day=hpd, working_days_per_week=sim.working_days_per_week)
+    comparison = compare_baseline_and_proposed(baseline_calc, proposed_calc, baseline_budget=budget, proposed_customer_price=cust_price)
+    explanation, exp_mode = await explain_simulation_impact(project, sim.change_prompt, sim.parsed_changes_json or {}, comparison)
+
+    sim.calculation_json = comparison
+    sim.impact_explanation = explanation
+    sim.explanation_mode = exp_mode
+    log_audit(db, "scope_simulation_recalculated", "scope_simulation", sim.id, project_id=project.id, user_id=current_user.id)
+    db.commit()
+    db.refresh(sim)
+    return _serialize_simulation(db, project, sim)
 
 
 @router.delete("/projects/{project_id}/simulations/{sim_id}")

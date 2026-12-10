@@ -444,6 +444,18 @@ export function ProjectWorkspacePage() {
         resolvedUrl = resolvedUrl.replace(/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?/i, currentOrigin);
       }
       setLatestInviteUrl(resolvedUrl);
+      // Immediately reflect the new active invitation (including Revoke button) before async reload completes
+      setInvitations((prev) => [
+        {
+          id: inv.id,
+          recipient_email: inv.recipient_email ?? inviteEmail ?? null,
+          recipient_name: inv.recipient_name ?? inviteName ?? null,
+          status: inv.status || 'active',
+          expires_at: inv.expires_at,
+          created_at: inv.created_at || new Date().toISOString(),
+        } as InvitationItem,
+        ...prev.filter((x) => x.id !== inv.id),
+      ]);
       await loadAll();
       setCollabFeedback({ kind: 'success', message: 'One-time customer invitation link created.' });
     } catch (err) {

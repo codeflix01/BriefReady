@@ -22,7 +22,7 @@ class Settings(BaseSettings):
 
     app_env: str = "development"
     app_name: str = "BriefReady"
-    app_version: str = "7.0.0"
+    app_version: str = "8.0.0"
 
     # Database
     database_url: str = f"sqlite:///{(BACKEND_ROOT / 'briefready_dev.db').as_posix()}"
@@ -50,6 +50,13 @@ class Settings(BaseSettings):
     # Optional Adaption AI
     adaption_ai_api_key: str = ""
     adaption_ai_base_url: str = ""
+
+    # V8 Isolated Remote Browser Verification Worker (DoneProof Production Browser Engine)
+    doneproof_browser_worker_url: str = ""
+    doneproof_browser_worker_token: str = ""
+    cloudflare_account_id: str = ""
+    cloudflare_api_token: str = ""
+    doneproof_worker_timeout_seconds: int = 35
 
     # URLs & CORS
     frontend_url: str = "http://localhost:5173"
