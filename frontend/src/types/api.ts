@@ -752,8 +752,10 @@ export interface ScopeSimulationItem {
   status: string;
   is_stale: boolean;
   stale_reason?: string | null;
+  baseline_fingerprint?: string | null;
   hourly_rate?: string | null;
   baseline_budget?: string | null;
+  proposed_customer_price?: string | null;
   hours_per_day: string;
   working_days_per_week: number;
   assumptions: string[];
@@ -808,6 +810,13 @@ export interface AcceptanceCriterionItem {
   required_evidence: string;
   is_approved_baseline: boolean;
   is_proposal: boolean;
+  criterion_version?: number;
+  approved_brief_hash?: string | null;
+  freelancer_approved?: boolean;
+  customer_approved?: boolean;
+  human_review_status?: string | null;
+  human_review_note?: string | null;
+  human_reviewed_by_name?: string | null;
   created_at?: string | null;
 }
 
@@ -852,6 +861,10 @@ export interface VerificationRunItem {
   target_url?: string | null;
   status: string;
   browser_engine_used: string;
+  worker_execution_id?: string | null;
+  approved_brief_hash?: string | null;
+  error_message?: string | null;
+  screenshots?: Array<{ label: string; viewport: string; data_url: string }>;
   duration_ms: number;
   summary: Record<string, number>;
   limitations: string[];
@@ -873,10 +886,15 @@ export interface ProjectAcceptanceItem {
 export interface DoneProofState {
   project_id: string;
   viewer_role: string;
+  has_approved_brief?: boolean;
+  approved_brief_version?: number | null;
+  approved_brief_hash?: string | null;
   browser_runtime: {
+    available?: boolean;
     playwright_installed: boolean;
     chromium_available: boolean;
     engine: string;
+    mode?: string;
     reason?: string | null;
   };
   criteria: AcceptanceCriterionItem[];

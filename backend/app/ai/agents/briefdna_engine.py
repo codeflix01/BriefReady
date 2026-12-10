@@ -730,33 +730,53 @@ def graph_rag_retrieve(
         n_embs = [[] for _ in nodes]
 
     scored_seeds: list[tuple[float, GraphNode]] = []
+    node_query_sim: dict[str, float] = {}
     for idx, n in enumerate(nodes):
         if n.node_type == "project":
             continue
         blob = f"{n.label} {n.summary}".lower()
         n_toks = _tokens(blob)
         lex = len(q_toks & n_toks) / max(1, len(q_toks)) if q_toks else 0.0
-        sem = cosine_sim(q_emb, n_embs[idx]) if (q_emb and n_embs[idx]) else 0.0
+        sem = float(cosine_sim(q_emb, n_embs[idx])) if (q_emb and n_embs[idx]) else 0.0
+        node_query_sim[n.id] = max(0.0, sem) * 0.65 + lex * 0.35
         exact_boost = 0.65 if any(cm in blob for cm in code_matches) else 0.0
         # Boost conflict/dependency/verification nodes if query asks about those dimensions
         intent_boost = 0.0
         if any(w in q_low for w in ("conflict", "contradict", "mismatch", "disagree")) and n.node_type == "conflict":
             intent_boost = 0.35
         elif any(w in q_low for w in ("depend", "block", "impact", "task", "milestone")) and n.node_type in {"task", "milestone", "requirement"}:
-            intent_boost = 0.20
-        elif any(w in q_low for w in ("verify", "proof", "doneproof", "deliver", "evidence", "accept")) and n.node_type in {"verification_result", "delivery_evidence", "acceptance_criterion"}:
-            intent_boost = 0.30
-        elif any(w in q_low for w in ("source", "quote", "origin", "document", "where")) and n.node_type in {"source_document", "source_quote"}:
+            intent_boost = 0.22
+        elif any(w in q_low for w in ("verify", "proof", "doneproof", "deliver", "evidence", "accept", "criterion")) and n.node_type in {"verification_result", "delivery_evidence", "acceptance_criterion"}:
+            intent_boost = 0.32
+        elif any(w in q_low for w in ("source", "quote", "origin", "document", "where", "why")) and n.node_type in {"source_document", "source_quote", "clarification_answer"}:
             intent_boost = 0.25
+        elif any(w in q_low for w in ("brief", "version", "approved", "govern")) and n.node_type in {"brief_version", "approval"}:
+            intent_boost = 0.30
 
         score = (0.52 * max(0.0, sem)) + (0.38 * lex) + exact_boost + intent_boost
         score *= VERIFICATION_WEIGHTS.get(n.verification_state, 1.0)
-        scored_seeds.append((round(score, 4), n))
+        scored_seeds.append((round(float(score), 4), n))
 
     scored_seeds.sort(key=lambda pair: pair[0], reverse=True)
-    top_seeds = scored_seeds[: min(5, len(scored_seeds))]
+    # Only keep seeds with meaningful signal (pruning unrelated noise on small/medium graphs)
+    seed_threshold = max(0.18, (scored_seeds[0][0] * 0.45) if scored_seeds else 0.18)
+    filtered_seeds = [pair for pair in scored_seeds if pair[0] >= seed_threshold][:4]
+    top_seeds = filtered_seeds or scored_seeds[: min(3, len(scored_seeds))]
 
-    # Step 2: Bounded BFS graph traversal up to `max_depth` collecting connected provenance & dependencies
+    # Intent-aware preferred edge types for precision-focused graph expansion
+    preferred_edges: set[str] = {"SUPPORTED_BY", "EXTRACTED_FROM", "CONTRADICTS", "EXCLUDES", "VERIFIED_BY", "DEPENDS_ON", "IMPLEMENTS", "INCLUDED_IN_BRIEF", "CLARIFIES", "RESOLVED_BY"}
+    if any(w in q_low for w in ("conflict", "contradict", "mismatch", "disagree")):
+        preferred_edges = {"CONTRADICTS", "EXCLUDES", "EXTRACTED_FROM", "SUPPORTED_BY", "RESOLVED_BY"}
+    elif any(w in q_low for w in ("verify", "proof", "doneproof", "criterion", "delivery")):
+        preferred_edges = {"VERIFIED_BY", "SUPPORTED_BY", "EXTRACTED_FROM", "INCLUDED_IN_BRIEF"}
+    elif any(w in q_low for w in ("depend", "task", "milestone", "deliverable", "impact")):
+        preferred_edges = {"DEPENDS_ON", "IMPLEMENTS", "PART_OF_MILESTONE", "INCLUDED_IN_BRIEF", "SUPPORTED_BY"}
+    elif any(w in q_low for w in ("source", "quote", "origin", "document")):
+        preferred_edges = {"SUPPORTED_BY", "EXTRACTED_FROM", "CLARIFIES", "CONTRADICTS"}
+    elif any(w in q_low for w in ("brief", "version", "approved", "govern")):
+        preferred_edges = {"INCLUDED_IN_BRIEF", "APPROVED_BY", "IMPLEMENTS", "VERIFIED_BY"}
+
+    # Step 2: Precision-gated bounded BFS traversal up to `max_depth`
     visited: dict[str, dict[str, Any]] = {}
     queue: deque[tuple[str, int, list[str]]] = deque()
     for sc, sn in top_seeds:
@@ -771,22 +791,34 @@ def graph_rag_retrieve(
 
     traversed_edges_out: list[dict[str, Any]] = []
     seen_edge_ids: set[str] = set()
+    effective_cap = min(max_nodes, 10)
 
-    while queue and len(visited) < max_nodes:
+    while queue and len(visited) < effective_cap:
         cur_id, depth, rel_chain = queue.popleft()
         if depth >= max_depth:
             continue
         cur_score = visited[cur_id]["score"]
-        # Prioritize high-value relationship edges first
         neighbors = sorted(
             adj.get(cur_id, []),
-            key=lambda item: RELATION_WEIGHTS.get(item[0].relation_type, 1.0) * item[0].weight,
+            key=lambda item: (
+                (1.35 if item[0].relation_type in preferred_edges else 0.65)
+                * RELATION_WEIGHTS.get(item[0].relation_type, 1.0)
+                * (0.5 + node_query_sim.get(item[1], 0.0))
+            ),
             reverse=True,
         )
         for edge, nbr_id, direction in neighbors:
             nbr = node_by_id.get(nbr_id)
             if not nbr or nbr.node_type == "project":
                 continue
+            is_preferred_edge = edge.relation_type in preferred_edges
+            direct_sim = node_query_sim.get(nbr_id, 0.0)
+            # Prune irrelevant 2-hop / off-intent neighbors to preserve GraphRAG precision!
+            if depth >= 1 and not is_preferred_edge and direct_sim < 0.25:
+                continue
+            if not is_preferred_edge and direct_sim < 0.16:
+                continue
+
             if edge.id not in seen_edge_ids:
                 seen_edge_ids.add(edge.id)
                 traversed_edges_out.append({
@@ -797,11 +829,13 @@ def graph_rag_retrieve(
                     "verification_state": edge.verification_state,
                     "evidence_quote": edge.evidence_quote,
                 })
-            if nbr_id not in visited and len(visited) < max_nodes:
-                hop_decay = 0.78 if depth == 0 else 0.62
-                rel_w = RELATION_WEIGHTS.get(edge.relation_type, 1.0)
+            if nbr_id not in visited and len(visited) < effective_cap:
+                hop_decay = 0.78 if depth == 0 else 0.58
+                rel_w = RELATION_WEIGHTS.get(edge.relation_type, 1.0) * (1.2 if is_preferred_edge else 0.75)
                 ver_w = VERIFICATION_WEIGHTS.get(nbr.verification_state, 1.0)
-                nbr_score = round(cur_score * hop_decay * rel_w * ver_w, 4)
+                nbr_score = round(float((cur_score * hop_decay * rel_w + direct_sim * 0.35) * ver_w), 4)
+                if nbr_score < 0.22 and depth >= 1:
+                    continue
                 new_chain = rel_chain + [f"{edge.relation_type}({direction})"]
                 visited[nbr_id] = {
                     "node": nbr,

@@ -495,6 +495,10 @@ def test_doneproof_ssrf_anti_false_acceptance_real_browser_and_human_acceptance(
             },
         )
         assert resp_c.status_code == 201, resp_c.text
+        # V8 enforces strict mutual approval on custom proposed criteria before authoritative verification
+        for cid in (subj_c.json()["id"], backend_c.json()["id"], resp_c.json()["id"]):
+            app_c = client.post(f"/api/projects/{pid}/doneproof/criteria/{cid}/approve", headers=c_headers)
+            assert app_c.status_code == 200 and app_c.json()["mutually_approved"] is True
 
         # Upload screenshot-only evidence -> MUST NOT falsely verify backend email criterion!
         png_1x1 = (

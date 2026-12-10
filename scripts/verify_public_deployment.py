@@ -361,7 +361,7 @@ def main() -> int:
         v7_ready_payload = httpx.get(f"{be_url}/api/ready", timeout=30).json()
         v7_mods = v7_ready_payload.get("v7_modules") or {}
         report["checks"]["v7_ready_modules_active"] = (
-            v7_ready_payload.get("version") == "7.0.0"
+            v7_ready_payload.get("version") in {"7.0.0", "8.0.0"}
             and bool((v7_mods.get("briefdna") or {}).get("enabled"))
             and bool((v7_mods.get("scope_simulator") or {}).get("enabled"))
             and bool((v7_mods.get("doneproof") or {}).get("enabled"))
@@ -476,6 +476,9 @@ def main() -> int:
         ack_box = page_b.locator("[data-testid='doneproof-panel'] input[type='checkbox']")
         if ack_box.count() > 0:
             ack_box.first.check()
+        waiver_input = page_b.locator("[data-testid='doneproof-panel'] input[placeholder*='Written waiver reason']")
+        if waiver_input.count() > 0:
+            waiver_input.first.fill(f"Customer manually reviewed remaining items and waives automated checks ({uid}).")
         page_b.locator("[data-testid='doneproof-panel'] button:has-text('Record Human Decision')").click()
         page_b.wait_for_selector("text=recorded permanently in the project audit log", timeout=25000)
         report["checks"]["v7_doneproof_customer_final_acceptance"] = True

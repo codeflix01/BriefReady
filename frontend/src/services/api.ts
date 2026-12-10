@@ -496,6 +496,10 @@ export const api = {
       `/api/projects/${projectId}/simulations/${simId}/submit-for-approval`,
       { method: 'POST' }
     ),
+  recalculateSimulation: (projectId: string, simId: string) =>
+    request<ScopeSimulationItem>(`/api/projects/${projectId}/simulations/${simId}/recalculate`, {
+      method: 'POST',
+    }),
   deleteSimulation: (projectId: string, simId: string) =>
     request<{ ok: boolean; id: string; status: string }>(`/api/projects/${projectId}/simulations/${simId}`, {
       method: 'DELETE',
@@ -523,6 +527,20 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
+  approveDoneProofCriterion: (projectId: string, criterionId: string) =>
+    request<AcceptanceCriterionItem & { mutually_approved: boolean }>(
+      `/api/projects/${projectId}/doneproof/criteria/${criterionId}/approve`,
+      { method: 'POST' }
+    ),
+  humanReviewDoneProofCriterion: (
+    projectId: string,
+    criterionId: string,
+    payload: { status: 'approved' | 'rejected' | 'waived'; note: string }
+  ) =>
+    request<AcceptanceCriterionItem>(
+      `/api/projects/${projectId}/doneproof/criteria/${criterionId}/human-review`,
+      { method: 'POST', body: JSON.stringify(payload) }
+    ),
   uploadDeliveryEvidence: (projectId: string, form: FormData) =>
     request<DeliveryEvidenceItem>(`/api/projects/${projectId}/doneproof/evidence`, {
       method: 'POST',
@@ -547,6 +565,7 @@ export const api = {
       decision: 'accepted' | 'revisions_requested';
       notes?: string;
       unverified_acknowledged?: boolean;
+      waiver_reason?: string;
       verification_run_id?: string | null;
     }
   ) =>

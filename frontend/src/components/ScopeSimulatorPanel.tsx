@@ -494,9 +494,27 @@ export function ScopeSimulatorPanel({
               </div>
 
               {activeSim.is_stale && (
-                <div className="p-3 rounded-lg bg-amber-50 border border-amber-300 text-xs text-amber-900 flex items-center gap-2">
-                  <AlertTriangle className="w-4 h-4 shrink-0" />
-                  <span>{activeSim.stale_reason || 'Project baseline changed since this simulation ran.'}</span>
+                <div className="p-3 rounded-lg bg-amber-50 border border-amber-300 text-xs text-amber-900 flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <AlertTriangle className="w-4 h-4 shrink-0" />
+                    <span>{activeSim.stale_reason || 'Project baseline changed since this simulation ran.'}</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      setError(null);
+                      try {
+                        const updated = await api.recalculateSimulation(projectId, activeSim.id);
+                        setSimulations((prev) => prev.map((x) => (x.id === updated.id ? updated : x)));
+                        setFeedback('Scenario recalculated cleanly against the latest project baseline fingerprint.');
+                      } catch (err) {
+                        setError(err instanceof Error ? err.message : 'Recalculation failed.');
+                      }
+                    }}
+                    className="px-3 py-1 rounded-md bg-amber-900 text-white font-semibold hover:bg-amber-800"
+                  >
+                    Recalculate Against Latest Baseline
+                  </button>
                 </div>
               )}
               {activeCalc.cycle_detected && (

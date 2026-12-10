@@ -1,0 +1,114 @@
+{
+  "generated_at": "2026-12-10T07:43:14.244521+00:00",
+  "version": "8.0.0",
+  "neural_stack": {
+    "embedding_model": "BAAI/bge-small-en-v1.5 (ONNX)",
+    "embedding_is_neural": true,
+    "nli_model": "cross-encoder/nli-deberta-v3-xsmall (INT8 ONNX)",
+    "nli_is_neural": true
+  },
+  "cpm_40_case_benchmark": {
+    "total_cases": 40,
+    "passed_cases": 40,
+    "accuracy_pct": 100.0,
+    "avg_latency_ms": 0.077
+  },
+  "graphrag_30_query_comparison": {
+    "queries_evaluated": 30,
+    "flat_keyword": {
+      "entity_type_precision": 0.3056,
+      "entity_type_recall": 0.4333,
+      "entity_type_f1": 0.3538,
+      "avg_latency_ms": 1.51,
+      "avg_context_chars": 3009.8
+    },
+    "v6_hybrid_rag": {
+      "entity_type_precision": 0.4444,
+      "entity_type_recall": 0.3111,
+      "entity_type_f1": 0.3544,
+      "avg_latency_ms": 6.7,
+      "avg_context_chars": 635.9
+    },
+    "v8_graphrag": {
+      "entity_type_precision": 0.5429,
+      "entity_type_recall": 0.9167,
+      "entity_type_f1": 0.6685,
+      "avg_latency_ms": 45.44,
+      "avg_context_chars": 1753.4,
+      "evidence_path_trace_rate": 1.0
+    }
+  },
+  "doneproof_adversarial_matrix": {
+    "browser_engine_used": "playwright_chromium",
+    "cases_evaluated": 10,
+    "true_positives": 1,
+    "true_negatives": 9,
+    "false_positives": 0,
+    "false_negatives": 0,
+    "false_acceptance_rate": 0.0,
+    "exact_expected_status_matches": 10,
+    "case_details": [
+      {
+        "case": "soft404_form",
+        "observed": "failed",
+        "expected": "failed",
+        "exact_match": true
+      },
+      {
+        "case": "soft404_responsive",
+        "observed": "failed",
+        "expected": "failed",
+        "exact_match": true
+      },
+      {
+        "case": "broken_form_no_required",
+        "observed": "failed",
+        "expected": "failed",
+        "exact_match": true
+      },
+      {
+        "case": "broken_overflow_1200px",
+        "observed": "failed",
+        "expected": "failed",
+        "exact_match": true
+      },
+      {
+        "case": "broken_subjective",
+        "observed": "human_review_required",
+        "expected": "human_review_required",
+        "exact_match": true
+      },
+      {
+        "case": "clean_responsive_pass",
+        "observed": "verified",
+        "expected": "verified",
+        "exact_match": true
+      },
+      {
+        "case": "clean_form_partial_no_backend",
+        "observed": "partially_verified",
+        "expected": "partially_verified",
+        "exact_match": true
+      },
+      {
+        "case": "clean_subjective",
+        "observed": "human_review_required",
+        "expected": "human_review_required",
+        "exact_match": true
+      },
+      {
+        "case": "broken_stripe_exclusion",
+        "observed": "failed",
+        "expected": "failed",
+        "exact_match": true
+      },
+      {
+        "case": "clean_exclusion_scoped_partial",
+        "observed": "partially_verified",
+        "expected": "partially_verified",
+        "exact_match": true
+      }
+    ]
+  },
+  "process_rss_mb": 587.2
+}

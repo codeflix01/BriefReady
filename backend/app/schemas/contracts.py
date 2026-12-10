@@ -371,6 +371,7 @@ class TaskCreateRequest(BaseModel):
     customer_visible: bool = True
     required_customer_input: Optional[str] = None
     acceptance_check: Optional[str] = None
+    estimated_effort: Optional[str] = Field(default=None, max_length=64)
     planned_date: Optional[str] = None
     progress_note: Optional[str] = Field(default=None, max_length=2000)
     depends_on: list[str] = Field(default_factory=list)
@@ -387,6 +388,7 @@ class TaskUpdateRequest(BaseModel):
     customer_visible: Optional[bool] = None
     required_customer_input: Optional[str] = None
     acceptance_check: Optional[str] = None
+    estimated_effort: Optional[str] = Field(default=None, max_length=64)
     planned_date: Optional[str] = None
     progress_note: Optional[str] = Field(default=None, max_length=2000)
 

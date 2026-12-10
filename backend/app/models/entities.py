@@ -659,7 +659,9 @@ class ScopeSimulation(Base):
     change_prompt: Mapped[str] = mapped_column(Text, nullable=False)
     baseline_brief_id: Mapped[Optional[str]] = mapped_column(String(36), ForeignKey("brief_versions.id", ondelete="SET NULL"), nullable=True)
     baseline_brief_hash: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    baseline_fingerprint: Mapped[Optional[str]] = mapped_column(String(64), nullable=True, index=True)
     baseline_task_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    proposed_customer_price_str: Mapped[Optional[str]] = mapped_column(String(32), nullable=True)
     status: Mapped[str] = mapped_column(String(32), nullable=False, default="saved")
     # draft | saved | submitted_for_approval | applied | discarded
     is_stale: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
@@ -721,8 +723,16 @@ class AcceptanceCriterion(Base):
     # playwright_browser | http_dom | semantic_nli | document_check | human_review
     required_evidence: Mapped[str] = mapped_column(Text, nullable=False, default="")
     structured_spec_json: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
-    is_approved_baseline: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
-    is_proposal: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    approved_brief_hash: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    criterion_version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    is_approved_baseline: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    is_proposal: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    freelancer_approved_by_id: Mapped[Optional[str]] = mapped_column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    customer_approved_by_id: Mapped[Optional[str]] = mapped_column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    human_review_status: Mapped[Optional[str]] = mapped_column(String(32), nullable=True)  # approved | rejected | waived
+    human_review_note: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    human_reviewed_by_name: Mapped[Optional[str]] = mapped_column(String(180), nullable=True)
+    human_reviewed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, onupdate=_utcnow, nullable=False)
 
@@ -759,13 +769,22 @@ class VerificationRun(Base):
     brief_version_id: Mapped[Optional[str]] = mapped_column(String(36), ForeignKey("brief_versions.id", ondelete="SET NULL"), nullable=True)
     triggered_by_id: Mapped[Optional[str]] = mapped_column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     target_url: Mapped[Optional[str]] = mapped_column(String(2048), nullable=True)
-    status: Mapped[str] = mapped_column(String(24), nullable=False, default="completed")  # running | completed | failed
-    browser_engine_used: Mapped[str] = mapped_column(String(48), nullable=False, default="semantic_only")
-    # playwright_chromium | http_dom_structural | semantic_only | unavailable
+    approved_brief_hash: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    worker_execution_id: Mapped[Optional[str]] = mapped_column(String(80), nullable=True)
+    status: Mapped[str] = mapped_column(String(32), nullable=False, default="queued")
+    # queued | preparing | running | completed | partially_completed | failed | timed_out | cancelled | provider_unavailable
+    browser_engine_used: Mapped[str] = mapped_column(String(64), nullable=False, default="semantic_only")
+    # remote_playwright_worker | cloudflare_browser_rendering | playwright_chromium | http_dom_structural | semantic_only | provider_unavailable
+    criterion_ids_json: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+    evidence_ids_json: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+    requested_methods_json: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+    screenshots_json: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+    error_message: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     summary_json: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
     limitations_json: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
     duration_ms: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
+    started_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
     completed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
 
     results: Mapped[list["VerificationResult"]] = relationship(back_populates="run", cascade="all, delete-orphan")
@@ -809,6 +828,10 @@ class ProjectAcceptance(Base):
     decision: Mapped[str] = mapped_column(String(32), nullable=False, default="accepted")  # accepted | revisions_requested
     notes: Mapped[str] = mapped_column(Text, nullable=False, default="")
     unverified_acknowledged: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    approved_brief_hash: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    waiver_reason: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    waivers_json: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+    blocking_summary_json: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
     content_hash: Mapped[str] = mapped_column(String(64), nullable=False, default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
 
