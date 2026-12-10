@@ -30,14 +30,17 @@
     "public_briefai_assistant_worked": true,
     "public_reload_persistence": true,
     "v7_ready_modules_active": true,
+    "v9_version_active": true,
     "v7_briefdna_ui_graph_rendered": true,
     "v7_briefdna_graphrag_query_worked": true,
     "v7_briefdna_cross_doc_conflict_detected": true,
     "v7_briefdna_customer_view_accessible": true,
     "v7_scope_simulator_ui_cpm_computed": true,
+    "v9_scope_simulator_approved_baseline_badge": true,
     "v7_scope_simulator_submit_for_approval": true,
     "v7_scope_simulator_non_mutation_verified": true,
     "v7_doneproof_ui_evidence_and_verification": true,
+    "v9_mutual_waiver_two_browser_confirmed": true,
     "v7_doneproof_customer_final_acceptance": true,
     "v7_render_memory_healthy": true,
     "zero_localhost_requests": true
@@ -56,17 +59,17 @@
   "health": {
     "status": "ok",
     "app": "BriefReady",
-    "version": "8.0.0",
+    "version": "9.0.0",
     "environment": "production"
   },
   "ready": {
     "status": "ready",
-    "version": "8.0.0",
+    "version": "9.0.0",
     "database": "connected",
     "public_frontend_configured": true,
     "runtime_memory": {
-      "rss_mb": 239.3,
-      "cgroup_memory_mb": 157.5
+      "rss_mb": 509.3,
+      "cgroup_memory_mb": 425.3
     },
     "ai_provider": {
       "configured_provider": "openai_compatible",
@@ -138,10 +141,10 @@
       "blocker": "Set ADAPTION_AI_API_KEY (ptlive_* Bearer token from your Adaption Labs dashboard) in .env to enable live Adaptive Data API (/api/v1/datasets) sync and AutoScientist runs."
     }
   },
-  "project_id": "38378059-98d2-4eb7-b64a-1532b7da10b3",
+  "project_id": "895dcc9c-bdc5-482e-a637-4e6e1139ae7b",
   "invite_url_origin_checked": "https://briefready-flax.vercel.app",
   "runtime_memory_after_v7_e2e": {
-    "rss_mb": 488.7,
-    "cgroup_memory_mb": 454.0
+    "rss_mb": 489.5,
+    "cgroup_memory_mb": 403.0
   }
 }

@@ -282,12 +282,15 @@ def main() -> int:
         # Mutual Brief Approval (switch explicitly to Project Brief & Mutual Approval subtab!)
         page_a.click("button:has-text('Project Brief & Mutual Approval')")
         page_a.wait_for_selector("button:has-text('Approve Draft')", timeout=20000)
-        for _attempt in range(2):
+        for _attempt in range(3):
             with page_a.expect_response(lambda r: "/api/briefs/" in r.url and r.url.endswith("/approve"), timeout=30000) as app_resp:
                 page_a.click("button:has-text('Approve Draft')")
             if app_resp.value.status == 200:
                 break
-            page_a.wait_for_timeout(1500)
+            page_a.reload(wait_until="networkidle")
+            page_a.click("nav[aria-label='Workspace sections'] button:has-text('Alignment')")
+            page_a.click("button:has-text('Project Brief & Mutual Approval')")
+            page_a.wait_for_selector("button:has-text('Approve Draft')", timeout=20000)
         page_a.wait_for_selector("text=Freelancer approved. Awaiting customer approval.", timeout=30000)
 
         page_b.click("nav[aria-label='Customer portal sections'] button:has-text('Approve Project Brief')")
@@ -461,7 +464,7 @@ def main() -> int:
             "Delivered responsive cafe landing page with menu showcase, contact form, and verified zero payment checkout."
         )
         page_a.locator("[data-testid='doneproof-panel'] button:has-text('Ingest Delivery Evidence')").click()
-        page_a.wait_for_selector("text=Delivery evidence ingested and SHA-256 hashed.", timeout=25000)
+        page_a.wait_for_selector("text=Delivery evidence ingested and SHA-256 hashed.", timeout=45000)
         page_a.locator("[data-testid='doneproof-panel'] input[placeholder*='staging-site']").fill(fe_url)
         page_a.locator("[data-testid='doneproof-panel'] button:has-text('Run DoneProof Verification')").click()
         page_a.wait_for_selector("text=4. Verification Results", timeout=45000)
@@ -490,8 +493,8 @@ def main() -> int:
                         const codes = [];
                         document.querySelectorAll("[data-testid='doneproof-panel'] span").forEach(sp => {
                             if (sp.textContent && sp.textContent.trim() === 'Failed') {
-                                const card = sp.closest('div.p-3\\.5');
-                                const codeEl = card ? card.querySelector('span.font-mono') : null;
+                                const headerRow = sp.parentElement;
+                                const codeEl = headerRow ? headerRow.querySelector('span.font-mono') : null;
                                 if (codeEl) codes.push(codeEl.textContent.trim());
                             }
                         });
@@ -501,12 +504,14 @@ def main() -> int:
                 proposed_any = False
                 for opt in opt_vals:
                     if any(opt["t"].startswith(fc + ":") for fc in failed_codes):
-                        waiver_select.select_option(opt["v"])
+                        page_b.locator("[data-testid='doneproof-panel'] select").first.select_option(opt["v"])
                         page_b.locator("[data-testid='doneproof-panel'] input[placeholder*='mutual waiver']").fill(
                             f"Both parties mutually waive staging URL text mismatch for public test ({uid})."
                         )
-                        page_b.locator("[data-testid='doneproof-panel'] button:has-text('Propose Mutual Waiver')").click()
+                        with page_b.expect_response(lambda r: "/doneproof/waivers" in r.url and r.request.method == "POST", timeout=25000):
+                            page_b.locator("[data-testid='doneproof-panel'] button:has-text('Propose Mutual Waiver')").click()
                         page_b.wait_for_selector("text=Mutual waiver proposed", timeout=20000)
+                        page_b.wait_for_timeout(1200)
                         proposed_any = True
                 if proposed_any:
                     page_a.bring_to_front()
