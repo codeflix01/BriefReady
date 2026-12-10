@@ -310,3 +310,18 @@
 - **Affected Files:** `backend/app/config.py:39-53`, `backend/app/ai/providers/llm_provider.py`, `backend/app/ai/models/neural_models.py`, `backend/app/ai/agents/document_agent.py:87-91`
 - **Technical Explanation:** Text inference (`LLM_API_KEY` → Groq `openai/gpt-oss-120b`), hosted embeddings/vision/audio (`GEMINI_API_KEY` → Gemini `gemini-embedding-001` & `gemini-flash-latest`), local NLI (`cross-encoder/nli-deberta-v3-xsmall` INT8 ONNX), and worker token (`DONEPROOF_BROWSER_WORKER_TOKEN`) are isolated per service with zero fallback bleed across keys.
 - **Regression Test & Retest:** Live `/api/ready` (`fallback_mode: false`, `embedding_is_neural: true`, `nli_is_neural: true`) → **`PASSED`**.
+
+---
+
+## Live Production Security & E2E Verification (`https://briefready-api-2hy9.onrender.com` & `https://briefready-flax.vercel.app`)
+
+- **Render Production Deploy ID:** `dep-dcd8nekipgvc73amlkag` (Commit `5408739`, `version: 9.0.0`, Neon Alembic head `h8c2e365f1a6`)
+- **Live HTTP Security Headers:**
+  - `x-content-type-options: nosniff`
+  - `x-frame-options: DENY`
+  - `strict-transport-security: max-age=31536000; includeSubDomains`
+  - `referrer-policy: strict-origin-when-cross-origin`
+- **Live CORS Untrusted Origin Preflight (`https://evil-attacker.invalid`):** `access-control-allow-origin: null` (blocked)
+- **Live Disguised PNG Magic-Byte Rejection (`/api/analyse/extract-source`):** `HTTP 400` (`"File content does not match a valid PNG image signature."`)
+- **Live SSRF Blocking (`/api/analyse/extract-source`):** `http://127.0.0.1:8000/` rejected `HTTP 400` by FastAPI SSRF guard; `http://0x7f000001/` blocked `HTTP 403` at Cloudflare/Render Edge WAF
+- **Post-Hardening Two-Browser Live E2E (`docs/evaluation/public_deployment_verification.json`):** **`42 / 42` (`100.0%`) PASSED**, `0` page errors, `0` localhost requests, Render cgroup memory `469.5 MB` (`< 512 MB` cap)

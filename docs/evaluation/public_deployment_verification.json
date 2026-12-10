@@ -46,7 +46,9 @@
     "zero_localhost_requests": true
   },
   "localhost_requests": [],
-  "console_errors": [],
+  "console_errors": [
+    "Freelancer: Failed to load resource: the server responded with a status of 409 ()"
+  ],
   "page_errors": [],
   "screenshots": [
     "C:\\Users\\Prasheeta Bang\\Downloads\\BriefReady_V6\\docs\\screenshots\\public_01_guest_challenge_example.png",
@@ -68,8 +70,8 @@
     "database": "connected",
     "public_frontend_configured": true,
     "runtime_memory": {
-      "rss_mb": 509.3,
-      "cgroup_memory_mb": 425.3
+      "rss_mb": 458.3,
+      "cgroup_memory_mb": 466.1
     },
     "ai_provider": {
       "configured_provider": "openai_compatible",
@@ -141,10 +143,10 @@
       "blocker": "Set ADAPTION_AI_API_KEY (ptlive_* Bearer token from your Adaption Labs dashboard) in .env to enable live Adaptive Data API (/api/v1/datasets) sync and AutoScientist runs."
     }
   },
-  "project_id": "895dcc9c-bdc5-482e-a637-4e6e1139ae7b",
+  "project_id": "d870d6e1-c351-4018-aa98-f28f80e7dd6e",
   "invite_url_origin_checked": "https://briefready-flax.vercel.app",
   "runtime_memory_after_v7_e2e": {
-    "rss_mb": 489.5,
-    "cgroup_memory_mb": 403.0
+    "rss_mb": 503.5,
+    "cgroup_memory_mb": 469.5
   }
 }
