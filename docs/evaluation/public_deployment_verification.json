@@ -16,7 +16,7 @@
     "guest_logo_design": true,
     "mobile_no_overflow": true,
     "invite_link_uses_public_https_domain": true,
-    "active_invite_revoke_button_visible": false,
+    "active_invite_revoke_button_visible": true,
     "invite_opens_cleanly_on_mobile_device": true,
     "customer_connected_to_same_project_id": true,
     "consumed_invite_replay_blocked": true,
@@ -43,10 +43,7 @@
     "zero_localhost_requests": true
   },
   "localhost_requests": [],
-  "console_errors": [
-    "Freelancer: Access to fetch at 'https://briefready-api-2hy9.onrender.com/api/projects/e8c23981-2ace-4f7e-960c-4044378ef7aa/briefdna/sync' from origin 'https://briefready-flax.vercel.app' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.",
-    "Freelancer: Failed to load resource: net::ERR_FAILED"
-  ],
+  "console_errors": [],
   "page_errors": [],
   "screenshots": [
     "C:\\Users\\Prasheeta Bang\\Downloads\\BriefReady_V6\\docs\\screenshots\\public_01_guest_challenge_example.png",
@@ -59,17 +56,17 @@
   "health": {
     "status": "ok",
     "app": "BriefReady",
-    "version": "7.0.0",
+    "version": "8.0.0",
     "environment": "production"
   },
   "ready": {
     "status": "ready",
-    "version": "7.0.0",
+    "version": "8.0.0",
     "database": "connected",
     "public_frontend_configured": true,
     "runtime_memory": {
-      "rss_mb": 435.5,
-      "cgroup_memory_mb": 429.2
+      "rss_mb": 239.3,
+      "cgroup_memory_mb": 157.5
     },
     "ai_provider": {
       "configured_provider": "openai_compatible",
@@ -126,8 +123,11 @@
         "enabled": true,
         "browser_verifier": {
           "available": false,
+          "playwright_installed": false,
+          "chromium_available": false,
           "engine": "http_dom_structural",
-          "reason": "Playwright Chromium not installed in this container (512MB hosting limit)"
+          "mode": "unavailable",
+          "reason": "No local Chromium or remote browser worker configured (512MB Render limit). Set DONEPROOF_BROWSER_WORKER_URL + DONEPROOF_BROWSER_WORKER_TOKEN or CLOUDFLARE_ACCOUNT_ID + CLOUDFLARE_API_TOKEN to enable remote Chromium verification."
         }
       }
     },
@@ -138,10 +138,10 @@
       "blocker": "Set ADAPTION_AI_API_KEY (ptlive_* Bearer token from your Adaption Labs dashboard) in .env to enable live Adaptive Data API (/api/v1/datasets) sync and AutoScientist runs."
     }
   },
-  "project_id": "e8c23981-2ace-4f7e-960c-4044378ef7aa",
+  "project_id": "38378059-98d2-4eb7-b64a-1532b7da10b3",
   "invite_url_origin_checked": "https://briefready-flax.vercel.app",
   "runtime_memory_after_v7_e2e": {
-    "rss_mb": 448.3,
-    "cgroup_memory_mb": 447.7
+    "rss_mb": 488.7,
+    "cgroup_memory_mb": 454.0
   }
 }
