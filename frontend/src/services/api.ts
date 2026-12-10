@@ -53,6 +53,16 @@ function resolveApiBase(): string {
     console.warn('[BriefReady] Ignoring localhost VITE_API_BASE_URL in public production host; configure an HTTPS backend URL.');
     return '';
   }
+  // In production on Vercel (.vercel.app), route /api/* through Vercel's same-origin rewrite proxy
+  // so HttpOnly session cookies behave as first-party cookies even in third-party-cookie-restricted browsers.
+  if (
+    import.meta.env.PROD &&
+    typeof window !== 'undefined' &&
+    window.location.hostname.endsWith('.vercel.app') &&
+    (!raw || /^https:\/\/briefready-api-2hy9\.onrender\.com$/i.test(raw))
+  ) {
+    return '';
+  }
   return raw;
 }
 

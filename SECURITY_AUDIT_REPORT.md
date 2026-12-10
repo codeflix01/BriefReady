@@ -130,7 +130,7 @@
 - **Technical Explanation:** Added `set_pg_tenant_context(db, user_id)` in `backend/app/database.py` (invoked from `get_optional_user()` in `auth.py`) running `SELECT set_config('app.current_user_id', :uid, true)` inside PostgreSQL transactions, paired with `backend/scripts/postgres_rls_setup.sql` defining a non-owner `briefready_app_user` (`NOBYPASSRLS`) and `FORCE ROW LEVEL SECURITY` policies across 14 project-scoped tables. Per project rules, production Neon permissions are NOT altered without explicit staging verification and authorization.
 - **Potential Impact:** Defense-in-depth exposure only if future code omitted `require_project_membership()` while still connected as table owner.
 - **Reproduction:** Verified ORM isolation (`test_sec_06`) and Postgres helper integration; native Postgres RLS execution awaits staging non-owner role test.
-- **Implemented Correction:** Authored `set_pg_tenant_context()` + `backend/scripts/postgres_rls_setup.sql` for staging cutover.
+- **Implemented Correction:** Authored `set_pg_tenant_context()` + `backend/scripts/postgres_rls_setup.sql` defining complete `SELECT`/`INSERT`/`UPDATE`/`DELETE` policies across all 14 RLS-enabled tables (`projects`, `project_members`, `source_documents`, `requirements`, `brief_versions`, `perspective_submissions`, `graph_nodes`, `graph_edges`, `scope_simulations`, `acceptance_criteria`, `delivery_evidence`, `verification_runs`, `acceptance_waivers`, `project_acceptances`) for staging cutover.
 - **Regression Test & Retest:** Application tenant isolation verified in `test_sec_06` (`403` across all outsider checks) → **ORM & Session Helper `PASS`, Staging Non-Owner RLS Execution `PENDING`**.
 - **Remaining Limitations:** Must execute `backend/scripts/postgres_rls_setup.sql` first on a staging database branch with a restricted `DATABASE_URL` user before cutting over production.
 
@@ -157,7 +157,7 @@
 ### Control #14 — Secure Authentication Storage Without Exposed Browser-Storage Tokens
 - **Status:** **`PASS`** *(Zero persistent Web Storage JWTs; `HttpOnly; SameSite=None; Secure` cookie + ephemeral in-memory tab variable)* | **Severity:** Medium
 - **Affected Files:** `frontend/src/services/api.ts`, `frontend/src/context/AuthContext.tsx`, `frontend/src/pages/InviteAcceptPage.tsx`, `frontend/src/tests/Round3Modules.test.tsx`
-- **Technical Explanation:** Removed all `localStorage` and `sessionStorage` writes/reads of `briefready_token`. Authentication now relies primarily on the server-set `HttpOnly; SameSite=None; Secure` cookie (`briefready_session`) sent via `credentials: 'include'`, plus a strictly non-persistent JS module variable (`inMemoryTabToken`) to maintain independent single-tab Freelancer/Customer sessions without exposing JWTs in Web Storage.
+- **Technical Explanation:** Removed all `localStorage` and `sessionStorage` writes/reads of `briefready_token`. Authentication uses the server-set `HttpOnly; SameSite=None; Secure; Path=/` cookie (`briefready_session`) sent via `credentials: 'include'`, routed same-origin through `frontend/vercel.json` (`/api/:path*` rewrite on `.vercel.app`) so cookies act as first-party cookies even when third-party cookies are blocked, plus a non-persistent JS module variable (`inMemoryTabToken`) for dual-tab Freelancer/Customer sessions.
 - **Potential Impact:** Persistent Web Storage token exfiltration is eliminated; an in-memory JS heap token can only exist while an active tab stays open (cleared on reload/tab close, where `AuthContext` falls back automatically to `api.me()` via the `HttpOnly` cookie).
 - **Reproduction:** Inspected `frontend/src/` with `git grep` (`briefready_token` occurs only inside comment) and executed `Round3Modules.test.tsx`.
 - **Implemented Correction:** Eliminated persistent `localStorage`/`sessionStorage` JWT fallback in `api.ts`, `AuthContext.tsx`, and `InviteAcceptPage.tsx`.
@@ -248,7 +248,7 @@
 ### Control #25 — DNS Rebinding, Redirects & Unsafe Subresource Request Protection
 - **Status:** **`PASS`** | **Severity:** Critical
 - **Affected Files:** `browser-worker/app.py`, `backend/app/security/network_guard.py`, `backend/app/ai/agents/doneproof_engine.py`, `backend/app/ai/agents/document_agent.py`
-- **Technical Explanation:** Pre-connection DNS pinning (`resolve_and_pin_public_ip` + `httpcore.connect_tcp` override in `network_guard.py` and Chromium `--host-resolver-rules` in `browser-worker/app.py`) combines with Playwright's `page.route("**/*", _guard_route)` subresource interception, bounded redirect checks (`<= 4`), and post-connect `response.server_addr()` IP assertions.
+- **Technical Explanation:** Pre-connection DNS pinning (`resolve_and_pin_public_ip` + `httpcore.connect_tcp` override in `network_guard.py` and `_WorkerPinnedSyncBackend` proxying every navigation, redirect `<= 4` hops, and subresource in `browser-worker/app.py`) combines with `service_workers="block"`, WebRTC UDP leak suppression, Chromium `--host-resolver-rules`, and post-connect `response.server_addr()` IP assertions.
 - **Regression Test & Retest:** `test_corr_04` + `test_v9_03` → **`PASSED`**.
 
 ### Control #26 — Immutable Approved Brief Integrity

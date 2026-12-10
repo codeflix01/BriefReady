@@ -148,6 +148,8 @@ def logout(
     is_prod = settings.app_env.lower() == "production"
     response.delete_cookie(
         "briefready_session",
+        path="/",
+        httponly=True,
         samesite="none" if is_prod else "lax",
         secure=is_prod,
     )
