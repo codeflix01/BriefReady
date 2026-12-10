@@ -22,7 +22,7 @@ class Settings(BaseSettings):
 
     app_env: str = "development"
     app_name: str = "BriefReady"
-    app_version: str = "8.0.0"
+    app_version: str = "9.0.0"
 
     # Database
     database_url: str = f"sqlite:///{(BACKEND_ROOT / 'briefready_dev.db').as_posix()}"

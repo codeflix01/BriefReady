@@ -753,6 +753,10 @@ export interface ScopeSimulationItem {
   is_stale: boolean;
   stale_reason?: string | null;
   baseline_fingerprint?: string | null;
+  baseline_mode?: 'approved_scope' | 'exploratory_draft' | string;
+  scenario_revision?: number;
+  scenario_content_hash?: string | null;
+  currency?: string;
   hourly_rate?: string | null;
   baseline_budget?: string | null;
   proposed_customer_price?: string | null;
@@ -863,6 +867,11 @@ export interface VerificationRunItem {
   browser_engine_used: string;
   worker_execution_id?: string | null;
   approved_brief_hash?: string | null;
+  criterion_set_fingerprint?: string | null;
+  evidence_set_fingerprint?: string | null;
+  method_version?: string;
+  is_stale?: boolean;
+  stale_reason?: string | null;
   error_message?: string | null;
   screenshots?: Array<{ label: string; viewport: string; data_url: string }>;
   duration_ms: number;
@@ -881,6 +890,24 @@ export interface ProjectAcceptanceItem {
   unverified_acknowledged?: boolean;
   verification_run_id?: string | null;
   created_at?: string | null;
+}
+
+export interface AcceptanceWaiverItem {
+  id: string;
+  criterion_id: string;
+  criterion_code: string;
+  criterion_title: string;
+  brief_version_id?: string | null;
+  approved_brief_hash?: string | null;
+  verification_run_id?: string | null;
+  requested_by_role: string;
+  requested_by_name: string;
+  reason: string;
+  freelancer_approved: boolean;
+  customer_approved: boolean;
+  status: 'pending_counterpart' | 'mutually_approved' | 'rejected' | string;
+  created_at?: string | null;
+  approved_at?: string | null;
 }
 
 export interface DoneProofState {
@@ -902,11 +929,14 @@ export interface DoneProofState {
   latest_run: VerificationRunItem | null;
   run_history: Array<{
     id: string;
+    status?: string;
+    is_stale?: boolean;
     target_url?: string | null;
     browser_engine_used: string;
     summary: Record<string, number>;
     duration_ms: number;
     created_at?: string | null;
   }>;
+  waivers?: AcceptanceWaiverItem[];
   acceptances: ProjectAcceptanceItem[];
 }

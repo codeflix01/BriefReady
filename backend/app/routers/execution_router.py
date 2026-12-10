@@ -310,6 +310,11 @@ def create_task(
     )
     db.commit()
     db.refresh(t)
+    try:
+        from app.ai.agents.briefdna_engine import sync_project_graph
+        sync_project_graph(db, project.id)
+    except Exception:
+        pass
     event_bus.publish(project.id, "task_updated", {"task_id": t.id, "status": t.status})
     return _serialize_task(db, t)
 
@@ -657,6 +662,29 @@ def review_change_request(
         raise HTTPException(status_code=404, detail="Change request not found.")
     project, _ = require_project_membership(db, cr.project_id, current_user, required_role="freelancer")
 
+    # V9 Concurrency & Staleness Guard: if this ChangeRequest originated from a ScopeSimulation,
+    # revalidate its canonical baseline fingerprint inside the transaction before accepting!
+    if payload.decision == "accepted":
+        from app.models.entities import ScopeSimulation
+        linked_sim = (
+            db.query(ScopeSimulation)
+            .filter(ScopeSimulation.resulting_change_request_id == cr.id, ScopeSimulation.project_id == project.id)
+            .first()
+        )
+        if linked_sim is not None:
+            from decimal import Decimal
+            from app.ai.agents.scope_simulator_engine import compute_canonical_baseline_fingerprint, parse_decimal_safe
+            hpd = parse_decimal_safe(linked_sim.hours_per_day_str) or Decimal("6.0")
+            cur_fp, _ = compute_canonical_baseline_fingerprint(
+                db, project, hours_per_day=hpd, working_days_per_week=linked_sim.working_days_per_week
+            )
+            if linked_sim.baseline_fingerprint and linked_sim.baseline_fingerprint != cur_fp:
+                raise HTTPException(
+                    status_code=409,
+                    detail="Cannot accept this simulated scope change: the underlying project baseline changed after submission. Recalculate the simulation first.",
+                )
+            linked_sim.status = "applied"
+
     cr.status = payload.decision
     cr.reviewer_note = payload.reviewer_note
     cr.reviewed_by_id = current_user.id
@@ -712,6 +740,11 @@ def review_change_request(
     log_audit(db, "change_request_reviewed", "change_request", cr.id, project_id=project.id, user_id=current_user.id, details={"decision": payload.decision})
     db.commit()
     db.refresh(cr)
+    try:
+        from app.ai.agents.briefdna_engine import sync_project_graph
+        sync_project_graph(db, project.id)
+    except Exception:
+        pass
     event_bus.publish(project.id, "change_reviewed", {"change_id": cr.id, "status": cr.status})
     return _serialize_change(cr)
 

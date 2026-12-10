@@ -53,11 +53,13 @@ export function DoneProofPanel({ projectId, viewerRole, onAcceptanceUpdated }: D
   // Run verification
   const [targetUrl, setTargetUrl] = useState('');
 
-  // Final Human Acceptance
+  // Final Human Acceptance & Mutual Waivers
   const [acceptDecision, setAcceptDecision] = useState<'accepted' | 'revisions_requested'>('accepted');
   const [acceptNotes, setAcceptNotes] = useState('');
   const [waiverReason, setWaiverReason] = useState('');
   const [ackUnverified, setAckUnverified] = useState(false);
+  const [waiverCritId, setWaiverCritId] = useState('');
+  const [waiverProposalReason, setWaiverProposalReason] = useState('');
 
   const loadState = async () => {
     setLoading(true);
@@ -215,8 +217,10 @@ export function DoneProofPanel({ projectId, viewerRole, onAcceptanceUpdated }: D
 
   const latestRun = state?.latest_run || null;
   const summary = latestRun?.summary || {};
+  const waivers = state?.waivers || [];
   const hasUnverifiedOrFailed =
     (summary.failed || 0) > 0 ||
+    (summary.partially_verified || 0) > 0 ||
     (summary.insufficient_evidence || 0) > 0 ||
     (summary.unverifiable_from_evidence || 0) > 0 ||
     (summary.human_review_required || 0) > 0 ||
@@ -482,12 +486,23 @@ export function DoneProofPanel({ projectId, viewerRole, onAcceptanceUpdated }: D
       {latestRun && (
         <div className="bg-white border border-[#E6E2D8] rounded-xl p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-sm font-semibold text-[#1C1B18]">
-              4. Verification Results (Engine: {latestRun.browser_engine_used} • {latestRun.duration_ms}ms)
-            </h3>
+            <div>
+              <h3 className="text-sm font-semibold text-[#1C1B18]">
+                4. Verification Results (Engine: {latestRun.browser_engine_used} • {latestRun.duration_ms}ms)
+              </h3>
+              {latestRun.is_stale && (
+                <div className="mt-1 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-300 text-xs font-medium">
+                  <AlertTriangle className="w-3.5 h-3.5" />
+                  Stale Run: {latestRun.stale_reason || 'Approved brief, criteria, or evidence changed — re-run before acceptance.'}
+                </div>
+              )}
+            </div>
             <div className="flex flex-wrap gap-1.5 text-xs">
               <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-900 font-medium">
                 Verified: {summary.verified || 0}
+              </span>
+              <span className="px-2 py-0.5 rounded bg-amber-100 text-amber-900 font-medium">
+                Partial: {summary.partially_verified || 0}
               </span>
               <span className="px-2 py-0.5 rounded bg-red-100 text-red-900 font-medium">
                 Failed: {summary.failed || 0}
@@ -496,7 +511,7 @@ export function DoneProofPanel({ projectId, viewerRole, onAcceptanceUpdated }: D
                 Human Review: {summary.human_review_required || 0}
               </span>
               <span className="px-2 py-0.5 rounded bg-stone-100 text-stone-700 font-medium">
-                Unverifiable: {summary.unverifiable_from_evidence || 0}
+                Insufficient: {(summary.insufficient_evidence || 0) + (summary.unverifiable_from_evidence || 0)}
               </span>
               {(summary.verification_unavailable || 0) > 0 && (
                 <span className="px-2 py-0.5 rounded bg-orange-100 text-orange-900 font-medium">
@@ -545,6 +560,116 @@ export function DoneProofPanel({ projectId, viewerRole, onAcceptanceUpdated }: D
           {(latestRun.limitations || []).length > 0 && (
             <div className="p-3 rounded-lg bg-stone-50 border border-stone-200 text-xs text-stone-700">
               <strong>Verification Limitations:</strong> {latestRun.limitations.join(' ')}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Step 4b: Mutual Waivers (Required for Failed Contractual Criteria) */}
+      {latestRun && hasUnverifiedOrFailed && (
+        <div className="bg-white border border-[#E6E2D8] rounded-xl p-5 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-sm font-semibold text-[#1C1B18]">
+              Mutual Waiver Records ({waivers.length}) — Never Classified as Verified
+            </h3>
+            <span className="text-[11px] text-stone-500">Both Freelancer + Customer must approve</span>
+          </div>
+          <div className="grid sm:grid-cols-3 gap-2">
+            <select
+              value={waiverCritId}
+              onChange={(e) => setWaiverCritId(e.target.value)}
+              className="px-2.5 py-1.5 text-xs rounded border border-[#E6E2D8] bg-[#F8F7F4]"
+            >
+              <option value="">Select failed/unresolved criterion...</option>
+              {(state?.criteria || []).map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.criterion_code}: {c.title}
+                </option>
+              ))}
+            </select>
+            <input
+              type="text"
+              value={waiverProposalReason}
+              onChange={(e) => setWaiverProposalReason(e.target.value)}
+              placeholder="Written reason for mutual waiver (>= 10 chars)"
+              className="px-2.5 py-1.5 text-xs rounded border border-[#E6E2D8] bg-[#F8F7F4]"
+            />
+            <button
+              type="button"
+              disabled={busy !== null || !waiverCritId || waiverProposalReason.trim().length < 10}
+              onClick={async () => {
+                setBusy('propose_waiver');
+                setError(null);
+                try {
+                  await api.proposeMutualWaiver(projectId, {
+                    criterion_id: waiverCritId,
+                    verification_run_id: latestRun.id,
+                    reason: waiverProposalReason.trim(),
+                  });
+                  setWaiverCritId('');
+                  setWaiverProposalReason('');
+                  setFeedback('Mutual waiver proposed. Counterpart approval is required before acceptance.');
+                  await loadState();
+                } catch (err) {
+                  setError(err instanceof Error ? err.message : 'Unable to propose waiver.');
+                } finally {
+                  setBusy(null);
+                }
+              }}
+              className="px-3 py-1.5 text-xs font-semibold rounded bg-[#1C1B18] text-white disabled:opacity-50"
+            >
+              Propose Mutual Waiver
+            </button>
+          </div>
+
+          {waivers.length > 0 && (
+            <div className="space-y-2 pt-1">
+              {waivers.map((w) => (
+                <div key={w.id} className="p-2.5 rounded-lg bg-[#FAF9F6] border border-[#E6E2D8] text-xs flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <span className="font-mono font-semibold text-[#2F5D50] mr-1.5">{w.criterion_code}</span>
+                    <span className="font-semibold text-[#1C1B18]">{w.criterion_title}</span>
+                    <span className="ml-2 px-2 py-0.5 rounded-full bg-stone-200 text-stone-800 text-[10px] font-semibold">
+                      {w.status.replace(/_/g, ' ')}
+                    </span>
+                    <div className="text-stone-600 mt-0.5">{w.reason}</div>
+                  </div>
+                  {w.status === 'pending_counterpart' && w.requested_by_role !== viewerRole && (
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          setBusy(`approve-waiver:${w.id}`);
+                          try {
+                            await api.approveMutualWaiver(projectId, w.id);
+                            await loadState();
+                          } finally {
+                            setBusy(null);
+                          }
+                        }}
+                        className="px-2.5 py-1 rounded bg-[#2F5D50] text-white font-semibold"
+                      >
+                        Confirm Waiver ({viewerRole})
+                      </button>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          setBusy(`reject-waiver:${w.id}`);
+                          try {
+                            await api.rejectMutualWaiver(projectId, w.id);
+                            await loadState();
+                          } finally {
+                            setBusy(null);
+                          }
+                        }}
+                        className="px-2.5 py-1 rounded border border-red-300 text-red-700 font-semibold"
+                      >
+                        Reject
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ))}
             </div>
           )}
         </div>

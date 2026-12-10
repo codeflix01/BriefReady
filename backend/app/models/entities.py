@@ -660,6 +660,11 @@ class ScopeSimulation(Base):
     baseline_brief_id: Mapped[Optional[str]] = mapped_column(String(36), ForeignKey("brief_versions.id", ondelete="SET NULL"), nullable=True)
     baseline_brief_hash: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
     baseline_fingerprint: Mapped[Optional[str]] = mapped_column(String(64), nullable=True, index=True)
+    baseline_mode: Mapped[str] = mapped_column(String(32), nullable=False, default="approved_scope")
+    # approved_scope | exploratory_draft
+    scenario_revision: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    scenario_content_hash: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    currency: Mapped[str] = mapped_column(String(12), nullable=False, default="USD")
     baseline_task_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     proposed_customer_price_str: Mapped[Optional[str]] = mapped_column(String(32), nullable=True)
     status: Mapped[str] = mapped_column(String(32), nullable=False, default="saved")
@@ -770,6 +775,9 @@ class VerificationRun(Base):
     triggered_by_id: Mapped[Optional[str]] = mapped_column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     target_url: Mapped[Optional[str]] = mapped_column(String(2048), nullable=True)
     approved_brief_hash: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    criterion_set_fingerprint: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    evidence_set_fingerprint: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    method_version: Mapped[str] = mapped_column(String(32), nullable=False, default="v9.0")
     worker_execution_id: Mapped[Optional[str]] = mapped_column(String(80), nullable=True)
     status: Mapped[str] = mapped_column(String(32), nullable=False, default="queued")
     # queued | preparing | running | completed | partially_completed | failed | timed_out | cancelled | provider_unavailable
@@ -836,8 +844,31 @@ class ProjectAcceptance(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
 
 
+class AcceptanceWaiver(Base):
+    """V9 Mutual Waiver record — waiving any failed/unverified contractual criterion requires BOTH roles."""
+    __tablename__ = "acceptance_waivers"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    project_id: Mapped[str] = mapped_column(String(36), ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True)
+    criterion_id: Mapped[str] = mapped_column(String(36), ForeignKey("acceptance_criteria.id", ondelete="CASCADE"), nullable=False, index=True)
+    brief_version_id: Mapped[Optional[str]] = mapped_column(String(36), ForeignKey("brief_versions.id", ondelete="SET NULL"), nullable=True)
+    approved_brief_hash: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    verification_run_id: Mapped[Optional[str]] = mapped_column(String(36), ForeignKey("verification_runs.id", ondelete="SET NULL"), nullable=True)
+    requested_by_id: Mapped[str] = mapped_column(String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    requested_by_role: Mapped[str] = mapped_column(String(32), nullable=False)
+    requested_by_name: Mapped[str] = mapped_column(String(180), nullable=False)
+    reason: Mapped[str] = mapped_column(Text, nullable=False)
+    freelancer_approved_by_id: Mapped[Optional[str]] = mapped_column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    customer_approved_by_id: Mapped[Optional[str]] = mapped_column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    status: Mapped[str] = mapped_column(String(32), nullable=False, default="pending_counterpart")
+    # pending_counterpart | mutually_approved | rejected
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
+    approved_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
 Index("ix_graph_nodes_proj_type", GraphNode.project_id, GraphNode.node_type)
 Index("ix_graph_edges_proj_rel", GraphEdge.project_id, GraphEdge.relation_type)
 Index("ix_cross_doc_conflicts_proj_status", CrossDocumentConflict.project_id, CrossDocumentConflict.status)
 Index("ix_scope_simulations_proj_status", ScopeSimulation.project_id, ScopeSimulation.status)
 Index("ix_verification_results_run_status", VerificationResult.run_id, VerificationResult.status)
+Index("ix_acceptance_waivers_proj_crit", AcceptanceWaiver.project_id, AcceptanceWaiver.criterion_id)
