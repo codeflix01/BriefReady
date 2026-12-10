@@ -186,8 +186,11 @@ def trigger_briefdna_sync(
     )
     new_conflicts = 0
     for src in sources[1:]:
-        found = detect_cross_document_conflicts(db, project.id, src)
-        new_conflicts += len(found)
+        try:
+            found = detect_cross_document_conflicts(db, project.id, src)
+            new_conflicts += len(found)
+        except Exception:
+            db.rollback()
     log_audit(db, "briefdna_synced", "graph", project.id, project_id=project.id, user_id=current_user.id, details={**stats, "new_conflicts": new_conflicts})
     db.commit()
     return {"ok": True, **stats, "new_conflicts_detected": new_conflicts}

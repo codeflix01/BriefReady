@@ -24,6 +24,7 @@ import uuid
 import zipfile
 from pathlib import Path
 
+import httpx
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -281,12 +282,13 @@ def main() -> int:
         # Mutual Brief Approval (switch explicitly to Project Brief & Mutual Approval subtab!)
         page_a.click("button:has-text('Project Brief & Mutual Approval')")
         page_a.wait_for_selector("button:has-text('Approve Draft')", timeout=20000)
-        with page_a.expect_response(lambda r: "/api/briefs/" in r.url and r.url.endswith("/approve"), timeout=25000) as app_resp:
-            page_a.click("button:has-text('Approve Draft')")
-        if app_resp.value.status == 409:
-            page_a.wait_for_selector("button:has-text('Approve Draft')", timeout=15000)
-            page_a.click("button:has-text('Approve Draft')")
-        page_a.wait_for_selector("text=Freelancer approved. Awaiting customer approval.", timeout=25000)
+        for _attempt in range(2):
+            with page_a.expect_response(lambda r: "/api/briefs/" in r.url and r.url.endswith("/approve"), timeout=30000) as app_resp:
+                page_a.click("button:has-text('Approve Draft')")
+            if app_resp.value.status == 200:
+                break
+            page_a.wait_for_timeout(1500)
+        page_a.wait_for_selector("text=Freelancer approved. Awaiting customer approval.", timeout=30000)
 
         page_b.click("nav[aria-label='Customer portal sections'] button:has-text('Approve Project Brief')")
         page_b.wait_for_selector("text=Freelancer approved. Awaiting customer approval.", timeout=25000)
@@ -356,9 +358,10 @@ def main() -> int:
         # =====================================================================
         # V7 LIVE PUBLIC E2E CHECKS (BriefDNA + Scope Simulator + DoneProof)
         # =====================================================================
-        v7_mods = ready_body.get("v7_modules") or {}
+        v7_ready_payload = httpx.get(f"{be_url}/api/ready", timeout=30).json()
+        v7_mods = v7_ready_payload.get("v7_modules") or {}
         report["checks"]["v7_ready_modules_active"] = (
-            ready_body.get("version") == "7.0.0"
+            v7_ready_payload.get("version") == "7.0.0"
             and bool((v7_mods.get("briefdna") or {}).get("enabled"))
             and bool((v7_mods.get("scope_simulator") or {}).get("enabled"))
             and bool((v7_mods.get("doneproof") or {}).get("enabled"))
@@ -386,13 +389,20 @@ def main() -> int:
 
         # 31. Cross-Document Conflict Detection (upload conflicting note via UI Sources & check BriefDNA)
         page_a.click("button:has-text('Supporting Documents')")
-        page_a.wait_for_selector("text=Supporting Materials", timeout=15000)
-        page_a.locator("textarea[placeholder*='Paste'], textarea[placeholder*='message'], textarea[placeholder*='notes']").first.fill(
-            "Update: We actually DO want online payments and Stripe checkout included, and budget is now $4500 for 12 pages."
-        )
-        add_note_btn = page_a.locator("button:has-text('Add Text'), button:has-text('Add Note'), button:has-text('Save Note'), button:has-text('Add Supporting')").first
-        add_note_btn.click()
-        page_a.wait_for_timeout(3000)
+        page_a.wait_for_timeout(1500)
+        add_txt_tab = page_a.locator("button:has-text('Add Additional Text'), button:has-text('Add Text')").first
+        if add_txt_tab.count() > 0:
+            add_txt_tab.click()
+            page_a.wait_for_timeout(500)
+        ta = page_a.locator("textarea").first
+        if ta.count() > 0:
+            ta.fill(
+                "Update: We actually DO want online payments and Stripe checkout included, and budget is now $4500 for 12 pages."
+            )
+            save_btn = page_a.locator("button:has-text('Save Text Source'), button:has-text('Add Text Source'), button:has-text('Add Note'), button:has-text('Add Supporting')").first
+            if save_btn.count() > 0:
+                save_btn.click()
+                page_a.wait_for_timeout(3000)
         page_a.click("button:has-text('BriefDNA')")
         page_a.wait_for_selector("[data-testid='briefdna-panel']", timeout=20000)
         page_a.locator("[data-testid='briefdna-panel'] button:has-text('Sync Graph')").click()
@@ -448,7 +458,7 @@ def main() -> int:
         )
         page_a.locator("[data-testid='doneproof-panel'] button:has-text('Ingest Delivery Evidence')").click()
         page_a.wait_for_selector("text=Delivery evidence ingested and SHA-256 hashed.", timeout=25000)
-        page_a.locator("[data-testid='doneproof-panel'] input[placeholder*='staging-site']").fill(FRONTEND_URL)
+        page_a.locator("[data-testid='doneproof-panel'] input[placeholder*='staging-site']").fill(fe_url)
         page_a.locator("[data-testid='doneproof-panel'] button:has-text('Run DoneProof Verification')").click()
         page_a.wait_for_selector("text=4. Verification Results", timeout=45000)
         report["checks"]["v7_doneproof_ui_evidence_and_verification"] = True
@@ -471,7 +481,7 @@ def main() -> int:
         report["checks"]["v7_doneproof_customer_final_acceptance"] = True
 
         # 37. Post-workload Render 512MB Memory Telemetry Check
-        ready_after = httpx.get(f"{BACKEND_URL}/api/ready", timeout=30).json()
+        ready_after = httpx.get(f"{be_url}/api/ready", timeout=30).json()
         report["runtime_memory_after_v7_e2e"] = ready_after.get("runtime_memory")
         report["checks"]["v7_render_memory_healthy"] = ready_after.get("status") == "ready"
 

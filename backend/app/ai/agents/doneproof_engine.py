@@ -703,8 +703,8 @@ def execute_verification_run(
                 else:
                     nli_res = nli_engine.predict(combined_ev_text, ac.expected_behavior)
                     if nli_res:
-                        nli_lbl = nli_res.label
-                        nli_conf = nli_res.confidence
+                        nli_lbl = str(nli_res.label)
+                        nli_conf = float(nli_res.confidence)
                     kw_hits = [kw for kw in keywords if kw in combined_ev_text.lower()]
                     kw_ratio = len(kw_hits) / max(1, len(keywords)) if keywords else 0.0
 
@@ -745,7 +745,7 @@ def execute_verification_run(
                 corrective_action=corrective,
                 browser_checks_json=checks_log,
                 nli_label=nli_lbl,
-                nli_confidence=round(nli_conf, 4),
+                nli_confidence=round(float(nli_conf), 4),
             )
         )
 

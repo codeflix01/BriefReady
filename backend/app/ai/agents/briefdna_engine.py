@@ -597,8 +597,8 @@ def detect_cross_document_conflicts(
             new_is_neg = bool(_NEG_RE.search(clause))
 
             nli_res = nli_engine.predict(orig_quote, clause)
-            nli_label = nli_res.label if nli_res else "neutral"
-            nli_conf = nli_res.confidence if nli_res else 0.0
+            nli_label = str(nli_res.label) if nli_res else "neutral"
+            nli_conf = float(nli_res.confidence) if nli_res else 0.0
 
             conflict_type: Optional[str] = None
             severity = "medium"
@@ -656,7 +656,7 @@ def detect_cross_document_conflicts(
                     new_quote=clause[:500],
                     explanation=explanation,
                     nli_label=nli_label,
-                    nli_confidence=round(nli_conf, 4),
+                    nli_confidence=round(float(nli_conf), 4),
                     affected_deliverables_json=[f"{req.req_code}: {req.title}"],
                     resolution_options_json=[
                         {"action": "resolved_keep_original", "label": "Keep original approved requirement"},

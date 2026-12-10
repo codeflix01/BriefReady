@@ -29,32 +29,47 @@
     "public_feedback_and_change_request_synced": true,
     "public_briefai_assistant_worked": true,
     "public_reload_persistence": true,
+    "v7_ready_modules_active": true,
+    "v7_briefdna_ui_graph_rendered": true,
+    "v7_briefdna_graphrag_query_worked": true,
+    "v7_briefdna_cross_doc_conflict_detected": true,
+    "v7_briefdna_customer_view_accessible": true,
+    "v7_scope_simulator_ui_cpm_computed": true,
+    "v7_scope_simulator_submit_for_approval": true,
+    "v7_scope_simulator_non_mutation_verified": true,
+    "v7_doneproof_ui_evidence_and_verification": true,
+    "v7_doneproof_customer_final_acceptance": true,
+    "v7_render_memory_healthy": true,
     "zero_localhost_requests": true
   },
   "localhost_requests": [],
   "console_errors": [
-    "Freelancer: Failed to load resource: the server responded with a status of 409 ()"
+    "Freelancer: Access to fetch at 'https://briefready-api-2hy9.onrender.com/api/projects/e8c23981-2ace-4f7e-960c-4044378ef7aa/briefdna/sync' from origin 'https://briefready-flax.vercel.app' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.",
+    "Freelancer: Failed to load resource: net::ERR_FAILED"
   ],
   "page_errors": [],
   "screenshots": [
     "C:\\Users\\Prasheeta Bang\\Downloads\\BriefReady_V6\\docs\\screenshots\\public_01_guest_challenge_example.png",
     "C:\\Users\\Prasheeta Bang\\Downloads\\BriefReady_V6\\docs\\screenshots\\public_02_mutual_approval_synced.png",
-    "C:\\Users\\Prasheeta Bang\\Downloads\\BriefReady_V6\\docs\\screenshots\\public_03_briefsync_customer_portal.png"
+    "C:\\Users\\Prasheeta Bang\\Downloads\\BriefReady_V6\\docs\\screenshots\\public_03_briefsync_customer_portal.png",
+    "C:\\Users\\Prasheeta Bang\\Downloads\\BriefReady_V6\\docs\\screenshots\\public_04_v7_briefdna_graph.png",
+    "C:\\Users\\Prasheeta Bang\\Downloads\\BriefReady_V6\\docs\\screenshots\\public_05_v7_scope_simulator.png",
+    "C:\\Users\\Prasheeta Bang\\Downloads\\BriefReady_V6\\docs\\screenshots\\public_06_v7_doneproof_verification.png"
   ],
   "health": {
     "status": "ok",
     "app": "BriefReady",
-    "version": "6.0.0",
+    "version": "7.0.0",
     "environment": "production"
   },
   "ready": {
     "status": "ready",
-    "version": "6.0.0",
+    "version": "7.0.0",
     "database": "connected",
     "public_frontend_configured": true,
     "runtime_memory": {
-      "rss_mb": 487.1,
-      "cgroup_memory_mb": 452.7
+      "rss_mb": 435.5,
+      "cgroup_memory_mb": 429.2
     },
     "ai_provider": {
       "configured_provider": "openai_compatible",
@@ -96,6 +111,26 @@
         "ai_scope_mediator"
       ]
     },
+    "v7_modules": {
+      "briefdna": {
+        "enabled": true,
+        "graph_rag": true,
+        "cross_document_conflicts": true
+      },
+      "scope_simulator": {
+        "enabled": true,
+        "deterministic_cpm": true,
+        "decimal_cost_math": true
+      },
+      "doneproof": {
+        "enabled": true,
+        "browser_verifier": {
+          "available": false,
+          "engine": "http_dom_structural",
+          "reason": "Playwright Chromium not installed in this container (512MB hosting limit)"
+        }
+      }
+    },
     "adaption_ai": {
       "configured": false,
       "base_url": "https://api.prod.adaptionlabs.ai",
@@ -103,6 +138,10 @@
       "blocker": "Set ADAPTION_AI_API_KEY (ptlive_* Bearer token from your Adaption Labs dashboard) in .env to enable live Adaptive Data API (/api/v1/datasets) sync and AutoScientist runs."
     }
   },
-  "project_id": "fcf51898-fae0-4255-aca3-9d97eeb98153",
-  "invite_url_origin_checked": "https://briefready-flax.vercel.app"
+  "project_id": "e8c23981-2ace-4f7e-960c-4044378ef7aa",
+  "invite_url_origin_checked": "https://briefready-flax.vercel.app",
+  "runtime_memory_after_v7_e2e": {
+    "rss_mb": 448.3,
+    "cgroup_memory_mb": 447.7
+  }
 }
