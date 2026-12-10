@@ -2,8 +2,8 @@
 
 **Date:** 2026-12-10  
 **Product Version:** BriefReady V9 (`version: 9.0.0`)  
-**Git Branch:** `v9-final-corrections` (local-only until explicit production deployment authorization)  
-**Release Archive Decision:** `BriefReady_V9_RELEASE_CANDIDATE_SOURCE.zip` *(Release-Candidate label honestly retained until held production redeploy, remote interactive Playwright host `>= 1 GB`, and staging non-owner PostgreSQL RLS activation are authorized)*
+**Git Branch:** `main` (Verified runtime code commit: `ebe2193b03065c47e1526d5a50b76e783853167e`, Round 2 rollback reference preserved in git history)  
+**Release Archive Status:** `BriefReady_V9_RELEASE_CANDIDATE_SOURCE.zip` *(Honest release-candidate label retained until an external `>= 1 GB` remote Playwright worker host is funded/configured for DoneProof production browser checks and staging non-owner PostgreSQL RLS is validated)*
 
 ---
 
@@ -61,8 +61,16 @@ Embedding model: `BAAI/bge-small-en-v1.5 (ONNX)` (`embedding_is_neural: true`), 
 
 ---
 
-## 4. Remaining Production Blockers Before `PRODUCT_READY` Label
+## 4. Live Public Production Verification (2026-12-10)
 
-1. **Interactive Remote Playwright Worker Hosting (External Infra):** Render's 512 MB tier cannot co-host Chromium (~668 MB total). `browser-worker/app.py` is hardened and ready for an external `>= 1 GB` Docker host (`REMOTE_PLAYWRIGHT_WORKER_DEPLOYMENT.md`). Until deployed with `DONEPROOF_BROWSER_WORKER_URL` + `DONEPROOF_BROWSER_WORKER_TOKEN`, hosted production honestly marks interactive DOM/form checks `verification_unavailable`.
-2. **Staging Verification & Cutover of PostgreSQL Non-Owner RLS:** `backend/scripts/postgres_rls_setup.sql` must first be tested against a non-owner Neon staging branch before modifying production database roles/privileges.
-3. **Production Deployment Authorization:** Production (`Render`, `Vercel`, `Neon DB`) has NOT been updated with `v9-final-corrections` yet per Rule #11. Upon explicit authorization, push/deploy backend + frontend and verify `/api/ready` + live E2E.
+- **Public Frontend (`Vercel`):** `https://briefready-flax.vercel.app` (same-origin `/api/*` rewrite proxy active; first-party `HttpOnly` cookie session verified across reload/reopen without Web Storage JWTs)
+- **Public Backend (`Render` Singapore 512 MB):** `https://briefready-api-2hy9.onrender.com` (`dep-dcd9ifpksfps739qvqcg` Live on `21cb278`; post-E2E `cgroup_memory_mb: 421.2 MB`, `rss_mb: 495.3 MB`)
+- **Live Two-Browser Incognito E2E (`scripts/verify_public_deployment.py`):** **`42 / 42` (`100.0%`) PASSED**, `0` page errors, `0` localhost requests, `public_reload_persistence: true`, `v9_scope_simulator_approved_baseline_badge: true`, `v9_mutual_waiver_two_browser_confirmed: true`, `v7_doneproof_customer_final_acceptance: true` (`docs/evaluation/public_deployment_verification.json`)
+- **Live Runtime Hardening Spot-Checks:** `DECIMAL_1E5 -> HTTP 400`, `DECIMAL_NAN -> HTTP 400`, `CSRF_BAD -> HTTP 403`, `BOLA_OUTSIDER_DNA -> HTTP 403`, cookie-only `/api/auth/me -> HTTP 200`, logout `HttpOnly` cookie clearing -> `HTTP 401`
+- **Live Unseen Project Categories (`/api/analyse`):** `web_application` (`openai/gpt-oss-20b`), `video_editing` (`openai/gpt-oss-20b`), `mobile_app` (`openai/gpt-oss-120b`) — all returned `200 OK`, `used_fallback: false`, `mode: llm_enhanced`, `gemini/gemini-embedding-001 (384d)`, and `cross-encoder/nli-deberta-v3-xsmall (INT8 ONNX)`. Note: Production GraphRAG runs with hosted `gemini-embedding-001` (`384d`), distinct from local `BAAI/bge-small-en-v1.5` ONNX benchmarks (`54.70%` exact F1).
+
+## 5. Remaining Release Blockers & Manual Actions Required
+
+1. **Isolated Remote Playwright Worker Hosting (Primary Release Blocker):** `browser-worker/app.py` measured `633.6 MB` peak RSS under headless Chromium (`> 512 MB` Render Free limit); Hugging Face Docker is marked Paid on the account and Koyeb/Fly/Railway require billing cards. **Action required:** Provision an external `>= 1 GB` RAM Docker container host for `browser-worker/`, deploy with `APP_ENV=production` and strong `DONEPROOF_BROWSER_WORKER_TOKEN`, and set `DONEPROOF_BROWSER_WORKER_URL` + `DONEPROOF_BROWSER_WORKER_TOKEN` on Render `briefready-api`. Until then, public DoneProof interactive DOM/form checks transparently report `verification_unavailable`.
+2. **PostgreSQL Non-Owner RLS Cutover:** Run completed 14-table `backend/scripts/postgres_rls_setup.sql` on an isolated Neon staging branch first using `briefready_app_user` (`NOBYPASSRLS`) before applying to production.
+3. **Production Rollback:** Should any rollback ever be needed, redeploy Render commit `4b2b7a6` (pre-corrections V9) or the Round 2 baseline tag/commit without altering Neon database user records.

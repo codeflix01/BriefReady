@@ -47,7 +47,9 @@
   },
   "localhost_requests": [],
   "console_errors": [
-    "Freelancer: Failed to load resource: the server responded with a status of 409 ()"
+    "Guest: Failed to load resource: the server responded with a status of 401 ()",
+    "Freelancer: Failed to load resource: the server responded with a status of 401 ()",
+    "Customer: Failed to load resource: the server responded with a status of 401 ()"
   ],
   "page_errors": [],
   "screenshots": [
@@ -70,8 +72,8 @@
     "database": "connected",
     "public_frontend_configured": true,
     "runtime_memory": {
-      "rss_mb": 458.3,
-      "cgroup_memory_mb": 466.1
+      "rss_mb": 496.8,
+      "cgroup_memory_mb": 445.6
     },
     "ai_provider": {
       "configured_provider": "openai_compatible",
@@ -143,10 +145,10 @@
       "blocker": "Set ADAPTION_AI_API_KEY (ptlive_* Bearer token from your Adaption Labs dashboard) in .env to enable live Adaptive Data API (/api/v1/datasets) sync and AutoScientist runs."
     }
   },
-  "project_id": "d870d6e1-c351-4018-aa98-f28f80e7dd6e",
+  "project_id": "9e3965db-b3e5-4410-81d0-568e4a84a6ef",
   "invite_url_origin_checked": "https://briefready-flax.vercel.app",
   "runtime_memory_after_v7_e2e": {
-    "rss_mb": 503.5,
-    "cgroup_memory_mb": 469.5
+    "rss_mb": 495.3,
+    "cgroup_memory_mb": 421.2
   }
 }

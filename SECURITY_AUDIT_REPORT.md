@@ -313,9 +313,11 @@
 
 ---
 
-## Historical Production Deployment Snapshot (Held Prior to Explicit Authorization)
+## Live Production Security & E2E Verification (`https://briefready-api-2hy9.onrender.com` & `https://briefready-flax.vercel.app`)
 
-- **Active Hosted Snapshot (Prior Commit `5408739` — NOT yet redeployed with local `v9-final-corrections`):**
-  - Render Deploy ID: `dep-dcd8nekipgvc73amlkag` (`version: 9.0.0`, Neon Alembic head `h8c2e365f1a6`)
-  - Live HTTP Security Headers verified (`nosniff`, `DENY`, `HSTS`, `strict-origin-when-cross-origin`), `CORS` blocked untrusted origin, disguised PNG rejected `HTTP 400`, SSRF localhost rejected `HTTP 400`, Two-Browser E2E `42/42` (`469.5 MB` cgroup memory).
-  - **Hold Notice:** Per V9 Targeted Correction Rule #11, production (`Render`, `Vercel`, `Neon DB`) has NOT been modified or redeployed until explicit user authorization after reviewing local validation and `FINAL_V9_PRODUCT_QUALITY_REPORT.md`.
+- **Live Deployed Runtime (`2026-12-10`):**
+  - Render Deploy ID: `dep-dcd9ifpksfps739qvqcg` (`21cb278`, `version: 9.0.0`, Neon Alembic head `h8c2e365f1a6`)
+  - Vercel Frontend Commit: `ebe2193b03065c47e1526d5a50b76e783853167e` (with same-origin `/api/*` rewrite proxy active)
+  - Live Security Probes (`21cb278`): cookie-only `/api/auth/me` via `briefready-flax.vercel.app` **`200 OK`**, `CORS`/`CSRF` untrusted Origin blocked **`403`**, BOLA outsider `/briefdna` blocked **`403`**, `parse_decimal_strict` (`1e5`, `NaN`) blocked **`400`**, logout `HttpOnly; Max-Age=0; Path=/` -> subsequent `/api/auth/me` **`401`**, live `/api/ready` **`fallback_mode: false`**, **`embedding_is_neural: true`**, **`nli_is_neural: true`**.
+  - Post-Release Two-Browser Live E2E (`docs/evaluation/public_deployment_verification.json`): **`42 / 42` (`100.0%`) PASSED**, `0` page errors, `0` localhost requests, Render post-E2E memory **`421.2 MB` cgroup / `495.3 MB` RSS** (`< 512 MB` cap).
+  - Unresolved Live Item: Interactive remote `browser-worker` hosting (`Control #24` `PARTIAL`) awaits user-approved `>= 1 GB` host; native non-owner Neon RLS (`Control #11` `PARTIAL`) awaits staging verification.
