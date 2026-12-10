@@ -397,8 +397,10 @@ async def run_and_persist_project_analysis(
     # Update project readiness
     project.readiness_score = result.readiness.score
     project.readiness_breakdown = result.readiness.model_dump()
-    if result.brief.deadline and result.brief.deadline != "To be confirmed" and not project.expected_delivery:
-        project.expected_delivery = result.brief.deadline[:120]
+    if result.brief.deadline and result.brief.deadline != "To be confirmed":
+        cur_exp = (project.expected_delivery or "").strip().lower()
+        if not cur_exp or cur_exp in {"to be confirmed", "tbd", "asap", "soon", "urgent", "quickly"}:
+            project.expected_delivery = result.brief.deadline[:120]
 
     # Create or update draft brief version (NEVER modify an approved brief version!)
     latest_brief = (

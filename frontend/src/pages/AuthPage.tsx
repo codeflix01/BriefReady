@@ -123,7 +123,7 @@ export function AuthPage() {
                     required
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
-                    placeholder="e.g. Prasheeta Bang"
+                    placeholder="e.g. Jordan Taylor"
                     className="w-full rounded-xl border border-[#E3E1DC] bg-[#F8F7F2] focus:bg-white px-3.5 py-2.5 text-sm"
                   />
                 </div>
@@ -136,7 +136,7 @@ export function AuthPage() {
                     type="text"
                     value={organization}
                     onChange={(e) => setOrganization(e.target.value)}
-                    placeholder="e.g. Studio Pookie"
+                    placeholder="e.g. Northstar Studio"
                     className="w-full rounded-xl border border-[#E3E1DC] bg-[#F8F7F2] focus:bg-white px-3.5 py-2.5 text-sm"
                   />
                 </div>

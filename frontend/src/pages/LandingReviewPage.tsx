@@ -741,7 +741,7 @@ export function LandingReviewPage() {
       <footer className="bg-white border-t border-[#E3E1DC] py-8 mt-auto">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-wrap items-center justify-between gap-4 text-xs text-[#646464]">
           <div className="font-semibold text-[#171717]">
-            BriefReady V2 · Team Pookie (Prasheeta Bang · Shreyas Wargude · Pravarchu Thool)
+            BriefReady
           </div>
           <div>Clear briefs. Better projects. Together.</div>
         </div>

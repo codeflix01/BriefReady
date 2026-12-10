@@ -506,41 +506,73 @@ def _deterministic_extract(
                         uncertainty_reason="Mentioned in a tentative, conditional, or undecided clause." if is_cond_sent else None,
                     )
 
-    # Pass 6: Explicit Dates, Budgets, Responsibilities, Vague terms, Conditionals
+    # Pass 6: Explicit Dates, Budgets, Responsibilities, Revisions, Acceptance Criteria, Vague terms, Conditionals
     for dt in nlp.dates:
+        is_tent = bool(dt.get("tentative"))
         add_req(
-            title=f"Target timeline: {dt['quote']}",
-            description=f"Customer specified a timeline constraint: '{dt['quote']}'.",
+            title=f"{'Tentative timeline' if is_tent else 'Target timeline'}: {dt['quote']}",
+            description=(
+                f"Customer gave a tentative timeline: '{dt['quote']}'."
+                if is_tent
+                else f"Customer specified a timeline constraint: '{dt['quote']}'."
+            ),
             category="timeline",
             req_type="timeline",
-            status="confirmed",
+            status="unclear" if is_tent else "confirmed",
             quote=dt["quote"],
             start=dt["start"],
             end=dt["end"],
+            uncertainty_reason="Tentative/conditional wording makes the deadline unconfirmed." if is_tent else None,
         )
 
     for bg in nlp.budgets:
+        is_tent = bool(bg.get("tentative"))
         add_req(
-            title=f"Stated budget: {bg['quote']}",
+            title=f"{'Tentative budget' if is_tent else 'Stated budget'}: {bg['quote']}",
             description=f"Customer stated a budget figure: '{bg['quote']}'.",
             category="budget",
             req_type="budget",
-            status="confirmed",
+            status="unclear" if is_tent else "confirmed",
             quote=bg["quote"],
             start=bg["start"],
             end=bg["end"],
+            uncertainty_reason="Tentative budget figure requires firm confirmation." if is_tent else None,
         )
 
     for resp in nlp.responsibilities:
         add_req(
             title=f"Responsibility: {resp['quote'][:54]}",
             description=f"Explicit ownership statement: '{resp['quote']}'.",
-            category="constraints",
+            category="responsibilities",
             req_type="responsibility",
             status="confirmed",
             quote=resp["quote"],
             start=resp["start"],
             end=resp["end"],
+        )
+
+    for rev in nlp.revisions:
+        add_req(
+            title=f"Revision policy: {rev['quote'][:64]}",
+            description=f"Customer specified revision terms: '{rev['quote']}'.",
+            category="constraints",
+            req_type="constraint",
+            status="confirmed",
+            quote=rev["quote"],
+            start=rev["start"],
+            end=rev["end"],
+        )
+
+    for acc in nlp.acceptance_criteria:
+        add_req(
+            title=f"Acceptance criteria: {acc['quote'][:64]}",
+            description=f"Customer stated explicit acceptance criteria: '{acc['quote']}'.",
+            category="acceptance",
+            req_type="non_functional",
+            status="confirmed",
+            quote=acc["quote"],
+            start=acc["start"],
+            end=acc["end"],
         )
 
     for vm in nlp.vague_matches:
@@ -694,6 +726,20 @@ async def extract_requirements(
         # Conditional / optional guard: never auto-confirm tentative/future items
         if status == "confirmed" and CONDITIONAL_EXCEPTION_CUE.search(g_quote) and rtype != "negative_constraint":
             status = "unclear"
+
+        # Category/type normalization so confirmed timeline/budget/responsibility/acceptance/revision items map into Brief parameters
+        _combined_lbl = f"{title} {desc} {g_quote}".lower()
+        if rtype != "negative_constraint":
+            if rtype == "timeline" or re.search(r"\b(?:deadline|due\s+date|launch\s+date|delivery\s+date|target\s+timeline|turnaround|eta)\b", _combined_lbl):
+                cat = "timeline"
+                rtype = "timeline"
+            elif rtype == "budget" or re.search(r"\b(?:budget|pricing|project\s+fee|total\s+cost)\b", title.lower()):
+                cat = "budget"
+                rtype = "budget"
+            elif rtype == "responsibility":
+                cat = "responsibilities"
+            elif re.search(r"\b(?:acceptance\s+criteri|sign[- ]off|uat|approval\s+criteri)\b", _combined_lbl):
+                cat = "acceptance"
 
         prio = score_requirement_priority(
             title=title[:200],

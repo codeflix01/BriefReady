@@ -79,7 +79,7 @@ BriefReady preserves the original standalone request-to-brief workflow (requirin
 
 ## Verified Test & Benchmark Results (Local V9 Candidate Baseline)
 
-- **Backend Automated Tests (`pytest`):** **`108 / 108 PASSED`** (`111.47s`, clean SQLite DB; includes core workflows, V8 adversarial checks, V9 release checks, 35-point security regression tests, and `test_v9_final_corrections.py`).
+- **Backend Automated Tests (`pytest`):** **`112 / 112 PASSED`** (`120.98s`, clean SQLite DB; includes core workflows, V8 adversarial checks, V9 release checks, 35-point security regression tests, `test_v9_final_corrections.py`, and `test_brief_deadline_and_fields.py`).
 - **Frontend Verification:** `tsc --noEmit` (`0` errors), Vitest **`7 / 7 PASSED`**, `vite build` (`0` `.map` files in `dist/`).
 - **BriefDNA 40-Query Exact-Entity Benchmark (`BAAI/bge-small-en-v1.5` local ONNX — distinct from hosted Gemini embeddings in production):**
   - Exact Node Precision: **`0.4062`** | Exact Node Recall: **`0.8625`** | Exact Node F1: **`0.5470`**

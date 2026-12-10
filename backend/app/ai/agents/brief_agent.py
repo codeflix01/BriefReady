@@ -107,12 +107,36 @@ def generate_project_brief(
         if r.requirement_type in {"constraint", "negative_constraint"}
     ]
 
-    design_confirmed = [r for r in confirmed if r.category == "design"]
-    resp_confirmed = [r for r in confirmed if r.requirement_type == "responsibility"]
-    timeline_confirmed = [r for r in confirmed if r.category == "timeline"]
-    budget_confirmed = [r for r in confirmed if r.category == "budget"]
+    design_confirmed = [r for r in confirmed if r.category == "design" or r.requirement_type == "design"]
+    resp_confirmed = [
+        r
+        for r in confirmed
+        if r.requirement_type == "responsibility"
+        or r.category == "responsibilities"
+        or r.title.lower().startswith("responsibility:")
+    ]
+    timeline_confirmed = [
+        r
+        for r in confirmed
+        if r.category == "timeline"
+        or r.requirement_type == "timeline"
+        or r.title.lower().startswith(("target timeline:", "deadline:", "confirmed deadline:", "delivery timeline:"))
+    ]
+    budget_confirmed = [
+        r
+        for r in confirmed
+        if r.category == "budget"
+        or r.requirement_type == "budget"
+        or r.title.lower().startswith(("stated budget:", "budget:", "confirmed budget:"))
+    ]
     acceptance_confirmed = [
-        r for r in confirmed if "acceptance" in r.title.lower() or "sign-off" in r.description.lower()
+        r
+        for r in confirmed
+        if r.category == "acceptance"
+        or any(
+            k in f"{r.title} {r.description}".lower()
+            for k in ("acceptance", "sign-off", "sign off", "uat", "approval criteria", "revision policy", "revision round")
+        )
     ]
 
     design_str = _join_or_tbc(design_confirmed)
