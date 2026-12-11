@@ -114,6 +114,10 @@ def generate_project_brief(
         if r.requirement_type == "responsibility"
         or r.category == "responsibilities"
         or r.title.lower().startswith("responsibility:")
+        or any(
+            k in f"{r.title} {r.description}".lower()
+            for k in ("client provides", "client will provide", "customer provides", "customer supplies", "freelancer will handle", "freelancer handles", "content provision")
+        )
     ]
     timeline_confirmed = [
         r

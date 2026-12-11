@@ -737,8 +737,15 @@ async def extract_requirements(
             elif rtype == "budget" or re.search(r"\b(?:budget|pricing|project\s+fee|total\s+cost)\b", title.lower()):
                 cat = "budget"
                 rtype = "budget"
-            elif rtype == "responsibility":
+            elif rtype == "responsibility" or (
+                not re.search(r"\b(?:haven't|not\s+decided|undecided|unsure|who\s+will)\b", _combined_lbl)
+                and re.search(
+                    r"\b(?:client|customer|freelancer|developer|designer|agency)\s+(?:will\s+|shall\s+|must\s+)?(?:provide|supply|share|send|handle|manage|own)\b|\bcontent\s+provision\b",
+                    _combined_lbl,
+                )
+            ):
                 cat = "responsibilities"
+                rtype = "responsibility"
             elif re.search(r"\b(?:acceptance\s+criteri|sign[- ]off|signed\s+off|uat|approval\s+criteri)\b", f"{_pre_ctx} {_combined_lbl}"):
                 cat = "acceptance"
             elif re.search(r"\b(?:\d+\s+(?:rounds?\s+of\s+)?revisions?|revision\s+rounds?|revision\s+policy)\b", _combined_lbl):
