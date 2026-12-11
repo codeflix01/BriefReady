@@ -49,11 +49,19 @@ def _extract_content_tokens(text: str) -> set[str]:
 
 
 def _surrounding_clause(full_text: str, start: int, end: int) -> str:
+    line_left = full_text.rfind("\n", 0, start)
+    line_right = full_text.find("\n", end)
+    if line_right == -1:
+        line_right = len(full_text)
+    full_line = full_text[line_left + 1 : line_right].strip()
+    if full_line.startswith("Clarification ("):
+        return full_line
+
     left = max(
         full_text.rfind(".", 0, start),
         full_text.rfind("!", 0, start),
         full_text.rfind("?", 0, start),
-        full_text.rfind("\n", 0, start),
+        line_left,
     )
     right_candidates = [
         idx
@@ -61,7 +69,7 @@ def _surrounding_clause(full_text: str, start: int, end: int) -> str:
             full_text.find(".", end),
             full_text.find("!", end),
             full_text.find("?", end),
-            full_text.find("\n", end),
+            line_right,
         )
         if idx != -1
     ]
@@ -186,8 +194,7 @@ def verify_single_requirement(
             subj = re.sub(r"\s*not required\s*$", "", req.title, flags=re.I).strip()
             hypothesis = f"{subj} is not required."
         else:
-            # Prefer concise factual claim; also check req.description if title adds domain modifiers like "Digital"
-            hypothesis = f"{req.title} is requested."
+            hypothesis = f"{req.title}: {req.source_quote}" if req.requirement_type in {"timeline", "budget", "responsibility"} else f"{req.title} is requested."
         nli_res = nli_engine.predict(clause, hypothesis)
         if nli_res is not None and nli_res.scores.get("entailment", 0.0) < NLI_ENTAILMENT_THRESHOLD and req.description:
             alt_res = nli_engine.predict(clause, req.description)
