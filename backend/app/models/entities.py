@@ -577,7 +577,7 @@ Index("ix_alignment_runs_proj_stale", AlignmentRun.project_id, AlignmentRun.is_s
 
 
 class GraphNode(Base):
-    __tablename__ = "graph_nodes"
+    __tablename__ = "r3_graph_nodes"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
     project_id: Mapped[str] = mapped_column(String(36), ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True)
@@ -597,12 +597,12 @@ class GraphNode(Base):
 
 
 class GraphEdge(Base):
-    __tablename__ = "graph_edges"
+    __tablename__ = "r3_graph_edges"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
     project_id: Mapped[str] = mapped_column(String(36), ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True)
-    from_node_id: Mapped[str] = mapped_column(String(36), ForeignKey("graph_nodes.id", ondelete="CASCADE"), nullable=False, index=True)
-    to_node_id: Mapped[str] = mapped_column(String(36), ForeignKey("graph_nodes.id", ondelete="CASCADE"), nullable=False, index=True)
+    from_node_id: Mapped[str] = mapped_column(String(36), ForeignKey("r3_graph_nodes.id", ondelete="CASCADE"), nullable=False, index=True)
+    to_node_id: Mapped[str] = mapped_column(String(36), ForeignKey("r3_graph_nodes.id", ondelete="CASCADE"), nullable=False, index=True)
     relation_type: Mapped[str] = mapped_column(String(48), nullable=False)
     weight: Mapped[float] = mapped_column(Float, nullable=False, default=1.0)
     evidence_quote: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
@@ -612,7 +612,7 @@ class GraphEdge(Base):
 
 
 class CrossDocumentConflict(Base):
-    __tablename__ = "cross_document_conflicts"
+    __tablename__ = "r3_cross_document_conflicts"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
     project_id: Mapped[str] = mapped_column(String(36), ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True)
@@ -632,7 +632,7 @@ class CrossDocumentConflict(Base):
 
 
 class ScopeSimulation(Base):
-    __tablename__ = "scope_simulations"
+    __tablename__ = "r3_scope_simulations"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
     project_id: Mapped[str] = mapped_column(String(36), ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True)
@@ -661,10 +661,10 @@ class ScopeSimulation(Base):
 
 
 class SimulationTaskOverride(Base):
-    __tablename__ = "simulation_task_overrides"
+    __tablename__ = "r3_simulation_task_overrides"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
-    simulation_id: Mapped[str] = mapped_column(String(36), ForeignKey("scope_simulations.id", ondelete="CASCADE"), nullable=False, index=True)
+    simulation_id: Mapped[str] = mapped_column(String(36), ForeignKey("r3_scope_simulations.id", ondelete="CASCADE"), nullable=False, index=True)
     project_id: Mapped[str] = mapped_column(String(36), ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True)
     task_id: Mapped[str] = mapped_column(String(36), ForeignKey("tasks.id", ondelete="CASCADE"), nullable=False, index=True)
     override_hours: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
@@ -675,7 +675,7 @@ class SimulationTaskOverride(Base):
 
 
 class AcceptanceCriterion(Base):
-    __tablename__ = "acceptance_criteria"
+    __tablename__ = "r3_acceptance_criteria"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
     project_id: Mapped[str] = mapped_column(String(36), ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True)
@@ -701,11 +701,11 @@ class AcceptanceCriterion(Base):
 
 
 class DeliveryEvidence(Base):
-    __tablename__ = "delivery_evidences"
+    __tablename__ = "r3_delivery_evidences"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
     project_id: Mapped[str] = mapped_column(String(36), ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True)
-    criterion_id: Mapped[Optional[str]] = mapped_column(String(36), ForeignKey("acceptance_criteria.id", ondelete="SET NULL"), nullable=True)
+    criterion_id: Mapped[Optional[str]] = mapped_column(String(36), ForeignKey("r3_acceptance_criteria.id", ondelete="SET NULL"), nullable=True)
     submitted_by_id: Mapped[str] = mapped_column(String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
     evidence_type: Mapped[str] = mapped_column(String(32), nullable=False, default="staging_url")
     target_url: Mapped[Optional[str]] = mapped_column(String(1024), nullable=True)
@@ -716,7 +716,7 @@ class DeliveryEvidence(Base):
 
 
 class VerificationRun(Base):
-    __tablename__ = "verification_runs"
+    __tablename__ = "r3_verification_runs"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
     project_id: Mapped[str] = mapped_column(String(36), ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True)
@@ -734,14 +734,14 @@ class VerificationRun(Base):
 
 
 class VerificationResult(Base):
-    __tablename__ = "verification_results"
+    __tablename__ = "r3_verification_results"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
-    run_id: Mapped[str] = mapped_column(String(36), ForeignKey("verification_runs.id", ondelete="CASCADE"), nullable=False, index=True)
+    run_id: Mapped[str] = mapped_column(String(36), ForeignKey("r3_verification_runs.id", ondelete="CASCADE"), nullable=False, index=True)
     project_id: Mapped[str] = mapped_column(String(36), ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True)
-    criterion_id: Mapped[str] = mapped_column(String(36), ForeignKey("acceptance_criteria.id", ondelete="CASCADE"), nullable=False, index=True)
+    criterion_id: Mapped[str] = mapped_column(String(36), ForeignKey("r3_acceptance_criteria.id", ondelete="CASCADE"), nullable=False, index=True)
     criterion_version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
-    evidence_id: Mapped[Optional[str]] = mapped_column(String(36), ForeignKey("delivery_evidences.id", ondelete="SET NULL"), nullable=True)
+    evidence_id: Mapped[Optional[str]] = mapped_column(String(36), ForeignKey("r3_delivery_evidences.id", ondelete="SET NULL"), nullable=True)
     evidence_sha256: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
     check_type: Mapped[str] = mapped_column(String(40), nullable=False, default="http_dom")
     status: Mapped[str] = mapped_column(String(32), nullable=False, default="verification_unavailable")
@@ -756,14 +756,14 @@ class VerificationResult(Base):
 
 
 class AcceptanceWaiver(Base):
-    __tablename__ = "acceptance_waivers"
+    __tablename__ = "r3_acceptance_waivers"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
     project_id: Mapped[str] = mapped_column(String(36), ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True)
-    criterion_id: Mapped[str] = mapped_column(String(36), ForeignKey("acceptance_criteria.id", ondelete="CASCADE"), nullable=False, index=True)
+    criterion_id: Mapped[str] = mapped_column(String(36), ForeignKey("r3_acceptance_criteria.id", ondelete="CASCADE"), nullable=False, index=True)
     criterion_version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
     approved_brief_version_id: Mapped[str] = mapped_column(String(36), ForeignKey("brief_versions.id", ondelete="CASCADE"), nullable=False)
-    verification_run_id: Mapped[str] = mapped_column(String(36), ForeignKey("verification_runs.id", ondelete="CASCADE"), nullable=False)
+    verification_run_id: Mapped[str] = mapped_column(String(36), ForeignKey("r3_verification_runs.id", ondelete="CASCADE"), nullable=False)
     evidence_sha256: Mapped[str] = mapped_column(String(64), nullable=False, default="")
     reason: Mapped[str] = mapped_column(Text, nullable=False)
     proposed_by_id: Mapped[str] = mapped_column(String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
@@ -778,13 +778,13 @@ class AcceptanceWaiver(Base):
 
 
 class ProjectAcceptance(Base):
-    __tablename__ = "project_acceptances"
+    __tablename__ = "r3_project_acceptances"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
     project_id: Mapped[str] = mapped_column(String(36), ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True)
     approved_brief_version_id: Mapped[str] = mapped_column(String(36), ForeignKey("brief_versions.id", ondelete="CASCADE"), nullable=False)
     brief_content_hash: Mapped[str] = mapped_column(String(64), nullable=False)
-    verification_run_id: Mapped[str] = mapped_column(String(36), ForeignKey("verification_runs.id", ondelete="CASCADE"), nullable=False)
+    verification_run_id: Mapped[str] = mapped_column(String(36), ForeignKey("r3_verification_runs.id", ondelete="CASCADE"), nullable=False)
     accepted_by_customer_id: Mapped[str] = mapped_column(String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
     customer_decision: Mapped[str] = mapped_column(String(32), nullable=False, default="accepted")
     decision_note: Mapped[str] = mapped_column(Text, nullable=False, default="")
@@ -792,8 +792,8 @@ class ProjectAcceptance(Base):
     accepted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
 
 
-Index("ix_graph_nodes_proj_type", GraphNode.project_id, GraphNode.node_type)
-Index("ix_graph_nodes_proj_canon", GraphNode.project_id, GraphNode.canonical_key)
-Index("ix_cross_conflicts_proj_status", CrossDocumentConflict.project_id, CrossDocumentConflict.status)
+Index("ix_r3_graph_nodes_proj_type", GraphNode.project_id, GraphNode.node_type)
+Index("ix_r3_graph_nodes_proj_canon", GraphNode.project_id, GraphNode.canonical_key)
+Index("ix_r3_cross_conflicts_proj_status", CrossDocumentConflict.project_id, CrossDocumentConflict.status)
 Index("ix_scope_sim_proj_stale", ScopeSimulation.project_id, ScopeSimulation.is_stale)
 Index("ix_doneproof_criteria_proj", AcceptanceCriterion.project_id, AcceptanceCriterion.approved_brief_version_id)
