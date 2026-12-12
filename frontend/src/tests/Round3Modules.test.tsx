@@ -5,6 +5,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { BriefDNAPanel } from '../components/BriefDNAPanel';
 import { ScopeSimulatorPanel } from '../components/ScopeSimulatorPanel';
 import { DoneProofPanel } from '../components/DoneProofPanel';
+import { AuthPage } from '../pages/AuthPage';
 import { DashboardPage } from '../pages/DashboardPage';
 import { InviteAcceptPage } from '../pages/InviteAcceptPage';
 import { AuthProvider } from '../context/AuthContext';
@@ -205,5 +206,18 @@ describe('BriefReady V9 Auth Storage & Three Major Modules + Failure States', ()
       </MemoryRouter>
     );
     expect(await screen.findByLabelText(/Invitation Passcode/i)).toBeTruthy();
+  });
+
+  it('renders Try Freelancer Demo and Try Customer Demo controls on AuthPage', async () => {
+    render(
+      <MemoryRouter initialEntries={['/auth']}>
+        <AuthProvider>
+          <AuthPage />
+        </AuthProvider>
+      </MemoryRouter>
+    );
+    expect(screen.getByRole('button', { name: /Try Freelancer Demo/i })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Try Customer Demo/i })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Generate Demo Credentials/i })).toBeTruthy();
   });
 });

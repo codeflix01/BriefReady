@@ -121,3 +121,44 @@ def test_generated_draft_brief_formatting_cleaned():
     assert "## 1. Project Objective" in brief.markdown
     assert "## 6. Key Project Parameters" in brief.markdown
     assert "> **Scope Status:**" in brief.markdown
+
+
+def test_judge_demo_dual_role_isolated_workspaces():
+    client = TestClient(app)
+
+    # 1. Freelancer Demo
+    r_fl = client.post("/api/demo/judge-workspace", json={"role": "freelancer", "login": True})
+    assert r_fl.status_code == 200
+    d_fl = r_fl.json()
+    assert d_fl["active_role"] == "freelancer"
+    p1 = d_fl["project_id"]
+    p2 = d_fl["secondary_project_id"]
+    assert p1 != p2
+    fl_tok = d_fl["auth"]["access_token"]
+    fl_h = {"Authorization": f"Bearer {fl_tok}"}
+
+    assert client.get(f"/api/projects/{p1}", headers=fl_h).status_code == 200
+    assert len(client.get(f"/api/projects/{p1}/briefdna", headers=fl_h).json()["nodes"]) >= 8
+    assert len(client.get(f"/api/projects/{p1}/simulations", headers=fl_h).json()) >= 1
+    assert len(client.get(f"/api/projects/{p1}/doneproof", headers=fl_h).json()["criteria"]) >= 1
+
+    # Paired Customer can log into the EXACT same workspace using returned credentials
+    r_cu_login = client.post("/api/auth/login", json=d_fl["customer_credentials"])
+    assert r_cu_login.status_code == 200
+    cu_h = {"Authorization": f"Bearer {r_cu_login.json()['access_token']}"}
+    assert client.get(f"/api/projects/{p1}", headers=cu_h).status_code == 200
+    assert client.post(
+        "/api/projects",
+        headers=cu_h,
+        json={"title": "Blocked", "category": "website_development", "customer_name": "X", "initial_request": "Build site"},
+    ).status_code == 403
+
+    # 2. Separate Customer Demo session is completely isolated from Freelancer Demo session above
+    r_cu_demo = client.post("/api/demo/judge-workspace", json={"role": "customer", "login": True})
+    assert r_cu_demo.status_code == 200
+    d_cu = r_cu_demo.json()
+    assert d_cu["project_id"] != p1
+    cu2_h = {"Authorization": f"Bearer {d_cu['auth']['access_token']}"}
+    assert client.get(f"/api/projects/{p1}", headers=cu2_h).status_code == 403
+    assert client.get(f"/api/projects/{d_cu['project_id']}/simulations", headers=cu2_h).status_code == 200
+    assert client.get(f"/api/projects/{d_cu['secondary_project_id']}/alignai", headers=cu2_h).status_code == 200

@@ -30,7 +30,7 @@ const CAFE_EXAMPLE =
   'Hi, I need a modern website for my cafe. Customers should see the menu and reserve tables. It should work on mobile, look premium and be completed ASAP.';
 
 export function LandingReviewPage() {
-  const { user } = useAuth();
+  const { user, setSession } = useAuth();
   const navigate = useNavigate();
 
   const [requestText, setRequestText] = useState('');
@@ -38,6 +38,7 @@ export function LandingReviewPage() {
   const [category, setCategory] = useState<string>('');
   const [categories, setCategories] = useState<CategoryOption[]>([]);
   const [loading, setLoading] = useState(false);
+  const [demoLoading, setDemoLoading] = useState<'freelancer' | 'customer' | null>(null);
   const [clarifying, setClarifying] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<AnalysisResult | null>(null);
@@ -67,6 +68,29 @@ export function LandingReviewPage() {
         ]);
       });
   }, []);
+
+  const handleLaunchDemo = async (role: 'freelancer' | 'customer') => {
+    setError(null);
+    setDemoLoading(role);
+    try {
+      const res = await api.launchJudgeDemo(role, true);
+      sessionStorage.setItem(
+        'briefready_demo_creds',
+        JSON.stringify({
+          freelancer_credentials: res.freelancer_credentials,
+          customer_credentials: res.customer_credentials,
+          project_id: res.project_id,
+          secondary_project_id: res.secondary_project_id,
+        })
+      );
+      if (res.auth) setSession(res.auth);
+      navigate(res.workspace_url);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not launch demo workspace.');
+    } finally {
+      setDemoLoading(null);
+    }
+  };
 
   const runAnalysis = async (textOverride?: string) => {
     const primaryText = (textOverride ?? requestText).trim();
@@ -226,6 +250,31 @@ export function LandingReviewPage() {
               >
                 {user ? 'Open workspace' : 'Create a workspace'}
                 <ArrowRight className="w-4 h-4" />
+              </Link>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2.5 pt-1">
+              <span className="text-xs font-bold uppercase tracking-wider text-[#646464]">Judge Demo:</span>
+              <button
+                type="button"
+                disabled={demoLoading !== null}
+                onClick={() => void handleLaunchDemo('freelancer')}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#EEF2FF] hover:bg-[#4565EF] hover:text-white border border-[#4565EF]/50 text-[#1E3A8A] text-xs font-bold transition-colors cursor-pointer disabled:opacity-60"
+              >
+                {demoLoading === 'freelancer' && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                Try Freelancer Demo
+              </button>
+              <button
+                type="button"
+                disabled={demoLoading !== null}
+                onClick={() => void handleLaunchDemo('customer')}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#EBF9F0] hover:bg-[#15803D] hover:text-white border border-[#5AC484] text-[#14532D] text-xs font-bold transition-colors cursor-pointer disabled:opacity-60"
+              >
+                {demoLoading === 'customer' && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                Try Customer Demo
+              </button>
+              <Link to="/auth" className="text-xs font-semibold text-[#4565EF] hover:underline">
+                View Demo Credentials
               </Link>
             </div>
           </motion.div>

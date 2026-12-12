@@ -15,6 +15,19 @@ export interface AuthResponse {
   user: User;
 }
 
+export interface DemoCredentialsPair {
+  freelancer_credentials: { email: string; password: string };
+  customer_credentials: { email: string; password: string };
+  project_id: string;
+  secondary_project_id: string;
+}
+
+export interface JudgeDemoResponse extends DemoCredentialsPair {
+  active_role: 'freelancer' | 'customer';
+  workspace_url: string;
+  auth: AuthResponse | null;
+}
+
 export interface CategoryOption {
   slug: string;
   label: string;

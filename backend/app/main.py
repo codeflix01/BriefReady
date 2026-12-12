@@ -25,6 +25,7 @@ from app.routers import (
     auth_router,
     briefdna_router,
     briefs_router,
+    demo_router,
     doneproof_router,
     execution_router,
     invitations_router,
@@ -109,6 +110,7 @@ async def security_controls_middleware(request: Request, call_next):
         "/api/analyse",
         "/api/analyse/clarify",
         "/api/analyse/extract-source",
+        "/api/demo/judge-workspace",
     }
     _is_invite_token_post = bool(re.match(r"^/api/invitations/[^/]+/(?:request-otp|accept)$", path))
     if method in {"POST", "PUT", "PATCH", "DELETE"} and path not in _csrf_exempt_paths and not _is_invite_token_post:
@@ -157,6 +159,7 @@ async def security_controls_middleware(request: Request, call_next):
     return response
 
 app.include_router(auth_router.router)
+app.include_router(demo_router.router)
 app.include_router(analyse_router.router)
 app.include_router(projects_router.router)
 app.include_router(invitations_router.router)

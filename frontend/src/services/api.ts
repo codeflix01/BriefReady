@@ -16,6 +16,7 @@ import type {
   DoneProofState,
   ExtractedSourcePreview,
   InvitationItem,
+  JudgeDemoResponse,
   MilestoneItem,
   NotificationItem,
   ProgressSummary,
@@ -197,6 +198,11 @@ export const api = {
   me: () => request<User>('/api/auth/me'),
   updateMe: (payload: { full_name?: string; organization?: string }) =>
     request<User>('/api/auth/me', { method: 'PATCH', body: JSON.stringify(payload) }),
+  launchJudgeDemo: (role: 'freelancer' | 'customer', login = true) =>
+    request<JudgeDemoResponse>('/api/demo/judge-workspace', {
+      method: 'POST',
+      body: JSON.stringify({ role, login }),
+    }),
 
   // Dashboard & Projects
   overview: () => request<DashboardOverview>('/api/dashboard/overview'),

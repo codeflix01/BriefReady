@@ -4,11 +4,24 @@ import { LayoutDashboard, LogOut, Menu, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { BriefReadyLogo } from './GeometricArt';
 
+import type { DemoCredentialsPair } from '../types/api';
+
 export function Navbar() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [open, setOpen] = useState(false);
+  const [showDemoCreds, setShowDemoCreds] = useState(false);
+
+  const demoCreds: DemoCredentialsPair | null = (() => {
+    if (!user?.is_demo) return null;
+    try {
+      const raw = sessionStorage.getItem('briefready_demo_creds');
+      return raw ? (JSON.parse(raw) as DemoCredentialsPair) : null;
+    } catch {
+      return null;
+    }
+  })();
 
   const handleLogout = async () => {
     await logout();
@@ -65,9 +78,36 @@ export function Navbar() {
         </nav>
 
         {/* Right actions */}
-        <div className="hidden md:flex items-center gap-3">
+        <div className="hidden md:flex items-center gap-3 relative">
           {user ? (
             <>
+              {user.is_demo && demoCreds && (
+                <div className="relative">
+                  <button
+                    type="button"
+                    onClick={() => setShowDemoCreds((s) => !s)}
+                    className="px-3 py-1.5 rounded-full bg-[#FEF9E7] border border-[#FFC83D] text-[#78350F] text-xs font-bold cursor-pointer"
+                  >
+                    Demo Creds
+                  </button>
+                  {showDemoCreds && (
+                    <div className="absolute right-0 mt-2 w-80 p-3.5 rounded-2xl bg-white border-2 border-[#171717] shadow-lg text-[11px] space-y-2 z-50">
+                      <div className="flex items-center justify-between font-bold text-[#171717]">
+                        <span>Paired Demo Credentials</span>
+                        <button type="button" onClick={() => setShowDemoCreds(false)} className="text-[#646464] cursor-pointer">✕</button>
+                      </div>
+                      <div className="p-2 rounded-xl bg-[#EEF2FF] text-[#1E3A8A] break-all font-mono">
+                        <div><strong>Freelancer:</strong> {demoCreds.freelancer_credentials.email}</div>
+                        <div><strong>Password:</strong> {demoCreds.freelancer_credentials.password}</div>
+                      </div>
+                      <div className="p-2 rounded-xl bg-[#EBF9F0] text-[#14532D] break-all font-mono">
+                        <div><strong>Customer:</strong> {demoCreds.customer_credentials.email}</div>
+                        <div><strong>Password:</strong> {demoCreds.customer_credentials.password}</div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
               <span className="text-sm text-[#404040] font-medium">
                 {user.full_name}
                 <span className="ml-2 text-[11px] uppercase font-bold px-2.5 py-0.5 rounded-full bg-[#EEF2FF] text-[#1E3A8A] border border-[#4565EF]/30">
