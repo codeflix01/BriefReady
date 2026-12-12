@@ -14,6 +14,7 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
+from app.ai.agents.briefdna_engine import graph_rag_retrieve
 from app.ai.providers.llm_provider import llm_provider
 from app.ai.retrieval.rag_engine import retrieve_project_memory
 from app.models.entities import (
@@ -63,6 +64,9 @@ async def answer_project_question(
     )
 
     rag_hits = retrieve_project_memory(db, project.id, question, viewer_role=viewer_role, top_k=6)
+    graph_hits = graph_rag_retrieve(db, project.id, question, viewer_role=viewer_role, top_k=5)
+    for snippet in graph_hits.get("context_snippets", []):
+        rag_hits.append({"record_type": "briefdna_graph", "record_id": project.id, "content": snippet})
 
     confirmed = [r for r in reqs if r.status == "confirmed" and r.requirement_type != "negative_constraint"]
     exclusions = [r for r in reqs if r.requirement_type == "negative_constraint"]

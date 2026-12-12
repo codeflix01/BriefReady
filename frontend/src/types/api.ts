@@ -571,3 +571,166 @@ export interface AlignAIState {
   latest_alignment_run: AlignAIRun | null;
   historical_runs_count?: number;
 }
+
+// Round 3 Modules: BriefDNA, Scope Simulator & DoneProof
+export interface BriefDNANode {
+  id: string;
+  node_key: string;
+  node_type: string;
+  label: string;
+  canonical_key: string;
+  status: string;
+  visibility: string;
+  source_ref?: string | null;
+  source_quote?: string | null;
+  confidence: number;
+  metadata?: Record<string, unknown>;
+}
+
+export interface BriefDNAEdge {
+  id: string;
+  from_node_id: string;
+  to_node_id: string;
+  relation_type: string;
+  weight: number;
+  evidence_quote?: string | null;
+}
+
+export interface CrossDocConflictItem {
+  id: string;
+  title: string;
+  conflict_type: string;
+  severity: string;
+  statement_a: string;
+  source_a_ref: string;
+  statement_b: string;
+  source_b_ref: string;
+  nli_contradiction_score: number;
+  status: 'open' | 'resolved' | 'dismissed';
+  resolution_note?: string | null;
+}
+
+export interface BriefDNAState {
+  project_id: string;
+  viewer_role: string;
+  stats: {
+    total_nodes: number;
+    total_edges: number;
+    open_cross_conflicts: number;
+    nodes_by_type: Record<string, number>;
+  };
+  nodes: BriefDNANode[];
+  edges: BriefDNAEdge[];
+  cross_conflicts: CrossDocConflictItem[];
+}
+
+export interface ScopeSimulationItem {
+  id: string;
+  project_id: string;
+  name: string;
+  scenario_type: string;
+  creator_role: string;
+  baseline_brief_version_id?: string | null;
+  baseline_fingerprint: string;
+  team_size: number;
+  daily_capacity_hours: number;
+  customer_quoted_rate_per_hour: number;
+  buffer_pct: number;
+  baseline_duration_days: number;
+  simulated_duration_days: number;
+  baseline_cost: number;
+  simulated_cost: number;
+  critical_path_task_ids: string[];
+  schedule_result: {
+    total_hours?: string;
+    duration_days?: string;
+    buffered_duration_days?: string;
+    total_cost?: string;
+    tasks?: Array<{
+      task_id: string;
+      title: string;
+      hours: number;
+      duration_days: number;
+      early_start_day: number;
+      early_finish_day: number;
+      slack_days: number;
+      is_critical: boolean;
+    }>;
+  };
+  is_shared_with_customer: boolean;
+  is_stale: boolean;
+  stale_reason?: string | null;
+  freelancer_internal_rate_per_hour?: number | null;
+  internal_cost_estimate?: number | null;
+  projected_margin?: number | null;
+  created_at?: string | null;
+}
+
+export interface AcceptanceCriterionItem {
+  id: string;
+  criterion_code: string;
+  title: string;
+  description: string;
+  verification_mode: string;
+  source_quote?: string | null;
+  is_exclusion_check: boolean;
+  criterion_version: number;
+  status: 'pending' | 'passed' | 'failed' | 'verification_unavailable' | 'waived' | 'human_approved';
+  human_reviewed_role?: string | null;
+  human_review_note?: string | null;
+  latest_result?: {
+    run_id: string;
+    status: string;
+    http_status?: number | null;
+    evidence_summary: string;
+    screenshot_sha256?: string | null;
+    nli_label?: string | null;
+    nli_score?: number | null;
+  } | null;
+}
+
+export interface DoneProofState {
+  project_id: string;
+  ready_for_doneproof: boolean;
+  blocker?: string | null;
+  approved_brief_version_id?: string | null;
+  approved_brief_label?: string | null;
+  brief_content_hash?: string | null;
+  criteria: AcceptanceCriterionItem[];
+  evidences: Array<{
+    id: string;
+    evidence_type: string;
+    target_url?: string | null;
+    filename?: string | null;
+    file_sha256?: string | null;
+    preview: string;
+    created_at?: string | null;
+  }>;
+  runs: Array<{
+    id: string;
+    worker_mode: string;
+    overall_status: string;
+    target_url?: string | null;
+    passed_count: number;
+    failed_count: number;
+    unavailable_count: number;
+    created_at?: string | null;
+  }>;
+  waivers: Array<{
+    id: string;
+    criterion_id: string;
+    verification_run_id: string;
+    reason: string;
+    proposed_by_role: string;
+    freelancer_approved: boolean;
+    customer_approved: boolean;
+    status: string;
+  }>;
+  final_acceptances: Array<{
+    id: string;
+    customer_decision: string;
+    decision_note: string;
+    verification_run_id: string;
+    accepted_at?: string | null;
+  }>;
+}

@@ -186,55 +186,58 @@ npm.cmd run dev
 
 ## Testing and Evaluation
 
-BriefReady includes automated backend tests, frontend tests, browser regression tests, held-out AI evaluation datasets and collaborative workflow verification.
+BriefReady includes comprehensive automated backend tests (`pytest tests -v`), frontend tests (`npm.cmd test`), TypeScript verification, Vite production bundling (`sourcemap: false`), and reproducible Round 3 quantitative benchmarks (`backend/scripts/evaluate_round3_benchmarks.py`):
 
-Detailed implementation evidence, historical benchmarks, regression reports and known limitations are available in the repository.
+- **Backend Automated Suite:** `107 passed, 0 failed` on isolated SQLite (`alembic upgrade head` -> `f7a2c109d4b8`).
+- **Frontend Automated Suite:** `7 passed, 0 failed` (`LandingReview.test.tsx` + `Round3Modules.test.tsx`) + clean `tsc --noEmit && vite build`.
+- **BriefDNA GraphRAG Benchmark (40 queries):** `Recall@5 = 1.0`, `Precision@5 = 0.2`, `F1@5 = 0.3333`, `0` cross-project or private-task leaks, `41.05 ms` average latency.
+- **Scope Simulator CPM Benchmark (50 cases):** `50/50 (100.0%)` across DAG schedules, cycle detection (`400`), and strict `Decimal` validation.
+- **DoneProof Verification Benchmark (20 cases):** `20/20 (100.0%)`, `0` fabricated passes (`verification_unavailable` reported honestly when remote Playwright browser verification is absent).
 
-Historical evaluation results should not be interpreted as guarantees of universal AI accuracy.
+Evaluation reports ([ROUND3_FINAL_EVALUATION_REPORT.md](ROUND3_FINAL_EVALUATION_REPORT.md), [SECURITY_AUDIT_REPORT.md](SECURITY_AUDIT_REPORT.md)) and remote Playwright worker deployment guide ([REMOTE_PLAYWRIGHT_WORKER_DEPLOYMENT.md](REMOTE_PLAYWRIGHT_WORKER_DEPLOYMENT.md)) are included in the repository.
 
 ## Responsible AI and Security
 
-- Evidence-backed requirement verification.
-- Human oversight of AI-generated decisions.
-- Project-specific access permissions.
-- Private expectation drafts.
-- Version-specific mutual approval.
-- Explicit uncertainty handling.
-- Fallback processing when live inference is unavailable.
+- Evidence-backed requirement verification (`EvidenceTrace`) and Neural NLI (`cross-encoder/nli-deberta-v3-xsmall` INT8 ONNX).
+- Cookie-backed authentication (`HttpOnly` session cookies + ephemeral in-memory tab token; zero `localStorage`/`sessionStorage` JWT persistence).
+- Pre-connection SSRF DNS pinning (`PinnedPublicAsyncBackend` blocking loopback, RFC1918, CGNAT, metadata, octal/hex/decimal IP obfuscations).
+- Magic-byte file upload verification and DOCX zip-slip / zip-bomb caps (`50 MB`).
+- Role-based access control (`403` preventing freelancer self-approval on DoneProof acceptance criteria) and mutually signed waiver governance.
+- PostgreSQL non-owner RLS staging script (`backend/scripts/postgres_rls_setup.sql`).
 
 ## Known Limitations
 
-AI-generated interpretations may occasionally require human clarification. Model availability and processing speed depend on deployment resources. Execution progress is calculated from registered project tasks.
+- Interactive JavaScript UI verification (`verification_mode="playwright_url"`) requires deploying the optional isolated `browser-worker/` container and configuring `BROWSER_WORKER_URL`; without it, DoneProof marks interactive checks `verification_unavailable` after SSRF-pinned HTML markup checks rather than claiming browser click verification.
+- Offline sandbox dependency vulnerability audits (`npm audit`) require network access to `registry.npmjs.org` and remain unverified offline.
+- AI extraction quality depends on source clarity and configured hosted inference provider availability.
 
-## Round 3 Roadmap
+## Round 3 Completed Modules
 
-### BriefDNA
+### 1. BriefDNA (`backend/app/ai/agents/briefdna_engine.py`, `backend/app/routers/briefdna_router.py`)
+Living project knowledge graph persisting `GraphNode`, `GraphEdge`, and `CrossDocumentConflict` records, entity-linked GraphRAG retrieval scoped strictly by `project_id` and `viewer_role`, and NLI-backed cross-source contradiction detection.
 
-A living project knowledge graph connecting requirements, evidence, decisions, dependencies and approved scope through GraphRAG.
+### 2. Scope Simulator (`backend/app/ai/agents/scope_simulator_engine.py`, `backend/app/routers/simulator_router.py`)
+Isolated What-If Critical Path Method (`compute_cpm_schedule`) with Kahn topological cycle detection, strict `Decimal` accounting (`parse_decimal_strict`), customer privacy redaction of internal freelancer cost rates, and canonical `baseline_fingerprint` stale invalidation (`409 Conflict`).
 
-### Scope Simulator
+### 3. DoneProof (`backend/app/ai/agents/doneproof_engine.py`, `backend/app/routers/doneproof_router.py`, `browser-worker/`)
+Mutually approved brief-anchored `AcceptanceCriterion` derivation, SHA-256 `DeliveryEvidence` tracking, SSRF-pinned HTTP-DOM / remote Playwright `VerificationRun` execution, strict customer-only criterion sign-off (`403` freelancer block), run-version-bound mutual waivers, and gated final `ProjectAcceptance`.
 
-An isolated what-if simulation engine for evaluating the potential impact of proposed scope changes before approval.
-
-### DoneProof
-
-An evidence-backed delivery verification system that evaluates submitted outputs against mutually approved deliverables and acceptance criteria.
-
-These capabilities are planned improvements and are not represented as completed functionality.
+### Judge Evaluation Quick Start (1-Click Isolated Demo)
+- Click **Launch Interactive Judge Demo** on `/` or `/auth` (`POST /api/demo/judge-workspace`) to provision an isolated per-session seeded demo workspace containing cross-source conflicts, approved brief, DAG tasks, Scope Simulation, DoneProof acceptance criteria, and dual-role customer credentials for multi-tab verification.
 
 ## Team Pookie
 
 | Team Member | Responsibility |
 |---|---|
 | Prasheeta Bang | Backend Development, Testing and Integration |
-| Shreyas Warghude | AI Integration |
+| Shreyas Wargude | AI Integration |
 | Pravarchu Thool | Frontend and UI Integration |
 
 ## Hackathon Submission
 
-**CodeAstra India — Round 2: The Build**
+**CodeAstra India — Round 2 & Round 3**
 
-BriefReady was developed to reduce requirement ambiguity, prevent scope misunderstandings and improve transparency between freelancers and customers.
+BriefReady was developed to reduce requirement ambiguity, prevent scope misunderstandings, verify delivery evidence, and improve transparency between freelancers and customers.
 
 ## Acknowledgements
 

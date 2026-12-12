@@ -1,20 +1,21 @@
-# BriefReady V4 — Production Security Audit Report
+# BriefReady Round 3 Security Audit & Verification Report
 
-**Date:** 2026-12-07  
-**Branch:** `v4-alignai-production`  
-**Audited Scope:** FastAPI backend, SQLAlchemy ORM, authentication/session layer, invitations/OTP, AlignAI privacy controls, Hybrid RAG isolation, file upload handling, and React frontend.
+**Branch:** `round3-baseline` (isolated workspace from verified Round 2 baseline `cd03bc13bdcf9225c6a6eef3869de572a1b0d832`)  
+**Verification Scope:** Local isolated SQLite database + TestClient + Vitest (`PASS` controls below were directly exercised by automated regression tests; network-dependent checks report status honestly).
 
-| Security Control | Implementation | Verification Evidence | Status |
-|---|---|---|---|
-| **Password Hashing** | Argon2id (`argon2-cffi`) — salted, memory-hard hashing | `test_full_freelancer_customer_collaboration_and_security` | **Verified** |
-| **Session Management & Revocation** | Signed JWT + SHA-256 hashed session token persisted in `sessions` table with expiry & server-side `revoked_at` check | `test_expired_session_rejected` | **Verified** |
-| **Project-Level RBAC & Authorization** | `require_project_membership(db, project_id, user, required_role=...)` enforced at backend on every project, brief, task, comment, change-request, and AlignAI endpoint | `test_alignai_13_cross_project_access_isolation`, `test_full_freelancer_customer_collaboration_and_security` | **Verified** |
-| **Independent Submission Privacy (AlignAI)** | `GET /api/projects/{id}/alignai` masks counterpart responses (`privacy_locked: true`, omits `responses` & `alignment_run`) until BOTH Customer and Freelancer have submitted | `test_alignai_01_10_14_aligned_equivalence_privacy_and_fallback`, E2E Steps 14–15 | **Verified** |
-| **Invitation & Email OTP Security** | Cryptographically random single-use tokens stored as HMAC-SHA256 hashes + 6-digit HMAC-hashed OTP challenge with expiry & attempt cap | `test_invitation_otp_challenge_and_ready_endpoints` | **Verified** *(live SMTP delivery awaits credentials)* |
-| **Cross-Project & Private-Note RAG Isolation** | Layer-2 Hybrid RAG strictly pre-filters `ProjectEmbedding` by `project_id` AND `visibility` (`shared` only for customers; `freelancer_only` never retrieved for customers) BEFORE vector/BM25 scoring | `test_rag_zero_cross_project_leakage_and_visibility_isolation`, `test_11_project_memory_isolation` | **Verified** |
-| **Prompt Injection Defense** | Untrusted user text & retrieved memory fenced in `<UNTRUSTED_PROJECT_REQUEST>` tags; scanned & neutralized by `detect_prompt_injection()` | `test_prompt_injection_resistance`, Benchmark `V3-24` | **Verified** |
-| **Brute-Force & Abuse Rate Limiting** | Sliding-window rate limiter on `/api/auth/*` and `/api/analyse*` returning HTTP `429 Too Many Requests` | Triggered & verified during multi-registration testing | **Verified** |
-| **File Upload & Path Traversal Safety** | Strict extension allowlist (`.pdf`, `.docx`, `.txt`, `.md`, `.png`, `.jpg`, `.jpeg`), 10 MB size cap, sanitized basename via `validate_upload()` | `test_pdf_docx_txt_and_empty_document_extraction`, `test_real_rapidocr_on_png_and_scanned_pdf` | **Verified** |
-| **SQL Injection & Secret Hygiene** | Parameterized SQLAlchemy 2.0 queries exclusively; `.env*`, `*.db*` excluded from Git and final delivery ZIP (verified programmatically by `package_delivery_v4.py`) | Archive verifier + code audit | **Verified** |
+## Summary of Implemented Controls & Verification
 
-**Honest Disclosure:** No third-party penetration test or formal security certification (SOC-2 / ISO 27001) is claimed. Production deployment MUST replace the dev fallback `SECRET_KEY` with a strong 32+ byte secret via environment variable and configure HTTPS + SMTP credentials.
+| Control Area | Status | Severity | Exact Implementation File | Verification Evidence |
+|---|---|---|---|---|
+| Zero persistent Web Storage JWT (`localStorage`/`sessionStorage`) | PASS | High | `frontend/src/services/api.ts`, `frontend/src/context/AuthContext.tsx`, `frontend/src/pages/InviteAcceptPage.tsx` | Static grep confirmed `0` `localStorage.setItem('briefready_token')` / `sessionStorage.setItem('briefready_token')` matches; ephemeral `inMemoryToken` + `HttpOnly` cookie used. |
+| CSRF Origin Validation (cookie auth) | PASS | High | `backend/app/main.py` (`security_and_csrf_middleware`) | `test_csrf_cookie_origin_enforcement_and_secret_redaction` verified cross-site `POST /api/auth/logout` with untrusted `Origin` returns `403`. |
+| Pre-Connection SSRF & DNS-Rebinding Pinning | PASS | Critical | `backend/app/security/network_guard.py` (`PinnedPublicAsyncBackend`, `resolve_public_hostname`) | `test_ssrf_blocks_obfuscated_and_internal_targets` verified blocking across loopback, metadata, CGNAT `100.64.0.1`, octal (`0177.0.0.1`), hex (`0x7f000001`), decimal (`2130706433`), IPv6-mapped (`::ffff:127.0.0.1`), `.local`, `file://`. |
+| Magic-Byte & Archive Upload Safety | PASS | High | `backend/app/security/auth.py` (`_validate_upload_magic_bytes`, `validate_upload`) | `test_magic_byte_and_docx_zip_guards` verified spoofed `.pdf`/`.png` rejected (`400`) and zip-slip DOCX rejected (`400`); 50 MB uncompressed cap enforced. |
+| Strict `Decimal` Parsing (`NaN`/`Infinity`/Sci-Notation) | PASS | Medium | `backend/app/ai/agents/scope_simulator_engine.py` (`parse_decimal_strict`) | `test_strict_decimal_parsing_rejects_malformed_inputs` verified 10/10 malformed inputs rejected (`400`). |
+| DoneProof RBAC & Waiver Approval Integrity | PASS | Critical | `backend/app/ai/agents/doneproof_engine.py` (`record_criterion_human_review`, `propose_waiver`, `respond_to_waiver`, `submit_project_acceptance`) | `test_end_to_end_round3_briefdna_simulator_doneproof_lifecycle` verified `403` on freelancer criterion approval, `403` on same-account double waiver approval, `409` on unapproved brief & premature final acceptance. |
+| Cross-Project GraphRAG & Role Privacy Isolation | PASS | High | `backend/app/ai/agents/briefdna_engine.py`, `backend/app/ai/agents/scope_simulator_engine.py` | Verified `0` private task/internal rate leaks in customer payloads and `0` cross-project leaks in `40`-query GraphRAG benchmark & integration tests. |
+| JWT Key Rotation Support & Log Secret Redaction | PASS | Medium | `backend/app/config.py`, `backend/app/security/auth.py` (`redact_secrets`) | Verified in `test_jwt_previous_secrets_rotation_config` and `test_csrf_cookie_origin_enforcement_and_secret_redaction`. |
+| Production Source Map Suppression & Security Headers | PASS | Low | `frontend/vite.config.ts` (`sourcemap: false`), `frontend/vercel.json`, `backend/app/main.py` | Verified clean `vite build` output and security response headers (`nosniff`, `DENY`). |
+| PostgreSQL Non-Owner RLS Staging Plan | STAGED | Medium | `backend/scripts/postgres_rls_setup.sql`, `backend/app/database.py` (`set_pg_tenant_context`) | Staged SQL & transaction-local `set_config` helper prepared for PostgreSQL deployment; NOT executed against live production DB. |
+| Remote Playwright Browser Worker Network Isolation | STAGED | Medium | `browser-worker/app.py`, `browser-worker/Dockerfile` | Pre-navigation + route interception blocks non-public subresources and sets `service_workers="block"`. Live remote container deployment awaits external worker host. |
+| JS Dependency Audit (`npm audit`) | UNTESTED (OFFLINE) | Informational | `frontend/package-lock.json` | Offline sandbox DNS blocked `registry.npmjs.org` (`getaddrinfo ENOTFOUND`); run `npm audit` on connected CI before pushing to production. |

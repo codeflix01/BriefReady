@@ -261,6 +261,9 @@ def approve_brief(
         bv.status = "approved"
         if project.status in {"awaiting_clarification", "under_review"}:
             project.status = "approved"
+        from app.ai.agents.scope_simulator_engine import mark_project_simulations_stale
+
+        mark_project_simulations_stale(db, project.id, f"New mutually approved baseline {bv.label} enacted.")
         msg = "Mutually approved — ready for execution."
     else:
         bv.status = "under_review"

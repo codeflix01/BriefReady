@@ -23,10 +23,14 @@ from app.routers import (
     alignai_router,
     analyse_router,
     auth_router,
+    briefdna_router,
     briefs_router,
+    demo_router,
+    doneproof_router,
     execution_router,
     invitations_router,
     projects_router,
+    simulator_router,
 )
 
 settings = get_settings()
@@ -125,6 +129,10 @@ app.include_router(invitations_router.router)
 app.include_router(briefs_router.router)
 app.include_router(execution_router.router)
 app.include_router(alignai_router.router)
+app.include_router(briefdna_router.router)
+app.include_router(simulator_router.router)
+app.include_router(doneproof_router.router)
+app.include_router(demo_router.router)
 
 
 @app.get("/api/health", tags=["System"])
@@ -236,6 +244,12 @@ async def ready():
             "mode": "smtp_live" if smtp_configured else "smtp_not_configured",
         },
         "alignai": {"enabled": True, "modules": ["expectation_twin", "ai_scope_mediator"]},
+        "round3_modules": {
+            "briefdna": True,
+            "scope_simulator": True,
+            "doneproof": True,
+            "remote_browser_worker_configured": bool(settings.browser_worker_url.strip()),
+        },
         "adaption_ai": adaption_client.status(),
     }
 

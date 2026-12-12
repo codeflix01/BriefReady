@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
   RefreshCw,
@@ -34,6 +34,9 @@ import { AlignAIPanel } from '../components/AlignAIPanel';
 import { ProjectJourneyBar } from '../components/ProjectJourneyBar';
 import { StatusBadge } from '../components/StatusBadge';
 import { SupportingMaterialsPanel } from '../components/SupportingMaterialsPanel';
+import { BriefDNAPanel } from '../components/BriefDNAPanel';
+import { ScopeSimulatorPanel } from '../components/ScopeSimulatorPanel';
+import { DoneProofPanel } from '../components/DoneProofPanel';
 import { api } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import {
@@ -52,7 +55,7 @@ import type {
 } from '../types/api';
 
 type MainSection = 'overview' | 'requirements' | 'alignment' | 'execution' | 'collaboration';
-type ReqSubTab = 'evidencetrace' | 'questions' | 'sources';
+type ReqSubTab = 'evidencetrace' | 'questions' | 'sources' | 'briefdna';
 type AlignSubTab = 'brief' | 'alignai';
 type CollabSubTab = 'invite' | 'comments' | 'changes' | 'assistant';
 
@@ -64,6 +67,8 @@ interface ActionFeedback {
 export function ProjectWorkspacePage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const location = useLocation();
+  const judgeDemoCustomer = (location.state as { judgeDemoCustomer?: { email: string; password: string; note: string } } | null)?.judgeDemoCustomer;
   const { user, loading: authLoading } = useAuth();
 
   const [section, setSection] = useState<MainSection>('overview');
@@ -952,6 +957,48 @@ export function ProjectWorkspacePage() {
                 )}
               </div>
             </div>
+
+            {judgeDemoCustomer && (
+              <div className="p-4 rounded-2xl bg-[#FFFBEB] border-2 border-[#F59E0B] text-xs space-y-1">
+                <div className="font-bold text-[#92400E]">Judge Demo Workspace Ready (Dual-Session Test Credentials)</div>
+                <div className="text-[#78350F]">
+                  To inspect the customer side in an incognito browser tab, sign in as:{' '}
+                  <code className="px-1.5 py-0.5 rounded bg-white border border-[#FCD34D]">{judgeDemoCustomer.email}</code>{' '}
+                  / password{' '}
+                  <code className="px-1.5 py-0.5 rounded bg-white border border-[#FCD34D]">{judgeDemoCustomer.password}</code>
+                </div>
+              </div>
+            )}
+
+            <div className="p-4 rounded-2xl bg-[#F8F7F2] border border-[#E3E1DC] flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <div className="text-[11px] font-bold uppercase tracking-wider text-[#4565EF]">
+                  Round 3 Assurance &amp; Intelligence Suite
+                </div>
+                <div className="text-xs text-[#646464]">
+                  Inspect Knowledge Graph contradictions, run what-if CPM simulations, or verify delivery criteria directly.
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSection('requirements');
+                    setReqSubTab('briefdna');
+                  }}
+                  className="px-3.5 py-1.5 rounded-full bg-white border-2 border-[#171717] hover:bg-[#EFF3FE] text-xs font-bold cursor-pointer"
+                >
+                  Open BriefDNA Graph
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSection('execution')}
+                  className="px-3.5 py-1.5 rounded-full bg-white border-2 border-[#171717] hover:bg-[#FFFBEB] text-xs font-bold cursor-pointer"
+                >
+                  Open Scope Simulator &amp; DoneProof
+                </button>
+              </div>
+            </div>
           </div>
         )}
 
@@ -966,6 +1013,7 @@ export function ProjectWorkspacePage() {
                   { id: 'evidencetrace', label: `EvidenceTrace & Scope (${detail.requirements.length})` },
                   { id: 'questions', label: `ClarityEngine Questions (${openOrPendingQuestions.length} open)` },
                   { id: 'sources', label: `Supporting Documents (${detail.sources.length})` },
+                  { id: 'briefdna', label: 'BriefDNA Knowledge Graph' },
                 ].map((sub) => (
                   <button
                     key={sub.id}
@@ -1392,6 +1440,10 @@ export function ProjectWorkspacePage() {
                 analyzing={busyAction === 'analyse'}
               />
             )}
+
+            {reqSubTab === 'briefdna' && id && (
+              <BriefDNAPanel projectId={id} viewerRole="freelancer" />
+            )}
           </div>
         )}
 
@@ -1785,6 +1837,9 @@ export function ProjectWorkspacePage() {
                 </div>
               )}
             </div>
+
+            {id && <ScopeSimulatorPanel projectId={id} viewerRole="freelancer" tasks={tasks} />}
+            {id && <DoneProofPanel projectId={id} viewerRole="freelancer" onProjectUpdated={() => void loadAll()} />}
           </div>
         )}
 

@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.ai.agents.planning_agent import generate_suggested_plan_async
 from app.ai.agents.scope_change_agent import analyze_scope_change
+from app.ai.agents.scope_simulator_engine import mark_project_simulations_stale
 from app.ai.retrieval.rag_engine import index_project_record
 from app.database import get_db
 from app.models.entities import (
@@ -176,6 +177,7 @@ async def generate_project_plan(
         project.status = "active"
 
     log_audit(db, "ai_plan_generated", "project", project.id, project_id=project.id, user_id=current_user.id, details={"tasks": len(created_tasks)})
+    mark_project_simulations_stale(db, project.id, "Execution plan regenerated from brief.")
     db.commit()
 
     event_bus.publish(project.id, "plan_generated", {"tasks_count": len(created_tasks)})
@@ -301,6 +303,7 @@ def create_task(
         db, project.id, "task", t.id, f"Task: {t.title} [{t.status}] - {t.description}",
         visibility="shared" if t.customer_visible else "freelancer_only",
     )
+    mark_project_simulations_stale(db, project.id, f"New task '{t.title}' added to execution plan.")
     db.commit()
     db.refresh(t)
     event_bus.publish(project.id, "task_updated", {"task_id": t.id, "status": t.status})
@@ -418,6 +421,8 @@ def update_task(
         user_id=current_user.id,
         details={"title": t.title, "status": t.status, "note": note_clean[:160] if note_clean else None},
     )
+    if any(v is not None for v in (payload.weight, payload.is_applicable, payload.priority, payload.title)):
+        mark_project_simulations_stale(db, project.id, f"Task '{t.title}' parameters updated.")
     db.commit()
     db.refresh(t)
     progress = compute_project_progress(db, project.id, viewer_role="freelancer")
@@ -437,6 +442,7 @@ def delete_task(
     require_project_membership(db, t.project_id, current_user, required_role="freelancer")
     pid = t.project_id
     db.delete(t)
+    mark_project_simulations_stale(db, pid, "Execution task removed from project.")
     db.commit()
     event_bus.publish(pid, "task_deleted", {"task_id": task_id})
     return {"ok": True, "deleted_task_id": task_id}

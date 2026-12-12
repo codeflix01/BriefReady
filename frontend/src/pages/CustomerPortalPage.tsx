@@ -24,6 +24,9 @@ import { AlignAIPanel } from '../components/AlignAIPanel';
 import { ProjectJourneyBar } from '../components/ProjectJourneyBar';
 import { StatusBadge } from '../components/StatusBadge';
 import { SupportingMaterialsPanel } from '../components/SupportingMaterialsPanel';
+import { BriefDNAPanel } from '../components/BriefDNAPanel';
+import { ScopeSimulatorPanel } from '../components/ScopeSimulatorPanel';
+import { DoneProofPanel } from '../components/DoneProofPanel';
 import { api } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import {
@@ -612,6 +615,20 @@ export function CustomerPortalPage() {
                   {detail.progress.completed_tasks} of {detail.progress.total_tasks} tasks completed
                 </p>
               </div>
+            </div>
+
+            {/* Quick-Jump to BriefDNA, Shared Simulations & DoneProof */}
+            <div className="p-4 rounded-2xl bg-[#F8F7F2] border border-[#E3E1DC] flex flex-wrap items-center justify-between gap-3">
+              <div className="text-xs text-[#646464]">
+                <strong className="text-[#171717]">Assurance &amp; Delivery Tools:</strong> Inspect BriefDNA Knowledge Graph, shared Scope Simulator forecasts, or DoneProof final acceptance.
+              </div>
+              <button
+                type="button"
+                onClick={() => handleNavigateSection('progress')}
+                className="px-4 py-1.5 rounded-full bg-[#171717] hover:bg-[#4565EF] text-white text-xs font-bold cursor-pointer"
+              >
+                Open BriefDNA, Simulator &amp; DoneProof
+              </button>
             </div>
 
             {/* Prominent AlignAI Shortcut whenever unresolved expectations exist */}
@@ -1388,6 +1405,10 @@ export function CustomerPortalPage() {
                 </form>
               </div>
             </div>
+
+            {id && <DoneProofPanel projectId={id} viewerRole="customer" onProjectUpdated={() => void loadPortal()} />}
+            {id && <ScopeSimulatorPanel projectId={id} viewerRole="customer" tasks={tasks} />}
+            {id && <BriefDNAPanel projectId={id} viewerRole="customer" />}
           </div>
         )}
       </main>

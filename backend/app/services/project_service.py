@@ -459,6 +459,9 @@ async def run_and_persist_project_analysis(
         brief_md[:2500],
         visibility="shared",
     )
+    from app.ai.agents.briefdna_engine import build_or_refresh_briefdna
+
+    build_or_refresh_briefdna(db, project)
 
     db.commit()
     event_bus.publish(

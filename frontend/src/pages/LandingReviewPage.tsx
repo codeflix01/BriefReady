@@ -30,7 +30,7 @@ const CAFE_EXAMPLE =
   'Hi, I need a modern website for my cafe. Customers should see the menu and reserve tables. It should work on mobile, look premium and be completed ASAP.';
 
 export function LandingReviewPage() {
-  const { user } = useAuth();
+  const { user, setSession } = useAuth();
   const navigate = useNavigate();
 
   const [requestText, setRequestText] = useState('');
@@ -38,6 +38,7 @@ export function LandingReviewPage() {
   const [category, setCategory] = useState<string>('');
   const [categories, setCategories] = useState<CategoryOption[]>([]);
   const [loading, setLoading] = useState(false);
+  const [demoLoading, setDemoLoading] = useState(false);
   const [clarifying, setClarifying] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<AnalysisResult | null>(null);
@@ -227,6 +228,26 @@ export function LandingReviewPage() {
                 {user ? 'Open workspace' : 'Create a workspace'}
                 <ArrowRight className="w-4 h-4" />
               </Link>
+              <button
+                type="button"
+                disabled={demoLoading}
+                onClick={async () => {
+                  setDemoLoading(true);
+                  try {
+                    const res = await api.launchJudgeDemo();
+                    setSession({ access_token: res.access_token, token_type: 'bearer', expires_at: res.expires_at, user: res.user });
+                    navigate(res.workspace_path, { state: { judgeDemoCustomer: res.customer_demo_credentials } });
+                  } catch (err) {
+                    setError(err instanceof Error ? err.message : 'Unable to launch demo workspace.');
+                  } finally {
+                    setDemoLoading(false);
+                  }
+                }}
+                className="inline-flex items-center gap-2 px-5 py-3.5 rounded-full bg-[#FFC83D] hover:bg-[#F5BA26] border-2 border-[#171717] text-[#171717] font-bold text-sm transition-colors cursor-pointer disabled:opacity-60"
+              >
+                {demoLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Cpu className="w-4 h-4" />}
+                Launch Interactive Judge Demo
+              </button>
             </div>
           </motion.div>
 
