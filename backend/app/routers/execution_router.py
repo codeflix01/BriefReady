@@ -10,7 +10,6 @@ from sqlalchemy.orm import Session
 
 from app.ai.agents.planning_agent import generate_suggested_plan_async
 from app.ai.agents.scope_change_agent import analyze_scope_change
-from app.ai.agents.scope_simulator_engine import mark_project_simulations_stale
 from app.ai.retrieval.rag_engine import index_project_record
 from app.database import get_db
 from app.models.entities import (
@@ -177,8 +176,13 @@ async def generate_project_plan(
         project.status = "active"
 
     log_audit(db, "ai_plan_generated", "project", project.id, project_id=project.id, user_id=current_user.id, details={"tasks": len(created_tasks)})
-    mark_project_simulations_stale(db, project.id, "Execution plan regenerated from brief.")
     db.commit()
+    try:
+        from app.ai.agents.briefdna_engine import sync_project_graph
+        sync_project_graph(db, project.id)
+        db.commit()
+    except Exception:
+        db.rollback()
 
     event_bus.publish(project.id, "plan_generated", {"tasks_count": len(created_tasks)})
     return {
@@ -292,6 +296,7 @@ def create_task(
         customer_visible=payload.customer_visible,
         required_customer_input=payload.required_customer_input,
         acceptance_check=payload.acceptance_check,
+        estimated_effort=payload.estimated_effort,
         planned_date=payload.planned_date,
         completed_at=datetime.now(timezone.utc) if payload.status == "completed" else None,
     )
@@ -303,9 +308,13 @@ def create_task(
         db, project.id, "task", t.id, f"Task: {t.title} [{t.status}] - {t.description}",
         visibility="shared" if t.customer_visible else "freelancer_only",
     )
-    mark_project_simulations_stale(db, project.id, f"New task '{t.title}' added to execution plan.")
     db.commit()
     db.refresh(t)
+    try:
+        from app.ai.agents.briefdna_engine import sync_project_graph
+        sync_project_graph(db, project.id)
+    except Exception:
+        pass
     event_bus.publish(project.id, "task_updated", {"task_id": t.id, "status": t.status})
     return _serialize_task(db, t)
 
@@ -340,6 +349,8 @@ def update_task(
         t.required_customer_input = payload.required_customer_input
     if payload.acceptance_check is not None:
         t.acceptance_check = payload.acceptance_check
+    if payload.estimated_effort is not None:
+        t.estimated_effort = payload.estimated_effort
     if payload.planned_date is not None:
         t.planned_date = payload.planned_date
     if payload.status is not None:
@@ -421,8 +432,6 @@ def update_task(
         user_id=current_user.id,
         details={"title": t.title, "status": t.status, "note": note_clean[:160] if note_clean else None},
     )
-    if any(v is not None for v in (payload.weight, payload.is_applicable, payload.priority, payload.title)):
-        mark_project_simulations_stale(db, project.id, f"Task '{t.title}' parameters updated.")
     db.commit()
     db.refresh(t)
     progress = compute_project_progress(db, project.id, viewer_role="freelancer")
@@ -442,7 +451,6 @@ def delete_task(
     require_project_membership(db, t.project_id, current_user, required_role="freelancer")
     pid = t.project_id
     db.delete(t)
-    mark_project_simulations_stale(db, pid, "Execution task removed from project.")
     db.commit()
     event_bus.publish(pid, "task_deleted", {"task_id": task_id})
     return {"ok": True, "deleted_task_id": task_id}
@@ -654,6 +662,29 @@ def review_change_request(
         raise HTTPException(status_code=404, detail="Change request not found.")
     project, _ = require_project_membership(db, cr.project_id, current_user, required_role="freelancer")
 
+    # V9 Concurrency & Staleness Guard: if this ChangeRequest originated from a ScopeSimulation,
+    # revalidate its canonical baseline fingerprint inside the transaction before accepting!
+    if payload.decision == "accepted":
+        from app.models.entities import ScopeSimulation
+        linked_sim = (
+            db.query(ScopeSimulation)
+            .filter(ScopeSimulation.resulting_change_request_id == cr.id, ScopeSimulation.project_id == project.id)
+            .first()
+        )
+        if linked_sim is not None:
+            from decimal import Decimal
+            from app.ai.agents.scope_simulator_engine import compute_canonical_baseline_fingerprint, parse_decimal_safe
+            hpd = parse_decimal_safe(linked_sim.hours_per_day_str) or Decimal("6.0")
+            cur_fp, _ = compute_canonical_baseline_fingerprint(
+                db, project, hours_per_day=hpd, working_days_per_week=linked_sim.working_days_per_week
+            )
+            if linked_sim.baseline_fingerprint and linked_sim.baseline_fingerprint != cur_fp:
+                raise HTTPException(
+                    status_code=409,
+                    detail="Cannot accept this simulated scope change: the underlying project baseline changed after submission. Recalculate the simulation first.",
+                )
+            linked_sim.status = "applied"
+
     cr.status = payload.decision
     cr.reviewer_note = payload.reviewer_note
     cr.reviewed_by_id = current_user.id
@@ -709,6 +740,11 @@ def review_change_request(
     log_audit(db, "change_request_reviewed", "change_request", cr.id, project_id=project.id, user_id=current_user.id, details={"decision": payload.decision})
     db.commit()
     db.refresh(cr)
+    try:
+        from app.ai.agents.briefdna_engine import sync_project_graph
+        sync_project_graph(db, project.id)
+    except Exception:
+        pass
     event_bus.publish(project.id, "change_reviewed", {"change_id": cr.id, "status": cr.status})
     return _serialize_change(cr)
 

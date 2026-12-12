@@ -6,6 +6,9 @@ const backendTarget = process.env.VITE_PROXY_TARGET || 'http://127.0.0.1:8000'
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  build: {
+    sourcemap: false,
+  },
   server: {
     host: 'localhost',
     port: 5173,
@@ -28,9 +31,6 @@ export default defineConfig({
         secure: false,
       },
     },
-  },
-  build: {
-    sourcemap: false,
   },
   test: {
     environment: 'jsdom',

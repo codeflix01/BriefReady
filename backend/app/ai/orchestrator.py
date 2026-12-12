@@ -17,6 +17,7 @@ live LLM output, never enters infinite loops, and never grants LLMs direct datab
 
 from __future__ import annotations
 
+import re
 import time
 import uuid
 from dataclasses import dataclass, field
@@ -108,6 +109,106 @@ class OrchestratorContext:
     prompt_tokens: int = 0
     completion_tokens: int = 0
     stage_logs: list[StageLogOut] = field(default_factory=list)
+
+
+_VAGUE_PARAM_RE = re.compile(
+    r"\b(?:asap|soon|quickly|urgent|jaldi|fast|tbd|maybe|possibly|probably|might|tentative|roughly|flexible|not\s+sure|unsure|haven't\s+decided|decide\s+later|affordable|reasonable|depending)\b",
+    re.IGNORECASE,
+)
+
+
+def _sync_clarification_commitments(
+    candidates: list[RequirementOut],
+    clarifications: list[ClarificationItemInput],
+    effective_text: str,
+    source_code: str,
+) -> list[RequirementOut]:
+    """Ensure concrete clarification answers (deadline, budget, revisions, responsibilities, acceptance)
+    are faithfully reflected as grounded requirements so Brief fields update dynamically without
+    promoting vague or deferred answers."""
+    if not clarifications:
+        return candidates
+
+    out = list(candidates)
+    next_idx = len(out) + 1
+    existing_quotes = {(r.source_quote or "").strip().lower() for r in out}
+
+    for item in clarifications:
+        if item.answer_type in {"skipped", "decide_later", "not_sure", "not_applicable"}:
+            continue
+        ans = (item.answer or "").strip()
+        if not ans or len(ans) < 2:
+            continue
+        q_low = (item.question or "").lower()
+        ans_low = ans.lower()
+        is_vague = bool(_VAGUE_PARAM_RE.search(ans_low)) or ans_low in {"yes", "no", "ok", "okay"}
+
+        cat: Optional[str] = None
+        rtype: str = "functional"
+        title_prefix: str = "Clarified decision"
+        if re.search(r"\b(?:deadline|timeline|launch|deliver(?:y|ed)?|due\s*date|turnaround|schedule|when)\b", q_low) or re.search(r"\b(?:deadline|due\s*date|launch\s*date|delivery\s*date|target\s+timeline)\b", ans_low):
+            cat, rtype, title_prefix = "timeline", "timeline", "Target timeline"
+        elif re.search(r"\b(?:budget|cost|price|pricing|fee|spend|rate)\b", q_low) or re.search(r"(?:\$|USD|EUR|INR|Rs\.?|₹|£|\bbudget\b)", ans_low, re.I):
+            cat, rtype, title_prefix = "budget", "budget", "Stated budget"
+        elif re.search(r"\b(?:revision|revisions|feedback\s+rounds|edit\s+rounds)\b", f"{q_low} {ans_low}"):
+            cat, rtype, title_prefix = "constraints", "constraint", "Revision policy"
+        elif re.search(r"\b(?:responsib|who\s+will|provide|supply|assets|hosting|copy|content|photos|domain)\b", q_low):
+            cat, rtype, title_prefix = "responsibilities", "responsibility", "Responsibility"
+        elif re.search(r"\b(?:acceptance|sign[- ]off|approval|uat|criteria|done|verified)\b", f"{q_low} {ans_low}"):
+            cat, rtype, title_prefix = "acceptance", "non_functional", "Acceptance criteria"
+
+        if not cat:
+            continue
+
+        idx = effective_text.find(ans)
+        if idx == -1:
+            idx = effective_text.lower().find(ans_low)
+        if idx == -1:
+            continue
+        verbatim_quote = effective_text[idx : idx + len(ans)]
+
+        if verbatim_quote.lower() in existing_quotes:
+            for existing in out:
+                if (existing.source_quote or "").strip().lower() == verbatim_quote.lower():
+                    if not is_vague and existing.status == "confirmed":
+                        existing.category = cat
+                        existing.requirement_type = rtype
+            continue
+
+        if ans_low in {"yes", "no"} and len(ans_low) <= 3:
+            continue
+
+        req_status = "unclear" if is_vague else "confirmed"
+        out.append(
+            RequirementOut(
+                id=f"REQ-{next_idx:03d}",
+                req_code=f"REQ-{next_idx:03d}",
+                title=f"{'Unconfirmed ' + cat if is_vague else title_prefix}: {verbatim_quote[:72]}",
+                description=f"Clarification answer to '{item.question[:120]}': '{verbatim_quote}'.",
+                category=cat,
+                requirement_type=rtype,
+                status=req_status,  # type: ignore[arg-type]
+                priority="high",
+                priority_source="pending" if is_vague else "customer_confirmed",
+                priority_score=80,
+                priority_justification="Explicitly stated in project clarification response.",
+                verification_label="Needs clarification" if is_vague else "Pending verification",
+                source_id=source_code,
+                source_quote=verbatim_quote,
+                source_start=idx,
+                source_end=idx + len(verbatim_quote),
+                page_number=1,
+                exact_match_verified=True,
+                semantic_support="unverified",
+                uncertainty_reason="Clarification answer remains vague/tentative and cannot be treated as confirmed." if is_vague else None,
+                requires_human_review=is_vague,
+                provenance="customer_stated",
+            )
+        )
+        existing_quotes.add(verbatim_quote.lower())
+        next_idx += 1
+
+    return out
 
 
 class BriefReadyOrchestrator:
@@ -246,6 +347,12 @@ class BriefReadyOrchestrator:
                     source_code=ctx.source_code,
                     allow_llm=ctx.allow_llm,
                     segments=segments,
+                )
+                cands = _sync_clarification_commitments(
+                    candidates=cands,
+                    clarifications=ctx.clarifications,
+                    effective_text=ctx.effective_text,
+                    source_code=ctx.source_code,
                 )
                 ctx.candidate_requirements = cands
                 ctx.used_fallback = ext_fallback

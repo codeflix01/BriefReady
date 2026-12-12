@@ -158,6 +158,9 @@ describe('BriefReady Frontend Core Workflow A', () => {
 
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/Clear briefs/i);
     expect(screen.getByText(/No account required for instant analysis/i)).toBeInTheDocument();
+    expect(screen.queryByText(/Team Pookie/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/BriefReady V2/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Prasheeta|Shreyas|Pravarchu/i)).not.toBeInTheDocument();
 
     // Click editable example button
     fireEvent.click(screen.getByRole('button', { name: /Load Editable Cafe Example/i }));

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Loader2, Sparkles } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import { Navbar } from '../components/Navbar';
 import { BriefReadyLogo } from '../components/GeometricArt';
 import { api } from '../services/api';
@@ -17,25 +17,10 @@ export function AuthPage() {
   const [fullName, setFullName] = useState('');
   const [organization, setOrganization] = useState('');
   const [loading, setLoading] = useState(false);
-  const [demoLoading, setDemoLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const { setSession } = useAuth();
   const navigate = useNavigate();
-
-  const handleLaunchJudgeDemo = async () => {
-    setError(null);
-    setDemoLoading(true);
-    try {
-      const res = await api.launchJudgeDemo();
-      setSession({ access_token: res.access_token, token_type: 'bearer', expires_at: res.expires_at, user: res.user });
-      navigate(res.workspace_path, { state: { judgeDemoCustomer: res.customer_demo_credentials } });
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to launch isolated Judge Demo workspace.');
-    } finally {
-      setDemoLoading(false);
-    }
-  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -138,7 +123,7 @@ export function AuthPage() {
                     required
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
-                    placeholder="e.g. Alex Rivera"
+                    placeholder="e.g. Jordan Taylor"
                     className="w-full rounded-xl border border-[#E3E1DC] bg-[#F8F7F2] focus:bg-white px-3.5 py-2.5 text-sm"
                   />
                 </div>
@@ -151,7 +136,7 @@ export function AuthPage() {
                     type="text"
                     value={organization}
                     onChange={(e) => setOrganization(e.target.value)}
-                    placeholder="e.g. Studio North"
+                    placeholder="e.g. Northstar Studio"
                     className="w-full rounded-xl border border-[#E3E1DC] bg-[#F8F7F2] focus:bg-white px-3.5 py-2.5 text-sm"
                   />
                 </div>
@@ -191,31 +176,13 @@ export function AuthPage() {
 
             <button
               type="submit"
-              disabled={loading || demoLoading}
+              disabled={loading}
               className="w-full py-3 rounded-full bg-[#4565EF] hover:bg-[#3251DB] text-white font-bold text-sm flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer"
             >
               {loading && <Loader2 className="w-4 h-4 animate-spin" />}
               {mode === 'register' ? 'Create Account' : 'Sign In'}
             </button>
           </form>
-
-          <div className="mt-5 pt-5 border-t border-[#E3E1DC] space-y-2">
-            <div className="text-[11px] font-bold uppercase tracking-wider text-[#646464]">
-              Evaluation / Judge Access
-            </div>
-            <button
-              type="button"
-              disabled={loading || demoLoading}
-              onClick={handleLaunchJudgeDemo}
-              className="w-full py-2.5 px-4 rounded-full bg-[#FFC83D] hover:bg-[#F5BA26] border-2 border-[#171717] text-[#171717] font-bold text-xs flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
-            >
-              {demoLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
-              Launch Isolated Judge Demo Workspace (1-Click)
-            </button>
-            <p className="text-[11px] text-[#646464] leading-snug">
-              Creates a private seeded demo project with BriefDNA Graph, Scope Simulator, and DoneProof acceptance criteria ready to inspect.
-            </p>
-          </div>
         </div>
       </main>
     </div>

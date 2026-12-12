@@ -109,7 +109,7 @@ def generate_project_brief(
     # CONFIRMED-ONLY deliverables checklist (strictly excludes unclear, missing, AI assumptions, AND unresolved contradictions!)
     deliverables_checklist = [
         BriefSectionItem(
-            text=r.title,
+            text=_EXTRACTOR_PREFIX_RE.sub("", r.title).strip(),
             provenance="customer_stated",
             source_quote=r.source_quote,
         )
@@ -128,17 +128,40 @@ def generate_project_brief(
         if r.requirement_type in {"constraint", "negative_constraint"}
     ]
 
-    design_confirmed = [r for r in confirmed if r.category == "design"]
-    resp_confirmed = [r for r in confirmed if r.requirement_type == "responsibility"]
-    timeline_confirmed = [r for r in confirmed if r.category == "timeline" or r.requirement_type == "timeline"]
-    budget_confirmed = [r for r in confirmed if r.category == "budget" or r.requirement_type == "budget"]
+    design_confirmed = [r for r in confirmed if r.category == "design" or r.requirement_type == "design"]
+    resp_confirmed = [
+        r
+        for r in confirmed
+        if r.requirement_type == "responsibility"
+        or r.category == "responsibilities"
+        or r.title.lower().startswith("responsibility:")
+        or any(
+            k in f"{r.title} {r.description}".lower()
+            for k in ("client provides", "client will provide", "customer provides", "customer supplies", "freelancer will handle", "freelancer handles", "content provision")
+        )
+    ]
+    timeline_confirmed = [
+        r
+        for r in confirmed
+        if r.category == "timeline"
+        or r.requirement_type == "timeline"
+        or r.title.lower().startswith(("target timeline:", "deadline:", "confirmed deadline:", "delivery timeline:"))
+    ]
+    budget_confirmed = [
+        r
+        for r in confirmed
+        if r.category == "budget"
+        or r.requirement_type == "budget"
+        or r.title.lower().startswith(("stated budget:", "budget:", "confirmed budget:"))
+    ]
     acceptance_confirmed = [
         r
         for r in confirmed
-        if r.requirement_type == "acceptance"
-        or "acceptance" in r.title.lower()
-        or "sign-off" in r.description.lower()
-        or "sign off" in r.description.lower()
+        if r.category == "acceptance"
+        or any(
+            k in f"{r.title} {r.description}".lower()
+            for k in ("acceptance", "sign-off", "sign off", "signed off", "uat", "approval criteria")
+        )
     ]
 
     design_str = _join_or_tbc(design_confirmed)
@@ -236,7 +259,7 @@ def render_brief_markdown(brief: GeneratedBriefOut) -> str:
         for dep in brief.dependencies:
             lines.append(f"- {dep}")
 
-    lines += ["", "## Prioritised Clarification Questions"]
+    lines += ["", "## 8. Prioritised Clarification Questions"]
     if brief.clarification_questions:
         for idx, q in enumerate(brief.clarification_questions, start=1):
             lines.append(f"{idx}. {q}")

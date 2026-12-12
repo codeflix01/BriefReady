@@ -76,6 +76,7 @@ export function InviteAcceptPage() {
         otp_code: otpCode.trim() || undefined,
         passcode: passcode.trim() || undefined,
       });
+      // Store in-memory tab token (zero persistent Web Storage JWT) alongside backend HttpOnly session cookie
       setSession(res.auth, { tabOnly: true });
       navigate(`/portal/${res.project_id}`);
     } catch (err) {

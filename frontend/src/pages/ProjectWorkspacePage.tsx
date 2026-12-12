@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
   RefreshCw,
@@ -56,7 +56,8 @@ import type {
 
 type MainSection = 'overview' | 'requirements' | 'alignment' | 'execution' | 'collaboration';
 type ReqSubTab = 'evidencetrace' | 'questions' | 'sources' | 'briefdna';
-type AlignSubTab = 'brief' | 'alignai';
+type AlignSubTab = 'brief' | 'alignai' | 'simulator';
+type ExecSubTab = 'plan' | 'doneproof';
 type CollabSubTab = 'invite' | 'comments' | 'changes' | 'assistant';
 
 interface ActionFeedback {
@@ -67,14 +68,13 @@ interface ActionFeedback {
 export function ProjectWorkspacePage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const location = useLocation();
-  const judgeDemoCustomer = (location.state as { judgeDemoCustomer?: { email: string; password: string; note: string } } | null)?.judgeDemoCustomer;
   const { user, loading: authLoading } = useAuth();
 
   const [section, setSection] = useState<MainSection>('overview');
   const [reqSubTab, setReqSubTab] = useState<ReqSubTab>('evidencetrace');
   const [questionFilter, setQuestionFilter] = useState<'all' | 'open' | 'pending' | 'answered' | 'high' | 'medium' | 'low'>('all');
   const [alignSubTab, setAlignSubTab] = useState<AlignSubTab>('brief');
+  const [execSubTab, setExecSubTab] = useState<ExecSubTab>('plan');
   const [collabSubTab, setCollabSubTab] = useState<CollabSubTab>('invite');
 
   const [detail, setDetail] = useState<ProjectDetail | null>(null);
@@ -240,16 +240,24 @@ export function ProjectWorkspacePage() {
 
   const handleAnswerQuestion = async (
     qId: string,
-    override?: { answerType?: 'custom' | 'yes' | 'no' | 'not_sure' | 'decide_later' | 'not_applicable'; answerText?: string }
+    answerTextOverride?: string,
+    answerTypeOverride: 'custom' | 'not_sure' | 'decide_later' = 'custom'
   ) => {
     if (!id) return;
-    const answerType = override?.answerType || 'custom';
-    const text = (override?.answerText ?? (qAnswers[qId] || '')).trim();
+    const text = (answerTextOverride ?? qAnswers[qId] ?? '').trim();
     if (!text) return;
     setQuestionStatusMap((prev) => ({ ...prev, [qId]: { state: 'saving', text: 'Saving answer...' } }));
     try {
-      await api.answerQuestion(qId, { answer_type: answerType, answer_text: text, rerun_analysis: false });
+      await api.answerQuestion(qId, { answer_type: answerTypeOverride, answer_text: text, rerun_analysis: false });
       setQAnswers((prev) => ({ ...prev, [qId]: '' }));
+      if (answerTypeOverride === 'not_sure' || answerTypeOverride === 'decide_later') {
+        await loadAll();
+        setQuestionStatusMap((prev) => ({
+          ...prev,
+          [qId]: { state: 'saved', text: 'Answer saved · Marked undecided (not treated as confirmed)' },
+        }));
+        return;
+      }
       setQuestionStatusMap((prev) => ({ ...prev, [qId]: { state: 'reanalysing', text: 'Answer saved · Updating project analysis...' } }));
       try {
         await api.analyseProject(id);
@@ -451,6 +459,19 @@ export function ProjectWorkspacePage() {
       }
       setLatestInviteUrl(resolvedUrl);
       setInvitePasscode('');
+      // Immediately reflect the new active invitation (including Revoke button) before async reload completes
+      setInvitations((prev) => [
+        {
+          id: inv.id,
+          recipient_email: inv.recipient_email ?? inviteEmail ?? null,
+          recipient_name: inv.recipient_name ?? inviteName ?? null,
+          passcode_protected: inv.passcode_protected,
+          status: inv.status || 'active',
+          expires_at: inv.expires_at,
+          created_at: inv.created_at || new Date().toISOString(),
+        } as InvitationItem,
+        ...prev.filter((x) => x.id !== inv.id),
+      ]);
       await loadAll();
       setCollabFeedback({ kind: 'success', message: 'One-time customer invitation link created.' });
     } catch (err) {
@@ -936,6 +957,36 @@ export function ProjectWorkspacePage() {
                   >
                     {detail.project.customer_joined ? 'Customer Joined ✓' : 'Invite Customer'}
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSection('requirements');
+                      setReqSubTab('briefdna');
+                    }}
+                    className="px-3.5 py-2 rounded-full border border-[#2F5D50] bg-emerald-50 hover:bg-[#2F5D50] hover:text-white text-[#2F5D50] text-xs font-bold transition-colors cursor-pointer"
+                  >
+                    BriefDNA Graph
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSection('alignment');
+                      setAlignSubTab('simulator');
+                    }}
+                    className="px-3.5 py-2 rounded-full border border-[#2F5D50] bg-emerald-50 hover:bg-[#2F5D50] hover:text-white text-[#2F5D50] text-xs font-bold transition-colors cursor-pointer"
+                  >
+                    Scope Simulator
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSection('execution');
+                      setExecSubTab('doneproof');
+                    }}
+                    className="px-3.5 py-2 rounded-full border border-[#2F5D50] bg-emerald-50 hover:bg-[#2F5D50] hover:text-white text-[#2F5D50] text-xs font-bold transition-colors cursor-pointer"
+                  >
+                    DoneProof Verification
+                  </button>
                 </div>
               </section>
 
@@ -964,48 +1015,6 @@ export function ProjectWorkspacePage() {
                 )}
               </div>
             </div>
-
-            {judgeDemoCustomer && (
-              <div className="p-4 rounded-2xl bg-[#FFFBEB] border-2 border-[#F59E0B] text-xs space-y-1">
-                <div className="font-bold text-[#92400E]">Judge Demo Workspace Ready (Dual-Session Test Credentials)</div>
-                <div className="text-[#78350F]">
-                  To inspect the customer side in an incognito browser tab, sign in as:{' '}
-                  <code className="px-1.5 py-0.5 rounded bg-white border border-[#FCD34D]">{judgeDemoCustomer.email}</code>{' '}
-                  / password{' '}
-                  <code className="px-1.5 py-0.5 rounded bg-white border border-[#FCD34D]">{judgeDemoCustomer.password}</code>
-                </div>
-              </div>
-            )}
-
-            <div className="p-4 rounded-2xl bg-[#F8F7F2] border border-[#E3E1DC] flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <div className="text-[11px] font-bold uppercase tracking-wider text-[#4565EF]">
-                  BriefReady Assurance &amp; Intelligence Suite
-                </div>
-                <div className="text-xs text-[#646464]">
-                  Inspect Knowledge Graph contradictions, run what-if CPM simulations, or verify delivery criteria directly.
-                </div>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSection('requirements');
-                    setReqSubTab('briefdna');
-                  }}
-                  className="px-3.5 py-1.5 rounded-full bg-white border-2 border-[#171717] hover:bg-[#EFF3FE] text-xs font-bold cursor-pointer"
-                >
-                  Open BriefDNA Graph
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setSection('execution')}
-                  className="px-3.5 py-1.5 rounded-full bg-white border-2 border-[#171717] hover:bg-[#FFFBEB] text-xs font-bold cursor-pointer"
-                >
-                  Open Scope Simulator &amp; DoneProof
-                </button>
-              </div>
-            </div>
           </div>
         )}
 
@@ -1020,7 +1029,7 @@ export function ProjectWorkspacePage() {
                   { id: 'evidencetrace', label: `EvidenceTrace & Scope (${detail.requirements.length})` },
                   { id: 'questions', label: `ClarityEngine Questions (${openOrPendingQuestions.length} open)` },
                   { id: 'sources', label: `Supporting Documents (${detail.sources.length})` },
-                  { id: 'briefdna', label: 'BriefDNA Knowledge Graph' },
+                  { id: 'briefdna', label: 'BriefDNA · Knowledge Graph' },
                 ].map((sub) => (
                   <button
                     key={sub.id}
@@ -1357,45 +1366,33 @@ export function ProjectWorkspacePage() {
                         )}
                         {q.suggested_options && q.suggested_options.length > 0 && (
                           <div className="flex flex-wrap gap-1.5">
-                            {q.suggested_options
-                              .filter((opt) => !/^not sure|^decide later/i.test(opt.trim()))
-                              .map((opt) => (
+                            {q.suggested_options.map((opt) => {
+                              const isNotSure = /^not sure/i.test(opt.trim());
+                              const isDecideLater = /^decide later/i.test(opt.trim());
+                              const aType: 'custom' | 'not_sure' | 'decide_later' = isNotSure
+                                ? 'not_sure'
+                                : isDecideLater
+                                ? 'decide_later'
+                                : 'custom';
+                              const alreadyPicked = q.answers?.some((a) => a.answer_text === opt);
+                              return (
                                 <button
                                   key={opt}
                                   type="button"
                                   disabled={isSaving}
-                                  onClick={() => handleAnswerQuestion(q.id, { answerType: 'custom', answerText: opt })}
-                                  className="px-3 py-1 rounded-full bg-[#EEF2FF] hover:bg-[#4565EF] hover:text-white border border-[#4565EF]/40 text-[11px] font-semibold text-[#1E3A8A] transition-colors cursor-pointer disabled:opacity-50"
+                                  aria-pressed={Boolean(alreadyPicked)}
+                                  onClick={() => handleAnswerQuestion(q.id, opt, aType)}
+                                  className={`px-3 py-1 rounded-full border text-[11px] font-semibold transition-colors cursor-pointer disabled:opacity-50 ${
+                                    alreadyPicked
+                                      ? 'bg-[#4565EF] border-[#4565EF] text-white'
+                                      : 'bg-[#EEF2FF] hover:bg-[#4565EF] hover:text-white border-[#4565EF]/40 text-[#1E3A8A]'
+                                  }`}
                                 >
+                                  {alreadyPicked ? '✓ ' : ''}
                                   {opt}
                                 </button>
-                              ))}
-                            <button
-                              type="button"
-                              disabled={isSaving}
-                              onClick={() =>
-                                handleAnswerQuestion(q.id, {
-                                  answerType: 'not_sure',
-                                  answerText: 'Not sure — needs discussion with customer',
-                                })
-                              }
-                              className="px-3 py-1 rounded-full bg-[#FEF9E7] hover:bg-[#FFC83D] border border-[#FFC83D] text-[11px] font-semibold text-[#78350F] cursor-pointer disabled:opacity-50"
-                            >
-                              Not sure
-                            </button>
-                            <button
-                              type="button"
-                              disabled={isSaving}
-                              onClick={() =>
-                                handleAnswerQuestion(q.id, {
-                                  answerType: 'decide_later',
-                                  answerText: 'Decide later',
-                                })
-                              }
-                              className="px-3 py-1 rounded-full bg-white hover:bg-[#F0EFEA] border border-[#E3E1DC] text-[11px] font-semibold text-[#404040] cursor-pointer disabled:opacity-50"
-                            >
-                              Decide later
-                            </button>
+                              );
+                            })}
                           </div>
                         )}
 
@@ -1483,7 +1480,11 @@ export function ProjectWorkspacePage() {
             )}
 
             {reqSubTab === 'briefdna' && id && (
-              <BriefDNAPanel projectId={id} viewerRole="freelancer" />
+              <BriefDNAPanel
+                projectId={id}
+                viewerRole="freelancer"
+                onGraphUpdated={() => void loadAll(true)}
+              />
             )}
           </div>
         )}
@@ -1511,6 +1512,15 @@ export function ProjectWorkspacePage() {
                 }`}
               >
                 AlignAI · Expectation Twin &amp; Scope Mediator
+              </button>
+              <button
+                type="button"
+                onClick={() => setAlignSubTab('simulator')}
+                className={`px-4 py-1.5 rounded-full text-xs font-bold cursor-pointer transition-colors ${
+                  alignSubTab === 'simulator' ? 'bg-[#2F5D50] text-white' : 'text-[#404040] hover:bg-[#F8F7F2]'
+                }`}
+              >
+                Scope Simulator · What-If CPM
               </button>
             </div>
 
@@ -1647,14 +1657,54 @@ export function ProjectWorkspacePage() {
             {alignSubTab === 'alignai' && id && (
               <AlignAIPanel projectId={id} onUpdated={() => void loadAll()} />
             )}
+
+            {alignSubTab === 'simulator' && id && (
+              <ScopeSimulatorPanel
+                projectId={id}
+                viewerRole="freelancer"
+                tasks={tasks}
+                onSubmittedForApproval={() => void loadAll()}
+              />
+            )}
           </div>
         )}
 
         {/* ===================================================================== */}
-        {/* SECTION 4: EXECUTION (Easy Progress Updates, Plan, Tasks, Milestones) */}
+        {/* SECTION 4: EXECUTION (BriefSync Plan & Tasks + DoneProof Verification)*/}
         {/* ===================================================================== */}
         {section === 'execution' && (
           <div className="space-y-6">
+            <div className="inline-flex flex-wrap gap-1.5 bg-white p-1.5 rounded-full border border-[#E3E1DC]">
+              <button
+                type="button"
+                onClick={() => setExecSubTab('plan')}
+                className={`px-4 py-1.5 rounded-full text-xs font-bold cursor-pointer transition-colors ${
+                  execSubTab === 'plan' ? 'bg-[#4565EF] text-white' : 'text-[#404040] hover:bg-[#F8F7F2]'
+                }`}
+              >
+                BriefSync · Execution Plan &amp; Tasks ({tasks.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setExecSubTab('doneproof')}
+                className={`px-4 py-1.5 rounded-full text-xs font-bold cursor-pointer transition-colors ${
+                  execSubTab === 'doneproof' ? 'bg-[#2F5D50] text-white' : 'text-[#404040] hover:bg-[#F8F7F2]'
+                }`}
+              >
+                DoneProof · Delivery Verification &amp; Acceptance
+              </button>
+            </div>
+
+            {execSubTab === 'doneproof' && id && (
+              <DoneProofPanel
+                projectId={id}
+                viewerRole="freelancer"
+                onAcceptanceUpdated={() => void loadAll()}
+              />
+            )}
+
+            {execSubTab === 'plan' && (
+            <div className="space-y-6">
             <div className="editorial-card p-6 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div className="flex-1 min-w-[240px]">
@@ -1878,9 +1928,8 @@ export function ProjectWorkspacePage() {
                 </div>
               )}
             </div>
-
-            {id && <ScopeSimulatorPanel projectId={id} viewerRole="freelancer" tasks={tasks} />}
-            {id && <DoneProofPanel projectId={id} viewerRole="freelancer" onProjectUpdated={() => void loadAll()} />}
+            </div>
+            )}
           </div>
         )}
 
@@ -1956,17 +2005,17 @@ export function ProjectWorkspacePage() {
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-bold text-[#404040] mb-1">
-                        Optional Invitation Passcode (min 4 chars)
+                      <label htmlFor="invite-passcode-input" className="block text-xs font-bold text-[#404040] mb-1">
+                        Shared Invitation Passcode (optional, min 4 chars)
                       </label>
                       <input
-                        type="text"
+                        id="invite-passcode-input"
+                        type="password"
                         minLength={4}
-                        maxLength={32}
                         value={invitePasscode}
                         onChange={(e) => setInvitePasscode(e.target.value)}
-                        placeholder="Optional shared passcode to verify link recipient"
-                        className="w-full rounded-xl border border-[#E3E1DC] bg-[#F8F7F2] px-3.5 py-2 text-sm font-mono"
+                        placeholder="Optional access code shared separately"
+                        className="w-full rounded-xl border border-[#E3E1DC] bg-[#F8F7F2] px-3.5 py-2 text-sm"
                       />
                     </div>
                     <button
@@ -2032,7 +2081,14 @@ export function ProjectWorkspacePage() {
                       {invitations.map((inv) => (
                         <div key={inv.id} className="p-3.5 rounded-2xl border border-[#E3E1DC] bg-[#F8F7F2] flex items-center justify-between gap-2 text-xs">
                           <div>
-                            <div className="font-bold text-[#171717]">{inv.recipient_email || inv.recipient_name || 'Open project invite'}</div>
+                            <div className="font-bold text-[#171717]">
+                              {inv.recipient_email || inv.recipient_name || 'Open project invite'}
+                              {inv.passcode_protected && (
+                                <span className="ml-2 px-2 py-0.5 rounded-full bg-[#EEF2FF] text-[#1E3A8A] text-[10px] font-bold">
+                                  Passcode protected
+                                </span>
+                              )}
+                            </div>
                             <div className="text-[#646464]">Status: {inv.status}</div>
                           </div>
                           {(inv.status === 'active' || inv.status === 'pending') && (
