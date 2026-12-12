@@ -506,17 +506,23 @@ def _deterministic_extract(
                         uncertainty_reason="Mentioned in a tentative, conditional, or undecided clause." if is_cond_sent else None,
                     )
 
-    # Pass 6: Explicit Dates, Budgets, Responsibilities, Vague terms, Conditionals
+    # Pass 6: Explicit Dates, Budgets, Responsibilities, Revisions, Acceptance Criteria, Vague terms, Conditionals
     for dt in nlp.dates:
+        is_uncertain = bool(dt.get("uncertain"))
         add_req(
             title=f"Target timeline: {dt['quote']}",
-            description=f"Customer specified a timeline constraint: '{dt['quote']}'.",
+            description=(
+                f"Tentative timeline mention requiring confirmation: '{dt['quote']}'."
+                if is_uncertain
+                else f"Customer specified a timeline constraint: '{dt['quote']}'."
+            ),
             category="timeline",
             req_type="timeline",
-            status="confirmed",
+            status="unclear" if is_uncertain else "confirmed",
             quote=dt["quote"],
             start=dt["start"],
             end=dt["end"],
+            uncertainty_reason="Timeline wording indicates uncertainty or approximation." if is_uncertain else None,
         )
 
     for bg in nlp.budgets:
@@ -541,6 +547,30 @@ def _deterministic_extract(
             quote=resp["quote"],
             start=resp["start"],
             end=resp["end"],
+        )
+
+    for rev in getattr(nlp, "revisions", []):
+        add_req(
+            title=f"Revisions included: {rev['quote']}",
+            description=f"Explicit revision allowance stated: '{rev['quote']}'.",
+            category="constraints",
+            req_type="constraint",
+            status="confirmed",
+            quote=rev["quote"],
+            start=rev["start"],
+            end=rev["end"],
+        )
+
+    for acc in getattr(nlp, "acceptance_criteria", []):
+        add_req(
+            title=f"Acceptance criterion: {acc['quote'][:58]}",
+            description=f"Explicit acceptance / sign-off criterion: '{acc['quote']}'.",
+            category="functional",
+            req_type="acceptance",
+            status="confirmed",
+            quote=acc["quote"],
+            start=acc["start"],
+            end=acc["end"],
         )
 
     for vm in nlp.vague_matches:

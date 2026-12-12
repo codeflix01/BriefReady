@@ -47,7 +47,10 @@ function resolveApiBase(): string {
 }
 
 const API_BASE = resolveApiBase();
-const TOKEN_KEY = 'briefready_token';
+
+// Ephemeral in-memory JWT for same-tab requests & two-tab tests; never persisted to localStorage or sessionStorage.
+// Primary persistent authentication across reloads relies on the server-issued HttpOnly cookie (`credentials: 'include'`).
+let inMemoryToken: string | null = null;
 
 export function getApiUrl(path: string): string {
   const normalizedPath = path.startsWith('/') ? path : `/${path}`;
@@ -55,55 +58,16 @@ export function getApiUrl(path: string): string {
 }
 
 export function getStoredToken(): string | null {
-  try {
-    if (typeof window !== 'undefined') {
-      // Per-tab sessionStorage takes precedence so Freelancer Tab 1 and Customer Tab 2
-      // can stay signed in simultaneously in the same browser without overwriting each other!
-      if (typeof window.sessionStorage?.getItem === 'function') {
-        const tabToken = window.sessionStorage.getItem(TOKEN_KEY);
-        if (tabToken) return tabToken;
-      }
-      if (typeof window.localStorage?.getItem === 'function') {
-        const sharedToken = window.localStorage.getItem(TOKEN_KEY);
-        if (sharedToken && typeof window.sessionStorage?.setItem === 'function') {
-          // Pin this tab to its initial session token so a later login in another tab won't hijack it
-          window.sessionStorage.setItem(TOKEN_KEY, sharedToken);
-        }
-        return sharedToken;
-      }
-    }
-  } catch {
-    return null;
-  }
-  return null;
+  return inMemoryToken;
 }
 
-export function setStoredToken(token: string | null, opts?: { tabOnly?: boolean }): void {
+export function setStoredToken(token: string | null, _opts?: { tabOnly?: boolean }): void {
+  inMemoryToken = token || null;
+  // Scrub any legacy browser-storage tokens on session update or sign-out
   try {
-    if (typeof window === 'undefined') return;
-    const prevTabToken =
-      typeof window.sessionStorage?.getItem === 'function' ? window.sessionStorage.getItem(TOKEN_KEY) : null;
-
-    if (typeof window.sessionStorage?.setItem === 'function') {
-      if (token) {
-        window.sessionStorage.setItem(TOKEN_KEY, token);
-      } else {
-        window.sessionStorage.removeItem(TOKEN_KEY);
-      }
-    }
-
-    if (typeof window.localStorage?.setItem === 'function') {
-      if (token) {
-        if (!opts?.tabOnly) {
-          window.localStorage.setItem(TOKEN_KEY, token);
-        }
-      } else {
-        // Only clear shared localStorage if it still belongs to this tab's session
-        const shared = window.localStorage.getItem(TOKEN_KEY);
-        if (!prevTabToken || shared === prevTabToken) {
-          window.localStorage.removeItem(TOKEN_KEY);
-        }
-      }
+    if (typeof window !== 'undefined') {
+      window.sessionStorage?.removeItem?.('briefready_token');
+      window.localStorage?.removeItem?.('briefready_token');
     }
   } catch {
     // ignore storage restriction

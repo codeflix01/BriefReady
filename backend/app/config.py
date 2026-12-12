@@ -29,11 +29,19 @@ class Settings(BaseSettings):
 
     # Security
     secret_key: str = "dev-only-briefready-secret-key-change-in-production-32bytes"
+    jwt_previous_secrets: str = ""  # Comma-separated prior verification secrets during zero-downtime key rotation
     session_expire_hours: int = 24
     invitation_expiry_hours: int = 72
     max_upload_mb: int = 10
     max_request_chars: int = 25000
     rate_limit_per_minute: int = 90
+    ai_rate_limit_per_minute: int = 30
+    ai_user_rate_limit_per_minute: int = 20
+
+    # Isolated Remote Playwright Verification Worker (DoneProof)
+    browser_worker_url: str = ""
+    browser_worker_secret: str = ""
+    browser_worker_timeout_seconds: int = 45
 
     # AI Provider
     llm_provider: str = "auto"  # auto | gemini | openai | ollama | openai_compatible | rule_based
@@ -101,6 +109,15 @@ class Settings(BaseSettings):
             r"172\.(?:1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3}"
             r")(:\d+)?$"
         )
+
+    @property
+    def jwt_verification_secrets(self) -> List[str]:
+        secrets_list: List[str] = [self.secret_key]
+        for part in (self.jwt_previous_secrets or "").split(","):
+            cleaned = part.strip()
+            if cleaned and cleaned not in secrets_list:
+                secrets_list.append(cleaned)
+        return secrets_list
 
     @property
     def effective_api_key(self) -> str:

@@ -5,8 +5,11 @@ from __future__ import annotations
 import logging
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from urllib.parse import urlparse
+
+from fastapi import FastAPI, Request, status
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 logger = logging.getLogger("briefready")
 
@@ -15,6 +18,7 @@ from app.ai.models.neural_models import EMBEDDING_DIM, embedding_engine, nli_eng
 from app.ai.providers.llm_provider import llm_provider
 from app.config import get_settings
 from app.database import check_db_health, init_db
+from app.security.auth import redact_secrets
 from app.routers import (
     alignai_router,
     analyse_router,
@@ -53,7 +57,7 @@ async def lifespan(_app: FastAPI):
 
 app = FastAPI(
     title="BriefReady API",
-    description="AI-Powered Project Requirement Intelligence and Freelancer–Customer Collaboration Platform (Team Pookie)",
+    description="AI-Powered Project Requirement Intelligence and Freelancer–Customer Collaboration Platform",
     version=settings.app_version,
     lifespan=lifespan,
 )
@@ -67,6 +71,52 @@ app.add_middleware(
     allow_headers=["Authorization", "Content-Type", "Accept", "Origin", "X-Requested-With", "Cache-Control"],
     expose_headers=["X-Correlation-Id"],
 )
+
+
+def _is_trusted_csrf_origin(origin_or_referer: str) -> bool:
+    if not origin_or_referer:
+        return True
+    parsed = urlparse(origin_or_referer.strip())
+    if not parsed.scheme or not parsed.netloc:
+        return False
+    candidate = f"{parsed.scheme}://{parsed.netloc}".rstrip("/")
+    cfg = get_settings()
+    if candidate in cfg.cors_origin_list:
+        return True
+    dev_rx = cfg.dev_cors_origin_regex
+    if dev_rx:
+        import re
+
+        if re.match(dev_rx, candidate):
+            return True
+    return False
+
+
+@app.middleware("http")
+async def security_and_csrf_middleware(request: Request, call_next):
+    # Enforce Origin/Referer CSRF check when state-changing requests authenticate via cookie without Bearer header
+    if request.method in {"POST", "PUT", "PATCH", "DELETE"}:
+        has_cookie = bool(request.cookies.get("briefready_session"))
+        has_bearer = request.headers.get("authorization", "").lower().startswith("bearer ")
+        if has_cookie and not has_bearer:
+            origin = (request.headers.get("origin") or request.headers.get("referer") or "").strip()
+            if origin and not _is_trusted_csrf_origin(origin):
+                return JSONResponse(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    content={"detail": "Cross-site state-changing request rejected by CSRF Origin protection."},
+                )
+
+    try:
+        response = await call_next(request)
+    except Exception as exc:
+        logger.error("Unhandled request error on %s: %s", request.url.path, redact_secrets(str(exc)))
+        raise
+
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+    return response
 
 app.include_router(auth_router.router)
 app.include_router(analyse_router.router)

@@ -113,6 +113,20 @@ def init_db() -> None:
             pass
 
 
+def set_pg_tenant_context(db: Session, user_id: str | None, role: str | None = None) -> None:
+    """Propagate current authenticated tenant identity into PostgreSQL transaction-local settings for RLS."""
+    try:
+        bind = db.get_bind()
+        if bind is None or bind.dialect.name != "postgresql":
+            return
+        db.execute(
+            text("SELECT set_config('app.current_user_id', :uid, true), set_config('app.current_user_role', :urole, true)"),
+            {"uid": user_id or "", "urole": role or ""},
+        )
+    except Exception:
+        pass
+
+
 def check_db_health() -> bool:
     try:
         with engine.connect() as conn:

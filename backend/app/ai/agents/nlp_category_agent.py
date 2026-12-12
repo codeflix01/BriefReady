@@ -65,23 +65,35 @@ UNDECIDED_PATTERNS = [
 ]
 
 DATE_PATTERNS = [
-    r"\b(?:by|before|on|until|launch(?:ing)?(?:\s+on|\s+by)?|deliver(?:ed|y)?(?:\s+by)?|ready(?:\s+by)?|send(?:\s+on|\s+by)?|arrive(?:\s+on|\s+by)?)\s+(?:next\s+)?(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|week|month|\d{1,2}(?:st|nd|rd|th)?\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*(?:\s+\d{4})?|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+\d{1,2}(?:st|nd|rd|th)?(?:,?\s+\d{4})?|\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{2,4}|\d+\s+(?:days?|weeks?|months?))",
-    r"\bwithin\s+\d+\s+(?:days?|weeks?|months?)\b",
+    r"\b(?:deadline|target\s+date|due\s+date|launch\s+date|delivery\s+date)\s*(?:is|:|of|will\s+be)?\s*(?:by\s+)?(?:next\s+)?(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|week|month|end\s+of\s+(?:this\s+|next\s+)?(?:week|month|quarter|[a-z]+)|\d{1,2}(?:st|nd|rd|th)?\s+(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)(?:\s*,?\s*\d{4})?|(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s+\d{1,2}(?:st|nd|rd|th)?(?:,?\s*\d{4})?|\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{2,4}|\d+\s+(?:days?|weeks?|months?))",
+    r"\b(?:by|before|on|until|launch(?:ing)?(?:\s+on|\s+by)?|deliver(?:ed|y)?(?:\s+by)?|ready(?:\s+by)?|send(?:\s+on|\s+by)?|arrive(?:\s+on|\s+by)?|finish(?:ed)?(?:\s+by)?|complete(?:d)?(?:\s+by)?)\s+(?:the\s+end\s+of\s+(?:this\s+|next\s+)?(?:week|month|[a-z]+)|next\s+(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|week|month)|(?:this\s+)?(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)|\d{1,2}(?:st|nd|rd|th)?\s+(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)(?:\s*,?\s*\d{4})?|(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s+\d{1,2}(?:st|nd|rd|th)?(?:,?\s*\d{4})?|\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{2,4}|\d+\s+(?:days?|weeks?|months?))",
+    r"\b(?:within|in)\s+\d+\s+(?:business\s+)?(?:days?|weeks?|months?)\b",
     r"\bnext\s+(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|week|month)\b",
-    r"\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+\d{1,2}(?:st|nd|rd|th)?(?:,?\s+\d{4})?\b",
+    r"\b(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s+\d{1,2}(?:st|nd|rd|th)?(?:,?\s*\d{4})?\b",
+    r"\b\d{1,2}(?:st|nd|rd|th)?\s+(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)(?:\s*,?\s*\d{4})?\b",
     r"\b\d{4}-\d{2}-\d{2}\b",
 ]
 
 BUDGET_PATTERNS = [
     r"(?:\$|USD\s*|EUR\s*|€|£|₹|INR\s*|Rs\.?\s*)\s*\d[\d,]*(?:\.\d{1,2})?(?:\s*[-–to]+\s*(?:\$|USD\s*|EUR\s*|€|£|₹|INR\s*|Rs\.?\s*)?\d[\d,]*(?:\.\d{1,2})?)?(?:\s*(?:k|K|m|M|lakhs?|lakh|crores?))?",
     r"\b\d[\d,]*(?:\.\d{1,2})?\s*(?:INR|USD|EUR|GBP|Rs\.?|rupees?|dollars?|lakhs?|lakh|k\s*(?:usd|inr|rs|dollars?|rupees?))\b",
-    r"\bbudget\s+(?:is\s+|of\s+|around\s+|under\s+|max\s+|up to\s+|hai\s+)?\d[\d,\s\.a-zA-Z₹$€£]{1,30}",
+    r"\bbudget\s+(?:is\s+|of\s+|around\s+|under\s+|max\s+|maximum\s+|up\s+to\s+|hai\s+|capped\s+at\s+)?(?:\$|USD\s*|EUR\s*|€|£|₹|INR\s*|Rs\.?\s*)?\d[\d,\s\.a-zA-Z₹$€£-]{1,35}",
 ]
 
 RESPONSIBILITY_PATTERNS = [
-    r"\b(?:we|i|client|customer|our team)\s+(?:will|can|already)\s+(?:provide|supply|send|share|handle|manage|write|own|give)[^.!?\n]{0,110}",
-    r"\b(?:you|freelancer|developer|designer|agency|team)\s+(?:will|should|must|need to)\s+(?:provide|create|write|handle|manage|deploy|host|design|build|set up)[^.!?\n]{0,110}",
+    r"\b(?:we|i|client|customer|our team)\s+(?:will|can|already|shall)\s+(?:provide|supply|send|share|handle|manage|write|own|give)[^.!?\n]{0,110}",
+    r"\b(?:you|freelancer|developer|designer|agency|team)\s+(?:will|should|must|need to|shall)\s+(?:provide|create|write|handle|manage|deploy|host|design|build|set up)[^.!?\n]{0,110}",
+    r"\b(?:copy|content|photos|assets|branding|hosting|deployment)\s+(?:will\s+be\s+)?(?:provided|handled|managed|supplied)\s+by\s+(?:the\s+)?(?:client|customer|freelancer|developer|us|you)[^.!?\n]{0,80}",
     r"\b(?:hum|main)\s+[^.!?\n]{0,60}\b(?:denge|bhejenge|provide\s+karenge)\b",
+]
+
+REVISION_PATTERNS = [
+    r"\b(?:up\s+to\s+|includes?\s+|max(?:imum)?\s+|allow(?:ing)?\s+)?\d+\s+(?:rounds?\s+of\s+|free\s+|included\s+|major\s+)?revisions?\b",
+    r"\b(?:revisions?\s*(?:limit|count|included)?\s*(?:is|:)\s*\d+[^.!?\n]{0,40})",
+]
+
+ACCEPTANCE_PATTERNS = [
+    r"\b(?:acceptance\s+criteria|accepted\s+when|sign[\-\s]?off\s+(?:requires|when|after)|done\s+when)\s*[:\-]?\s*[^.!?\n]{5,140}",
 ]
 
 HINGLISH_MARKERS = re.compile(
@@ -103,6 +115,8 @@ class NLPAnalysis:
     dates: list[dict[str, Any]] = field(default_factory=list)
     budgets: list[dict[str, Any]] = field(default_factory=list)
     responsibilities: list[dict[str, Any]] = field(default_factory=list)
+    revisions: list[dict[str, Any]] = field(default_factory=list)
+    acceptance_criteria: list[dict[str, Any]] = field(default_factory=list)
     domain_profile: dict[str, Any] = field(default_factory=dict)
 
 
@@ -159,7 +173,7 @@ def _infer_business_domain(text: str, primary_cat: str) -> str:
             return f"{phrase} editing" if "edit" not in phrase.lower() else phrase
 
     patterns = [
-        r"\b(?:for|building|build|create|creating|need|want|develop|editing|edit)\s+(?:a|an|my|our|the)\s+([a-zA-Z0-9&/\-\s]{3,55}?)(?:\s+(?:where|that|which|with|to|for|in|and|but|so|by|on)\b|[.!?\n,]|$)",
+        r"\b(?:for|building|build|create|creating|need|want|develop|editing|edit)\s+(?:a|an|my|our|the)\s+([a-zA-Z0-9&/\-\s]{3,55}?)(?:\s+(?:where|that|which|with|without|excluding|except|quickly|asap|soon|to|for|in|and|but|so|by|on)\b|[.!?\n,]|$)",
     ]
     for pat in patterns:
         m = re.search(pat, text, re.IGNORECASE)
@@ -351,7 +365,7 @@ def analyze_nlp(text: str, explicit_category: Optional[str] = None) -> NLPAnalys
             if not any(c["start"] == m.start() for c in conditionals):
                 conditionals.append({"quote": q, "start": m.start(), "end": m.start() + len(q)})
 
-    # Dates & deadlines
+    # Dates & deadlines (skipping tentative/negated phrases)
     dates: list[dict[str, Any]] = []
     seen_date_spans: set[tuple[int, int]] = set()
     for pat in DATE_PATTERNS:
@@ -360,8 +374,15 @@ def analyze_nlp(text: str, explicit_category: Optional[str] = None) -> NLPAnalys
             span = (m.start(), m.end())
             if any(not (span[1] <= s[0] or span[0] >= s[1]) for s in seen_date_spans):
                 continue
+            context_window = text[max(0, m.start() - 35) : min(len(text), m.end() + 20)].lower()
+            is_uncertain = bool(
+                re.search(
+                    r"\b(?:not\s+sure|unsure|haven't\s+decided|not\s+decided|no\s+strict|maybe|probably|approx|roughly|tentative|around)\b",
+                    context_window,
+                )
+            )
             seen_date_spans.add(span)
-            dates.append({"quote": q, "start": m.start(), "end": m.end()})
+            dates.append({"quote": q, "start": m.start(), "end": m.end(), "uncertain": is_uncertain})
 
     # Budgets
     budgets: list[dict[str, Any]] = []
@@ -385,6 +406,28 @@ def analyze_nlp(text: str, explicit_category: Optional[str] = None) -> NLPAnalys
                 continue
             responsibilities.append({"quote": q, "start": m.start(), "end": m.start() + len(q)})
 
+    revisions: list[dict[str, Any]] = []
+    seen_rev_spans: set[tuple[int, int]] = set()
+    for pat in REVISION_PATTERNS:
+        for m in re.finditer(pat, text, re.IGNORECASE):
+            q = m.group(0).strip().rstrip(",.;")
+            span = (m.start(), m.start() + len(q))
+            if any(not (span[1] <= s[0] or span[0] >= s[1]) for s in seen_rev_spans):
+                continue
+            seen_rev_spans.add(span)
+            revisions.append({"quote": q, "start": m.start(), "end": m.start() + len(q)})
+
+    acceptance_criteria: list[dict[str, Any]] = []
+    seen_acc_spans: set[tuple[int, int]] = set()
+    for pat in ACCEPTANCE_PATTERNS:
+        for m in re.finditer(pat, text, re.IGNORECASE):
+            q = m.group(0).strip().rstrip(",.;")
+            span = (m.start(), m.start() + len(q))
+            if any(not (span[1] <= s[0] or span[0] >= s[1]) for s in seen_acc_spans):
+                continue
+            seen_acc_spans.add(span)
+            acceptance_criteria.append({"quote": q, "start": m.start(), "end": m.start() + len(q)})
+
     return NLPAnalysis(
         detected_category=final_cat,
         category_confidence=conf,
@@ -397,5 +440,7 @@ def analyze_nlp(text: str, explicit_category: Optional[str] = None) -> NLPAnalys
         dates=dates,
         budgets=budgets,
         responsibilities=responsibilities,
+        revisions=revisions,
+        acceptance_criteria=acceptance_criteria,
         domain_profile=domain_profile,
     )

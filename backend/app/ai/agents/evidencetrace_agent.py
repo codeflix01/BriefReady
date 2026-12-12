@@ -49,11 +49,16 @@ def _extract_content_tokens(text: str) -> set[str]:
 
 
 def _surrounding_clause(full_text: str, start: int, end: int) -> str:
+    line_left = full_text.rfind("\n", 0, start)
+    line_right = full_text.find("\n", end)
+    line = full_text[line_left + 1 : (line_right if line_right != -1 else len(full_text))].strip()
+    if line.startswith("Clarification (") and "):" in line:
+        return line.split("):", 1)[1].strip() or line
     left = max(
         full_text.rfind(".", 0, start),
         full_text.rfind("!", 0, start),
         full_text.rfind("?", 0, start),
-        full_text.rfind("\n", 0, start),
+        line_left,
     )
     right_candidates = [
         idx
@@ -61,7 +66,7 @@ def _surrounding_clause(full_text: str, start: int, end: int) -> str:
             full_text.find(".", end),
             full_text.find("!", end),
             full_text.find("?", end),
-            full_text.find("\n", end),
+            line_right,
         )
         if idx != -1
     ]
@@ -218,7 +223,7 @@ def verify_single_requirement(
 
         if p_entail >= NLI_ENTAILMENT_THRESHOLD or (
             overlap_ratio >= 0.33 and p_contra < 0.35
-        ) or req.requirement_type in {"timeline", "budget", "responsibility", "negative_constraint", "design"}:
+        ) or req.requirement_type in {"timeline", "budget", "responsibility", "negative_constraint", "design", "acceptance"}:
             req.semantic_support = "supported" if req.status == "confirmed" else "partial"
             if req.status == "confirmed" and p_entail < 0.30 and p_neutral > 0.70 and overlap_ratio < 0.5:
                 # Stage 6: Uncertain neural entailment -> route to human review

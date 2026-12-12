@@ -567,3 +567,231 @@ class AlignmentResolution(Base):
 Index("ix_perspective_proj_role", PerspectiveSubmission.project_id, PerspectiveSubmission.role)
 Index("ix_alignment_findings_proj_status", AlignmentFinding.project_id, AlignmentFinding.alignment_status)
 Index("ix_alignment_runs_proj_stale", AlignmentRun.project_id, AlignmentRun.is_stale)
+
+
+# =============================================================================
+# ROUND 3 INNOVATIONS: BriefDNA, Scope Simulator, and DoneProof
+# =============================================================================
+
+
+class GraphNode(Base):
+    __tablename__ = "graph_nodes"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    project_id: Mapped[str] = mapped_column(String(36), ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True)
+    node_key: Mapped[str] = mapped_column(String(120), nullable=False)
+    node_type: Mapped[str] = mapped_column(String(40), nullable=False)
+    label: Mapped[str] = mapped_column(String(300), nullable=False)
+    canonical_key: Mapped[str] = mapped_column(String(120), nullable=False)
+    status: Mapped[str] = mapped_column(String(40), nullable=False, default="active")
+    visibility: Mapped[str] = mapped_column(String(32), nullable=False, default="shared")  # shared | freelancer_private | customer_private
+    owner_user_id: Mapped[Optional[str]] = mapped_column(String(36), nullable=True)
+    source_ref: Mapped[Optional[str]] = mapped_column(String(120), nullable=True)
+    source_quote: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    confidence: Mapped[float] = mapped_column(Float, nullable=False, default=1.0)
+    metadata_json: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, onupdate=_utcnow, nullable=False)
+
+
+class GraphEdge(Base):
+    __tablename__ = "graph_edges"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    project_id: Mapped[str] = mapped_column(String(36), ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True)
+    from_node_id: Mapped[str] = mapped_column(String(36), ForeignKey("graph_nodes.id", ondelete="CASCADE"), nullable=False, index=True)
+    to_node_id: Mapped[str] = mapped_column(String(36), ForeignKey("graph_nodes.id", ondelete="CASCADE"), nullable=False, index=True)
+    relation_type: Mapped[str] = mapped_column(String(48), nullable=False)
+    weight: Mapped[float] = mapped_column(Float, nullable=False, default=1.0)
+    evidence_quote: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    visibility: Mapped[str] = mapped_column(String(32), nullable=False, default="shared")
+    metadata_json: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
+
+
+class CrossDocumentConflict(Base):
+    __tablename__ = "cross_document_conflicts"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    project_id: Mapped[str] = mapped_column(String(36), ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True)
+    title: Mapped[str] = mapped_column(String(240), nullable=False)
+    conflict_type: Mapped[str] = mapped_column(String(48), nullable=False, default="cross_source_contradiction")
+    severity: Mapped[str] = mapped_column(String(16), nullable=False, default="high")
+    statement_a: Mapped[str] = mapped_column(Text, nullable=False)
+    source_a_ref: Mapped[str] = mapped_column(String(120), nullable=False)
+    statement_b: Mapped[str] = mapped_column(Text, nullable=False)
+    source_b_ref: Mapped[str] = mapped_column(String(120), nullable=False)
+    nli_contradiction_score: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    status: Mapped[str] = mapped_column(String(32), nullable=False, default="open")  # open | resolved | dismissed
+    resolution_note: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    resolved_by_id: Mapped[Optional[str]] = mapped_column(String(36), nullable=True)
+    resolved_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
+
+
+class ScopeSimulation(Base):
+    __tablename__ = "scope_simulations"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    project_id: Mapped[str] = mapped_column(String(36), ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True)
+    created_by_id: Mapped[str] = mapped_column(String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    creator_role: Mapped[str] = mapped_column(String(32), nullable=False)
+    name: Mapped[str] = mapped_column(String(180), nullable=False)
+    scenario_type: Mapped[str] = mapped_column(String(48), nullable=False, default="custom_what_if")
+    baseline_brief_version_id: Mapped[Optional[str]] = mapped_column(String(36), ForeignKey("brief_versions.id", ondelete="SET NULL"), nullable=True)
+    baseline_fingerprint: Mapped[str] = mapped_column(String(64), nullable=False, default="")
+    team_size: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    daily_capacity_hours: Mapped[float] = mapped_column(Float, nullable=False, default=6.0)
+    freelancer_internal_rate_per_hour: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    customer_quoted_rate_per_hour: Mapped[float] = mapped_column(Float, nullable=False, default=50.0)
+    buffer_pct: Mapped[float] = mapped_column(Float, nullable=False, default=15.0)
+    baseline_duration_days: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    simulated_duration_days: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    baseline_cost: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    simulated_cost: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    critical_path_task_ids: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+    schedule_result_json: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    is_shared_with_customer: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    is_stale: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    stale_reason: Mapped[Optional[str]] = mapped_column(String(240), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, onupdate=_utcnow, nullable=False)
+
+
+class SimulationTaskOverride(Base):
+    __tablename__ = "simulation_task_overrides"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    simulation_id: Mapped[str] = mapped_column(String(36), ForeignKey("scope_simulations.id", ondelete="CASCADE"), nullable=False, index=True)
+    project_id: Mapped[str] = mapped_column(String(36), ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True)
+    task_id: Mapped[str] = mapped_column(String(36), ForeignKey("tasks.id", ondelete="CASCADE"), nullable=False, index=True)
+    override_hours: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    override_status: Mapped[str] = mapped_column(String(32), nullable=False, default="included")  # included | excluded | expedited
+    dependency_override_ids: Mapped[Optional[list]] = mapped_column(JSON, nullable=True)
+    note: Mapped[Optional[str]] = mapped_column(String(300), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
+
+
+class AcceptanceCriterion(Base):
+    __tablename__ = "acceptance_criteria"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    project_id: Mapped[str] = mapped_column(String(36), ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True)
+    approved_brief_version_id: Mapped[str] = mapped_column(String(36), ForeignKey("brief_versions.id", ondelete="CASCADE"), nullable=False, index=True)
+    brief_content_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    criterion_code: Mapped[str] = mapped_column(String(24), nullable=False)
+    title: Mapped[str] = mapped_column(String(240), nullable=False)
+    description: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    verification_mode: Mapped[str] = mapped_column(String(32), nullable=False, default="http_dom")
+    source_requirement_id: Mapped[Optional[str]] = mapped_column(String(36), nullable=True)
+    source_quote: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    is_exclusion_check: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    expected_selector_or_pattern: Mapped[Optional[str]] = mapped_column(String(300), nullable=True)
+    criterion_version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    status: Mapped[str] = mapped_column(String(32), nullable=False, default="pending")
+    last_verified_run_id: Mapped[Optional[str]] = mapped_column(String(36), nullable=True)
+    human_reviewed_by_id: Mapped[Optional[str]] = mapped_column(String(36), nullable=True)
+    human_reviewed_role: Mapped[Optional[str]] = mapped_column(String(32), nullable=True)
+    human_review_note: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    human_reviewed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, onupdate=_utcnow, nullable=False)
+
+
+class DeliveryEvidence(Base):
+    __tablename__ = "delivery_evidences"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    project_id: Mapped[str] = mapped_column(String(36), ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True)
+    criterion_id: Mapped[Optional[str]] = mapped_column(String(36), ForeignKey("acceptance_criteria.id", ondelete="SET NULL"), nullable=True)
+    submitted_by_id: Mapped[str] = mapped_column(String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    evidence_type: Mapped[str] = mapped_column(String(32), nullable=False, default="staging_url")
+    target_url: Mapped[Optional[str]] = mapped_column(String(1024), nullable=True)
+    filename: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    file_sha256: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    extracted_text: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
+
+
+class VerificationRun(Base):
+    __tablename__ = "verification_runs"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    project_id: Mapped[str] = mapped_column(String(36), ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True)
+    approved_brief_version_id: Mapped[str] = mapped_column(String(36), ForeignKey("brief_versions.id", ondelete="CASCADE"), nullable=False)
+    brief_content_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    triggered_by_id: Mapped[str] = mapped_column(String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    target_url: Mapped[Optional[str]] = mapped_column(String(1024), nullable=True)
+    worker_mode: Mapped[str] = mapped_column(String(40), nullable=False, default="http_pinned_dom")
+    overall_status: Mapped[str] = mapped_column(String(32), nullable=False, default="verification_unavailable")
+    passed_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    failed_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    unavailable_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    summary_json: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
+
+
+class VerificationResult(Base):
+    __tablename__ = "verification_results"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    run_id: Mapped[str] = mapped_column(String(36), ForeignKey("verification_runs.id", ondelete="CASCADE"), nullable=False, index=True)
+    project_id: Mapped[str] = mapped_column(String(36), ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True)
+    criterion_id: Mapped[str] = mapped_column(String(36), ForeignKey("acceptance_criteria.id", ondelete="CASCADE"), nullable=False, index=True)
+    criterion_version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    evidence_id: Mapped[Optional[str]] = mapped_column(String(36), ForeignKey("delivery_evidences.id", ondelete="SET NULL"), nullable=True)
+    evidence_sha256: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    check_type: Mapped[str] = mapped_column(String(40), nullable=False, default="http_dom")
+    status: Mapped[str] = mapped_column(String(32), nullable=False, default="verification_unavailable")
+    http_status: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    evidence_summary: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    dom_excerpt: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    screenshot_sha256: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    nli_label: Mapped[Optional[str]] = mapped_column(String(32), nullable=True)
+    nli_score: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    checks_json: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
+
+
+class AcceptanceWaiver(Base):
+    __tablename__ = "acceptance_waivers"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    project_id: Mapped[str] = mapped_column(String(36), ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True)
+    criterion_id: Mapped[str] = mapped_column(String(36), ForeignKey("acceptance_criteria.id", ondelete="CASCADE"), nullable=False, index=True)
+    criterion_version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    approved_brief_version_id: Mapped[str] = mapped_column(String(36), ForeignKey("brief_versions.id", ondelete="CASCADE"), nullable=False)
+    verification_run_id: Mapped[str] = mapped_column(String(36), ForeignKey("verification_runs.id", ondelete="CASCADE"), nullable=False)
+    evidence_sha256: Mapped[str] = mapped_column(String(64), nullable=False, default="")
+    reason: Mapped[str] = mapped_column(Text, nullable=False)
+    proposed_by_id: Mapped[str] = mapped_column(String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    proposed_by_role: Mapped[str] = mapped_column(String(32), nullable=False)
+    freelancer_approved: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    customer_approved: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    freelancer_approved_by_id: Mapped[Optional[str]] = mapped_column(String(36), nullable=True)
+    customer_approved_by_id: Mapped[Optional[str]] = mapped_column(String(36), nullable=True)
+    status: Mapped[str] = mapped_column(String(32), nullable=False, default="pending_counterpart")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, onupdate=_utcnow, nullable=False)
+
+
+class ProjectAcceptance(Base):
+    __tablename__ = "project_acceptances"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    project_id: Mapped[str] = mapped_column(String(36), ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True)
+    approved_brief_version_id: Mapped[str] = mapped_column(String(36), ForeignKey("brief_versions.id", ondelete="CASCADE"), nullable=False)
+    brief_content_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    verification_run_id: Mapped[str] = mapped_column(String(36), ForeignKey("verification_runs.id", ondelete="CASCADE"), nullable=False)
+    accepted_by_customer_id: Mapped[str] = mapped_column(String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    customer_decision: Mapped[str] = mapped_column(String(32), nullable=False, default="accepted")
+    decision_note: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    criteria_snapshot_json: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+    accepted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
+
+
+Index("ix_graph_nodes_proj_type", GraphNode.project_id, GraphNode.node_type)
+Index("ix_graph_nodes_proj_canon", GraphNode.project_id, GraphNode.canonical_key)
+Index("ix_cross_conflicts_proj_status", CrossDocumentConflict.project_id, CrossDocumentConflict.status)
+Index("ix_scope_sim_proj_stale", ScopeSimulation.project_id, ScopeSimulation.is_stale)
+Index("ix_doneproof_criteria_proj", AcceptanceCriterion.project_id, AcceptanceCriterion.approved_brief_version_id)

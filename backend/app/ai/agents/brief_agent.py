@@ -109,10 +109,15 @@ def generate_project_brief(
 
     design_confirmed = [r for r in confirmed if r.category == "design"]
     resp_confirmed = [r for r in confirmed if r.requirement_type == "responsibility"]
-    timeline_confirmed = [r for r in confirmed if r.category == "timeline"]
-    budget_confirmed = [r for r in confirmed if r.category == "budget"]
+    timeline_confirmed = [r for r in confirmed if r.category == "timeline" or r.requirement_type == "timeline"]
+    budget_confirmed = [r for r in confirmed if r.category == "budget" or r.requirement_type == "budget"]
     acceptance_confirmed = [
-        r for r in confirmed if "acceptance" in r.title.lower() or "sign-off" in r.description.lower()
+        r
+        for r in confirmed
+        if r.requirement_type == "acceptance"
+        or "acceptance" in r.title.lower()
+        or "sign-off" in r.description.lower()
+        or "sign off" in r.description.lower()
     ]
 
     design_str = _join_or_tbc(design_confirmed)

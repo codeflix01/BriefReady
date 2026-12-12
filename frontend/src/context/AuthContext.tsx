@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
-import { api, getStoredToken, setStoredToken } from '../services/api';
+import { api, setStoredToken } from '../services/api';
 import type { AuthResponse, User } from '../types/api';
 
 interface AuthContextValue {
@@ -17,15 +17,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
 
   const refreshUser = async () => {
-    const token = getStoredToken();
-    if (!token) {
-      setUser(null);
-      setLoading(false);
-      return;
-    }
     try {
       const me = await api.me();
-      setUser(me);
+      if (me && typeof me.id === 'string') {
+        setUser(me);
+      } else {
+        setUser(null);
+      }
     } catch {
       setStoredToken(null);
       setUser(null);

@@ -132,15 +132,26 @@ class DecisionStateTracker:
         self.decided_fact_sentences: list[str] = []
 
         for s in sentences:
-            st = s["text"].strip()
-            if not st:
+            raw_st = s["text"].strip()
+            if not raw_st:
                 continue
-            if UNDECIDED_PATTERNS.search(st):
-                self.undecided_sentences.append(st)
-            elif EXCLUSION_PATTERNS.search(st):
-                self.exclusion_clauses.append(st)
-            else:
-                self.decided_fact_sentences.append(st)
+            # Split mixed clauses (e.g. "Build catalog site, without online payments") so an exclusion tail never hides affirmative requirements
+            sub_clauses = [
+                c.strip(" ,;")
+                for c in re.split(
+                    r"(?:\s*;\s*|\s*,\s*(?=(?:but|however|except|excluding|without)\b)|\s+(?=(?:without|excluding|except\s+for)\b))",
+                    raw_st,
+                    flags=re.IGNORECASE,
+                )
+                if c and c.strip(" ,;")
+            ]
+            for st in sub_clauses:
+                if UNDECIDED_PATTERNS.search(st):
+                    self.undecided_sentences.append(st)
+                elif EXCLUSION_PATTERNS.search(st):
+                    self.exclusion_clauses.append(st)
+                else:
+                    self.decided_fact_sentences.append(st)
 
         # Also harvest confirmed negative constraints and clarification answers
         for r in requirements:
