@@ -4,13 +4,13 @@
 
 **Better requirements. Clearer expectations. Better projects.**
 
-## Live Public Deployment (Round 2)
+## Live Public Deployment (Round 3 Final Release)
 
 - **Public Website:** https://briefready-flax.vercel.app
 - **Public Backend API:** https://briefready-api-2hy9.onrender.com
 - **Health Endpoint:** https://briefready-api-2hy9.onrender.com/api/health
-- **AI Readiness Endpoint:** https://briefready-api-2hy9.onrender.com/api/ready
-- **Deployment & Verification Report:** [FINAL_PUBLIC_DEPLOYMENT_REPORT.md](FINAL_PUBLIC_DEPLOYMENT_REPORT.md)
+- **AI Readiness Endpoint:** https://briefready-flax.vercel.app/api/ready
+- **Deployment & Verification Reports:** [ROUND3_FINAL_EVALUATION_REPORT.md](ROUND3_FINAL_EVALUATION_REPORT.md) · [SECURITY_AUDIT_REPORT.md](SECURITY_AUDIT_REPORT.md)
 
 > **Live Production Stack:** Vercel (Hobby Free Tier) · Render Docker Free Tier (Singapore) · Neon PostgreSQL 18 (Singapore) · Live Groq LLM (`openai/gpt-oss-120b`, `used_fallback=false`) · Optimized Pretrained Neural NLI (`cross-encoder/nli-deberta-v3-xsmall` INT8 ONNX, `nli_is_neural=true`) · Hosted Neural Embeddings (`gemini/gemini-embedding-001`, 384d, `embedding_is_neural=true`). If the free Render backend has been idle for >15 minutes, the first request may take ~30–50 seconds to wake up.
 
@@ -99,7 +99,7 @@ BriefReady addresses this problem by separating confirmed requirements from ambi
 | Semantic Intelligence | BGE Embeddings, DeBERTa NLI |
 | Retrieval | Hybrid RAG, BM25, Reciprocal Rank Fusion |
 | Document Intelligence | RapidOCR, document extraction, Whisper-based transcription |
-| Database | SQLite, PostgreSQL, SQLAlchemy, Alembic |
+| Database | SQLite (local/tests), Neon PostgreSQL 18 (production), SQLAlchemy, Alembic (`i9d3f476a2b7`) |
 | Authentication | JWT, Argon2 |
 | Testing | Pytest, Vitest, Playwright |
 | Deployment | Docker, Vercel and Render configurations |
@@ -201,13 +201,15 @@ npm.cmd test
 npm.cmd run build
 ```
 
-Observed local verification results (isolated SQLite, `alembic` head `a8c4e190b3d2`):
+Observed local and production verification results (isolated SQLite & cloned V9 schema upgraded cleanly to `i9d3f476a2b7`, plus live production verification on `https://briefready-flax.vercel.app`):
 
-- **Backend Automated Suite:** `109 passed, 0 failed` (`72.38s`).
+- **Backend Automated Suite:** `109 passed, 0 failed` (`123.29s` after final `i9d3f476a2b7` schema isolation update).
 - **Frontend Automated Suite:** `9 passed, 0 failed` (`LandingReview.test.tsx` + `Round3Modules.test.tsx`) + clean `tsc --noEmit && vite build` (`sourcemap: false`).
+- **Dependency Security Audits:** `pip-audit -r backend/requirements.txt` (`0` known vulnerabilities) and `npm audit --omit=dev --audit-level=high` (`0` production vulnerabilities; 3 dev-only `vitest`/`tinypool` notices not shipped in `dist/`).
 - **BriefDNA GraphRAG Benchmark (40 queries):** `Recall@5 = 1.0`, `Precision@5 = 0.6396`, `F1@5 = 0.7802`, `0` cross-project or private-task leaks, `34.57 ms` average latency.
 - **Scope Simulator CPM Benchmark (50 cases):** `50/50 (100.0%)` across DAG schedules, cycle detection (`400`), and strict `Decimal` validation.
 - **DoneProof Verification Benchmark (20 cases):** `20/20 (100.0%)`, `0` fabricated passes (`verification_unavailable` reported honestly when remote Playwright browser verification is absent).
+- **Live Public Production Verification:** Verified same-origin Vercel `/api/*` cookie proxy (`/api/ready` -> `groq` `openai/gpt-oss-120b` `fallback_mode: false`, Gemini `384d` embeddings `embedding_is_neural: true`, DeBERTa INT8 ONNX `nli_is_neural: true`), standalone guest analysis (`POST /api/analyse`), Judge Demo Freelancer & Customer isolation (`403` customer create-project guard), `HttpOnly` cookie persistence across page reload, invitation passcode (`401` on invalid / `200` on valid `PASS1234`), BriefDNA (`16` nodes, `22` edges, `1` conflict, GraphRAG query), Scope Simulator (`POST /simulations` HTTP 201), DoneProof live verification & customer final acceptance (`4/5` honest NLI failure against `https://example.com`, customer criterion sign-off, mutual waiver controls).
 
 Evaluation reports ([ROUND3_FINAL_EVALUATION_REPORT.md](ROUND3_FINAL_EVALUATION_REPORT.md), [SECURITY_AUDIT_REPORT.md](SECURITY_AUDIT_REPORT.md)) and remote Playwright worker deployment config & guide ([REMOTE_PLAYWRIGHT_WORKER_DEPLOYMENT.md](REMOTE_PLAYWRIGHT_WORKER_DEPLOYMENT.md), [browser-worker/render.yaml](browser-worker/render.yaml)) are included in the repository.
 
@@ -222,9 +224,16 @@ Evaluation reports ([ROUND3_FINAL_EVALUATION_REPORT.md](ROUND3_FINAL_EVALUATION_
 
 ## Known Limitations
 
-- Interactive JavaScript UI verification (`verification_mode="playwright_url"`) requires deploying the optional isolated `browser-worker/` container and configuring `BROWSER_WORKER_URL`; without it, DoneProof marks interactive checks `verification_unavailable` after SSRF-pinned HTML markup checks rather than claiming browser click verification.
-- Offline sandbox dependency vulnerability audits (`npm audit`) require network access to `registry.npmjs.org` and remain unverified offline.
+- Interactive JavaScript UI verification (`verification_mode="playwright_url"`) requires deploying the optional isolated `browser-worker/` container and configuring `BROWSER_WORKER_URL`; on free-tier hosting without that paid/separate worker, DoneProof keeps `remote_browser_worker_configured: false` and marks remote Playwright browser checks `verification_unavailable` rather than claiming headless browser execution, while still executing SSRF-pinned HTTP DOM + Neural NLI checks.
+- SMTP OTP delivery is unconfigured on the free hosting tier (`email_otp_delivery.configured: false`), so customer invitations rely on tokenized URLs and optional shared passcodes (`passcode_hash` / `passcode_attempts`).
 - AI extraction quality depends on source clarity and configured hosted inference provider availability.
+
+## Product Roadmap
+
+1. **Isolated Headless Browser Worker (`browser-worker/`):** Deploy the pre-built Dockerfile/blueprint when dedicated worker hosting is provisioned to activate full interactive DOM click-flow & screenshot hashing in DoneProof (`playwright_url`).
+2. **PostgreSQL Non-Owner RLS Cutover:** Apply `backend/scripts/postgres_rls_setup.sql` on dedicated non-owner DB roles during enterprise database provisioning.
+3. **Production SMTP OTP Delivery:** Connect transactional email credentials (`SMTP_*`) for optional OTP second-factor invite verification alongside shared passcodes.
+4. **Milestone Invoice & GitHub PR Webhook Sync:** Connect verified DoneProof acceptance certificates and Scope Simulator scenarios to milestone payout schedules and PR deployment previews.
 
 ## Round 3 Completed Modules
 
