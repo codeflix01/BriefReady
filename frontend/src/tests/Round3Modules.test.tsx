@@ -1,9 +1,13 @@
 import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { BriefDNAPanel } from '../components/BriefDNAPanel';
 import { ScopeSimulatorPanel } from '../components/ScopeSimulatorPanel';
 import { DoneProofPanel } from '../components/DoneProofPanel';
+import { DashboardPage } from '../pages/DashboardPage';
+import { InviteAcceptPage } from '../pages/InviteAcceptPage';
+import { AuthProvider } from '../context/AuthContext';
 import { api, getStoredToken, setStoredToken } from '../services/api';
 
 vi.mock('../services/api', async () => {
@@ -148,5 +152,58 @@ describe('BriefReady V9 Auth Storage & Three Major Modules + Failure States', ()
 
     fireEvent.click(screen.getByRole('button', { name: /Record Human Decision/i }));
     await waitFor(() => expect(screen.getByText(/Acceptance blocked: verification run is stale/i)).toBeTruthy());
+  });
+
+  it('hides Create Project controls for customer accounts on DashboardPage', async () => {
+    vi.spyOn(api, 'me').mockResolvedValue({
+      id: 'cust1',
+      email: 'client@example.com',
+      full_name: 'Client User',
+      role: 'customer',
+      created_at: new Date().toISOString(),
+    });
+    vi.spyOn(api, 'overview').mockResolvedValue({
+      stats: { total_projects: 0, awaiting_clarification: 0, under_review: 0, approved_projects: 0, active_projects: 0, completed_projects: 0, pending_customer_responses: 0 },
+      projects: [],
+    });
+    vi.spyOn(api, 'notifications').mockResolvedValue([]);
+    vi.spyOn(api, 'categories').mockResolvedValue([]);
+
+    render(
+      <MemoryRouter initialEntries={['/dashboard']}>
+        <AuthProvider>
+          <DashboardPage />
+        </AuthProvider>
+      </MemoryRouter>
+    );
+    await waitFor(() => expect(screen.getByText(/Workspace Overview/i)).toBeTruthy());
+    expect(screen.queryByRole('button', { name: /New Project/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Create project/i })).toBeNull();
+  });
+
+  it('renders Invitation Passcode field on InviteAcceptPage when passcode_required is true', async () => {
+    vi.spyOn(api, 'inspectInvitation').mockResolvedValue({
+      valid: true,
+      project_id: 'p1',
+      project_title: 'Cafe Portal',
+      project_category: 'website_development',
+      freelancer_name: 'Alex',
+      recipient_email_required: false,
+      expires_at: new Date(Date.now() + 86400000).toISOString(),
+      passcode_required: true,
+      email_otp_enabled: false,
+      email_otp_required: false,
+    });
+
+    render(
+      <MemoryRouter initialEntries={['/invite/tok123']}>
+        <AuthProvider>
+          <Routes>
+            <Route path="/invite/:token" element={<InviteAcceptPage />} />
+          </Routes>
+        </AuthProvider>
+      </MemoryRouter>
+    );
+    expect(await screen.findByLabelText(/Invitation Passcode/i)).toBeTruthy();
   });
 });

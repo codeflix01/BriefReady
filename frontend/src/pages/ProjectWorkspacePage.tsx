@@ -103,6 +103,7 @@ export function ProjectWorkspacePage() {
   // Sub-forms
   const [inviteEmail, setInviteEmail] = useState('');
   const [inviteName, setInviteName] = useState('');
+  const [invitePasscode, setInvitePasscode] = useState('');
   const [latestInviteUrl, setLatestInviteUrl] = useState<string | null>(null);
   const [copiedInvite, setCopiedInvite] = useState(false);
 
@@ -237,14 +238,26 @@ export function ProjectWorkspacePage() {
     }
   };
 
-  const handleAnswerQuestion = async (qId: string) => {
+  const handleAnswerQuestion = async (
+    qId: string,
+    answerTextOverride?: string,
+    answerTypeOverride: 'custom' | 'not_sure' | 'decide_later' = 'custom'
+  ) => {
     if (!id) return;
-    const text = (qAnswers[qId] || '').trim();
+    const text = (answerTextOverride ?? qAnswers[qId] ?? '').trim();
     if (!text) return;
     setQuestionStatusMap((prev) => ({ ...prev, [qId]: { state: 'saving', text: 'Saving answer...' } }));
     try {
-      await api.answerQuestion(qId, { answer_type: 'custom', answer_text: text, rerun_analysis: false });
+      await api.answerQuestion(qId, { answer_type: answerTypeOverride, answer_text: text, rerun_analysis: false });
       setQAnswers((prev) => ({ ...prev, [qId]: '' }));
+      if (answerTypeOverride === 'not_sure' || answerTypeOverride === 'decide_later') {
+        await loadAll();
+        setQuestionStatusMap((prev) => ({
+          ...prev,
+          [qId]: { state: 'saved', text: 'Answer saved · Marked undecided (not treated as confirmed)' },
+        }));
+        return;
+      }
       setQuestionStatusMap((prev) => ({ ...prev, [qId]: { state: 'reanalysing', text: 'Answer saved · Updating project analysis...' } }));
       try {
         await api.analyseProject(id);
@@ -432,6 +445,7 @@ export function ProjectWorkspacePage() {
       const inv = await api.createInvitation(id, {
         recipient_email: inviteEmail || undefined,
         recipient_name: inviteName || undefined,
+        passcode: invitePasscode.trim() || undefined,
       });
       const currentOrigin = typeof window !== 'undefined' ? window.location.origin.replace(/\/+$/, '') : '';
       let resolvedUrl = inv.token && currentOrigin ? `${currentOrigin}/invite/${inv.token}` : inv.invite_url || '';
@@ -444,12 +458,14 @@ export function ProjectWorkspacePage() {
         resolvedUrl = resolvedUrl.replace(/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?/i, currentOrigin);
       }
       setLatestInviteUrl(resolvedUrl);
+      setInvitePasscode('');
       // Immediately reflect the new active invitation (including Revoke button) before async reload completes
       setInvitations((prev) => [
         {
           id: inv.id,
           recipient_email: inv.recipient_email ?? inviteEmail ?? null,
           recipient_name: inv.recipient_name ?? inviteName ?? null,
+          passcode_protected: inv.passcode_protected,
           status: inv.status || 'active',
           expires_at: inv.expires_at,
           created_at: inv.created_at || new Date().toISOString(),
@@ -1350,11 +1366,33 @@ export function ProjectWorkspacePage() {
                         )}
                         {q.suggested_options && q.suggested_options.length > 0 && (
                           <div className="flex flex-wrap gap-1.5">
-                            {q.suggested_options.map((opt) => (
-                              <span key={opt} className="px-2.5 py-0.5 rounded-full bg-[#EEF2FF] border border-[#4565EF]/30 text-[11px] font-semibold text-[#1E3A8A]">
-                                {opt}
-                              </span>
-                            ))}
+                            {q.suggested_options.map((opt) => {
+                              const isNotSure = /^not sure/i.test(opt.trim());
+                              const isDecideLater = /^decide later/i.test(opt.trim());
+                              const aType: 'custom' | 'not_sure' | 'decide_later' = isNotSure
+                                ? 'not_sure'
+                                : isDecideLater
+                                ? 'decide_later'
+                                : 'custom';
+                              const alreadyPicked = q.answers?.some((a) => a.answer_text === opt);
+                              return (
+                                <button
+                                  key={opt}
+                                  type="button"
+                                  disabled={isSaving}
+                                  aria-pressed={Boolean(alreadyPicked)}
+                                  onClick={() => handleAnswerQuestion(q.id, opt, aType)}
+                                  className={`px-3 py-1 rounded-full border text-[11px] font-semibold transition-colors cursor-pointer disabled:opacity-50 ${
+                                    alreadyPicked
+                                      ? 'bg-[#4565EF] border-[#4565EF] text-white'
+                                      : 'bg-[#EEF2FF] hover:bg-[#4565EF] hover:text-white border-[#4565EF]/40 text-[#1E3A8A]'
+                                  }`}
+                                >
+                                  {alreadyPicked ? '✓ ' : ''}
+                                  {opt}
+                                </button>
+                              );
+                            })}
                           </div>
                         )}
 
@@ -1966,6 +2004,20 @@ export function ProjectWorkspacePage() {
                         className="w-full rounded-xl border border-[#E3E1DC] bg-[#F8F7F2] px-3.5 py-2 text-sm"
                       />
                     </div>
+                    <div>
+                      <label htmlFor="invite-passcode-input" className="block text-xs font-bold text-[#404040] mb-1">
+                        Shared Invitation Passcode (optional, min 4 chars)
+                      </label>
+                      <input
+                        id="invite-passcode-input"
+                        type="password"
+                        minLength={4}
+                        value={invitePasscode}
+                        onChange={(e) => setInvitePasscode(e.target.value)}
+                        placeholder="Optional access code shared separately"
+                        className="w-full rounded-xl border border-[#E3E1DC] bg-[#F8F7F2] px-3.5 py-2 text-sm"
+                      />
+                    </div>
                     <button
                       type="submit"
                       disabled={busyAction === 'create-invite'}
@@ -2029,7 +2081,14 @@ export function ProjectWorkspacePage() {
                       {invitations.map((inv) => (
                         <div key={inv.id} className="p-3.5 rounded-2xl border border-[#E3E1DC] bg-[#F8F7F2] flex items-center justify-between gap-2 text-xs">
                           <div>
-                            <div className="font-bold text-[#171717]">{inv.recipient_email || inv.recipient_name || 'Open project invite'}</div>
+                            <div className="font-bold text-[#171717]">
+                              {inv.recipient_email || inv.recipient_name || 'Open project invite'}
+                              {inv.passcode_protected && (
+                                <span className="ml-2 px-2 py-0.5 rounded-full bg-[#EEF2FF] text-[#1E3A8A] text-[10px] font-bold">
+                                  Passcode protected
+                                </span>
+                              )}
+                            </div>
                             <div className="text-[#646464]">Status: {inv.status}</div>
                           </div>
                           {(inv.status === 'active' || inv.status === 'pending') && (

@@ -249,7 +249,7 @@ export const api = {
 
   // Invitations
   listInvitations: (projectId: string) => request<InvitationItem[]>(`/api/projects/${projectId}/invitations`),
-  createInvitation: (projectId: string, payload: { recipient_email?: string; recipient_name?: string; expiry_hours?: number }) =>
+  createInvitation: (projectId: string, payload: { recipient_email?: string; recipient_name?: string; expiry_hours?: number; passcode?: string }) =>
     request<InvitationItem>(`/api/projects/${projectId}/invitations`, { method: 'POST', body: JSON.stringify(payload) }),
   revokeInvitation: (invitationId: string) =>
     request<{ ok: boolean }>(`/api/invitations/${invitationId}`, { method: 'DELETE' }),
@@ -264,6 +264,7 @@ export const api = {
       recipient_email_hint?: string | null;
       recipient_name?: string | null;
       expires_at: string;
+      passcode_required?: boolean;
       email_otp_enabled?: boolean;
       email_otp_required?: boolean;
     }>(`/api/invitations/${token}`),
@@ -272,8 +273,8 @@ export const api = {
       `/api/invitations/${token}/request-otp`,
       { method: 'POST', body: JSON.stringify({ email }) }
     ),
-  acceptInvitation: (token: string, payload: { email: string; full_name: string; password?: string; otp_code?: string }) =>
-    request<{ project_id: string; email_ownership_verified?: boolean; verification_note?: string; auth: AuthResponse }>(
+  acceptInvitation: (token: string, payload: { email: string; full_name: string; password?: string; otp_code?: string; passcode?: string }) =>
+    request<{ project_id: string; email_ownership_verified?: boolean; passcode_verified?: boolean; verification_note?: string; auth: AuthResponse }>(
       `/api/invitations/${token}/accept`,
       {
         method: 'POST',

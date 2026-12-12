@@ -9,6 +9,7 @@ Enforces non-negotiable rules:
 
 from __future__ import annotations
 
+import re
 from typing import Optional
 
 from app.schemas.contracts import (
@@ -21,10 +22,29 @@ from app.schemas.contracts import (
 )
 
 
+_EXTRACTOR_PREFIX_RE = re.compile(
+    r"^(?:Target timeline|Stated budget|Responsibility|Acceptance criterion|Revisions included)\s*:\s*",
+    re.IGNORECASE,
+)
+
+
+def _format_req_value(r: RequirementOut) -> str:
+    clean_title = _EXTRACTOR_PREFIX_RE.sub("", r.title).strip().rstrip(",.;:")
+    quote = (r.source_quote or "").strip().rstrip(",.;:")
+    if not quote or quote.lower() in clean_title.lower():
+        return clean_title
+    return f'{clean_title} (Source: "{quote}")'
+
+
 def _join_or_tbc(items: list[RequirementOut]) -> str:
     if not items:
         return "To be confirmed"
-    return "; ".join(f"{r.title} (\"{r.source_quote}\")" if r.source_quote else r.title for r in items)
+    seen: list[str] = []
+    for r in items:
+        formatted = _format_req_value(r)
+        if formatted and formatted not in seen:
+            seen.append(formatted)
+    return "; ".join(seen)
 
 
 def generate_project_brief(
@@ -51,13 +71,14 @@ def generate_project_brief(
     if obj_items:
         project_objective = "; ".join(r.description for r in obj_items)
     elif confirmed:
-        project_objective = f"Deliver the customer-confirmed scope: {', '.join(r.title for r in confirmed[:3])}."
+        obj_titles = [_EXTRACTOR_PREFIX_RE.sub("", r.title).strip() for r in confirmed[:3]]
+        project_objective = f"Deliver the customer-confirmed scope: {', '.join(obj_titles)}."
     else:
         project_objective = "To be confirmed"
 
     confirmed_scope = [
         BriefSectionItem(
-            text=f"{r.title}: {r.description}",
+            text=f"{_EXTRACTOR_PREFIX_RE.sub('', r.title).strip()}: {r.description}",
             provenance=r.provenance if r.provenance in {"customer_stated", "ai_suggestion", "freelancer_decision", "pending_approval"} else "customer_stated",  # type: ignore[arg-type]
             source_quote=r.source_quote,
         )
@@ -88,7 +109,7 @@ def generate_project_brief(
     # CONFIRMED-ONLY deliverables checklist (strictly excludes unclear, missing, AI assumptions, AND unresolved contradictions!)
     deliverables_checklist = [
         BriefSectionItem(
-            text=r.title,
+            text=_EXTRACTOR_PREFIX_RE.sub("", r.title).strip(),
             provenance="customer_stated",
             source_quote=r.source_quote,
         )
@@ -99,7 +120,7 @@ def generate_project_brief(
 
     constraints = [
         BriefSectionItem(
-            text=f"{r.title}: {r.description}",
+            text=f"{_EXTRACTOR_PREFIX_RE.sub('', r.title).strip()}: {r.description}",
             provenance="customer_stated",
             source_quote=r.source_quote,
         )
@@ -183,49 +204,49 @@ def render_brief_markdown(brief: GeneratedBriefOut) -> str:
     lines: list[str] = [
         f"# {brief.project_title}",
         "",
-        "## Project Objective",
+        "> **Scope Status:** Evidence-backed draft · Confirmed commitments only; unverified items remain marked *To be confirmed*.",
+        "",
+        "## 1. Project Objective",
         brief.project_objective,
         "",
-        "## Confirmed Deliverables Checklist (Evidence-Backed Only)",
+        "## 2. Confirmed Deliverables Checklist (Evidence-Backed Only)",
     ]
     if brief.deliverables_checklist:
         for d in brief.deliverables_checklist:
-            q_ref = f' *(Source: "{d.source_quote}")*' if d.source_quote else ""
+            q_ref = f' — *(Source: "{d.source_quote}")*' if d.source_quote else ""
             lines.append(f"- [ ] {d.text}{q_ref}")
     else:
         lines.append("- To be confirmed (no concrete deliverables verified yet)")
 
-    lines += ["", "## Confirmed Functional Requirements"]
+    lines += ["", "## 3. Confirmed Functional Requirements"]
     if brief.confirmed_functional_requirements:
         for item in brief.confirmed_functional_requirements:
             lines.append(f"- {item.text}")
     else:
         lines.append("- To be confirmed")
 
-    lines += ["", "## Confirmed Non-Functional Requirements"]
     if brief.confirmed_non_functional_requirements:
+        lines += ["", "## 4. Confirmed Non-Functional Requirements"]
         for item in brief.confirmed_non_functional_requirements:
             lines.append(f"- {item.text}")
-    else:
-        lines.append("- To be confirmed")
 
-    lines += ["", "## Constraints & Explicit Exclusions"]
+    lines += ["", "## 5. Constraints & Explicit Exclusions"]
     if brief.constraints:
         for item in brief.constraints:
             lines.append(f"- {item.text}")
     else:
-        lines.append("- To be confirmed")
+        lines.append("- None explicitly stated yet")
 
     lines += [
         "",
-        "## Key Project Parameters",
-        f"- **Design Preferences:** {brief.design_preferences}",
-        f"- **Responsibilities:** {brief.responsibilities}",
+        "## 6. Key Project Parameters",
         f"- **Deadline:** {brief.deadline}",
         f"- **Budget:** {brief.budget}",
+        f"- **Design Preferences:** {brief.design_preferences}",
+        f"- **Responsibilities:** {brief.responsibilities}",
         f"- **Acceptance Criteria:** {brief.acceptance_criteria}",
         "",
-        "## Open Decisions (To Be Confirmed)",
+        "## 7. Open Decisions (To Be Confirmed)",
     ]
     if brief.open_decisions:
         for od in brief.open_decisions:
@@ -238,7 +259,7 @@ def render_brief_markdown(brief: GeneratedBriefOut) -> str:
         for dep in brief.dependencies:
             lines.append(f"- {dep}")
 
-    lines += ["", "## Prioritised Clarification Questions"]
+    lines += ["", "## 8. Prioritised Clarification Questions"]
     if brief.clarification_questions:
         for idx, q in enumerate(brief.clarification_questions, start=1):
             lines.append(f"{idx}. {q}")

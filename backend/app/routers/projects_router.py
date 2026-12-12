@@ -157,6 +157,11 @@ async def create_project(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    if current_user.role == "customer":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Customers cannot create freelancer projects. Open an invited project instead.",
+        )
     project = Project(
         owner_id=current_user.id,
         title=payload.title.strip(),

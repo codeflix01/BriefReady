@@ -314,6 +314,7 @@ class InvitationCreateRequest(BaseModel):
     recipient_email: Optional[EmailStr] = None
     recipient_name: Optional[str] = Field(default=None, max_length=180)
     expiry_hours: Optional[int] = Field(default=None, ge=1, le=720)
+    passcode: Optional[str] = Field(default=None, min_length=4, max_length=64)
 
 
 class InvitationAcceptRequest(BaseModel):
@@ -321,6 +322,7 @@ class InvitationAcceptRequest(BaseModel):
     full_name: str = Field(min_length=2, max_length=180)
     password: Optional[str] = Field(default=None, min_length=8, max_length=128)
     otp_code: Optional[str] = Field(default=None, min_length=6, max_length=8)
+    passcode: Optional[str] = Field(default=None, min_length=4, max_length=64)
 
 
 class InvitationOTPRequest(BaseModel):

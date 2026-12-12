@@ -12,6 +12,7 @@ import os
 import re
 import secrets
 import smtplib
+import uuid
 from email.message import EmailMessage
 from urllib.parse import urlparse
 
@@ -137,6 +138,7 @@ def list_invitations(
                 "token_prefix": inv.token_prefix,
                 "recipient_email": inv.recipient_email,
                 "recipient_name": inv.recipient_name,
+                "passcode_protected": bool(inv.passcode_hash),
                 "status": inv_status,
                 "expires_at": inv.expires_at.isoformat(),
                 "revoked_at": inv.revoked_at.isoformat() if inv.revoked_at else None,
@@ -160,14 +162,19 @@ def create_invitation(
     raw_token, token_hash = generate_secure_token(32)
     hours = payload.expiry_hours or settings.invitation_expiry_hours
     expires_at = datetime.now(timezone.utc) + timedelta(hours=hours)
+    inv_id = str(uuid.uuid4())
+    raw_passcode = (payload.passcode or "").strip()
+    passcode_hash = hash_token(f"invite_pass:{inv_id}:{raw_passcode}") if raw_passcode else None
 
     inv = Invitation(
+        id=inv_id,
         project_id=project.id,
         created_by_id=current_user.id,
         token_hash=token_hash,
         token_prefix=raw_token[:8],
         recipient_email=(payload.recipient_email.lower().strip() if payload.recipient_email else (project.customer_email.lower().strip() if project.customer_email else None)),
         recipient_name=(payload.recipient_name.strip() if payload.recipient_name else (project.customer_name or None)),
+        passcode_hash=passcode_hash,
         expires_at=expires_at,
     )
     db.add(inv)
@@ -178,7 +185,11 @@ def create_invitation(
         inv.id,
         project_id=project.id,
         user_id=current_user.id,
-        details={"recipient_email": inv.recipient_email, "expires_at": expires_at.isoformat()},
+        details={
+            "recipient_email": inv.recipient_email,
+            "expires_at": expires_at.isoformat(),
+            "passcode_protected": bool(passcode_hash),
+        },
     )
     db.commit()
     db.refresh(inv)
@@ -193,6 +204,7 @@ def create_invitation(
         "invite_url": invite_url,
         "recipient_email": inv.recipient_email,
         "recipient_name": inv.recipient_name,
+        "passcode_protected": bool(inv.passcode_hash),
         "expires_at": inv.expires_at.isoformat(),
         "status": "active",
     }
@@ -246,6 +258,7 @@ def inspect_invitation(raw_token: str, db: Session = Depends(get_db)):
         ),
         "recipient_name": inv.recipient_name,
         "expires_at": inv.expires_at.isoformat(),
+        "passcode_required": bool(inv.passcode_hash),
         "email_otp_enabled": smtp_ready,
         "email_otp_required": _is_email_otp_required(settings),
     }
@@ -357,6 +370,27 @@ def accept_invitation(
             detail="This invitation is bound to a different recipient email address.",
         )
 
+    # Verify optional shared invitation passcode when configured by the freelancer
+    passcode_verified = False
+    if inv.passcode_hash:
+        if inv.passcode_attempts >= 5:
+            raise HTTPException(
+                status_code=429,
+                detail="Too many invalid invitation passcode attempts. Ask the freelancer for a new invitation.",
+            )
+        submitted_passcode = (payload.passcode or "").strip()
+        if not submitted_passcode:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invitation passcode is required to accept this project invitation.",
+            )
+        expected_pass_hash = hash_token(f"invite_pass:{inv.id}:{submitted_passcode}")
+        if not secrets.compare_digest(inv.passcode_hash, expected_pass_hash):
+            inv.passcode_attempts += 1
+            db.commit()
+            raise HTTPException(status_code=401, detail="Invalid invitation passcode.")
+        passcode_verified = True
+
     # Verify Email OTP if submitted (enforces max 5 attempts + 10-minute expiry)
     # V5 Security (Section 15): In production with SMTP configured (or REQUIRE_EMAIL_OTP=true), NEVER allow silent OTP bypass!
     require_otp = _is_email_otp_required(get_settings())
@@ -467,6 +501,7 @@ def accept_invitation(
     return {
         "project_id": inv.project_id,
         "email_ownership_verified": email_ownership_verified,
+        "passcode_verified": passcode_verified,
         "verification_note": (
             "Email ownership verified via one-time code."
             if email_ownership_verified
