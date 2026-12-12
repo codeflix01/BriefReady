@@ -1,35 +1,25 @@
-# BriefReady V9 — Remote Interactive Playwright Worker Deployment Guide
+# DoneProof Isolated Remote Playwright Browser Worker Deployment Guide
 
-> **Truthfulness Note:** Cloudflare `/snapshot` renders a remote headless desktop DOM + screenshot only; it is **NOT** equivalent to full interactive multi-viewport Playwright execution (`form checkValidity()`, mobile `390x844` / tablet `768x1024` `scrollWidth` overflow, internal link checks, pre-connection `--host-resolver-rules` + `server_addr()` verification). Deploy `browser-worker/` on any `>= 1 GB RAM` Docker host below for full Gate F DoneProof interactive verification.
+Interactive Playwright verification (`verification_mode="playwright_url"`) is packaged in `browser-worker/` as an isolated stateless HTTP microservice so the main Render API server remains strictly within its 512 MB memory ceiling.
 
-## 1. Option A — Deploy Isolated Playwright Worker (`>= 1 GB` Container Host: Cloud Run / Fly.io / Railway / VPS)
+## Security Architecture
 
-```bash
+- **`browser-worker/app.py`:** Launches headless Chromium per request with `service_workers="block"`, validates pre-navigation URLs, and intercepts every subresource request via `page.route("**/*", ...)` to block loopback, private LAN, link-local, and cloud metadata endpoints.
+- **Mutual Shared Secret (`X-Worker-Secret`):** Rejects unauthenticated requests when `BROWSER_WORKER_SECRET` is configured.
+- **Honest Fallback:** When `BROWSER_WORKER_URL` is unset on the main FastAPI backend, interactive UI checks strictly report `verification_unavailable` rather than claiming Playwright verification passed.
+
+## Container Build & Run (Example)
+
+```powershell
 cd browser-worker
-docker build -t briefready-browser-worker:9.0.0 .
+docker build -t briefready-browser-worker .
+docker run -p 8080:8080 -e BROWSER_WORKER_SECRET="replace-with-32byte-random-secret" briefready-browser-worker
 ```
 
-Generate a strong shared secret:
-```bash
-python -c "import secrets; print(secrets.token_urlsafe(36))"
+## Main Backend Environment Configuration
+
+```env
+BROWSER_WORKER_URL=https://your-worker-service-url.example
+BROWSER_WORKER_SECRET=replace-with-same-32byte-random-secret
+BROWSER_WORKER_TIMEOUT_SECONDS=45
 ```
-
-Configure the container environment variables:
-- `APP_ENV=production`
-- `DONEPROOF_BROWSER_WORKER_TOKEN=<your-strong-shared-secret>`
-- `DONEPROOF_WORKER_MAX_CONCURRENCY=2`
-- `PORT=8080`
-
-Connect it to the existing `briefready-api` service on Render (no code changes needed):
-- `DONEPROOF_BROWSER_WORKER_URL=https://<your-worker-domain>`
-- `DONEPROOF_BROWSER_WORKER_TOKEN=<same-strong-shared-secret>`
-
-Verify runtime activation:
-- `GET https://briefready-api-2hy9.onrender.com/api/ready` reports:
-  `"engine": "remote_playwright_worker"`, `"chromium_available": true`.
-
-## 2. Security Controls Built Into `browser-worker/app.py` (`v9.0.0`)
-1. Constant-time `X-Worker-Token` authentication (`401` on invalid/missing token).
-2. Pre-connection SSRF & DNS-rebinding prevention: resolves hostname once, blocks private/loopback/link-local/metadata/octal/hex/decimal/IPv6-mapped IPv4 ranges, and locks Chromium DNS resolution via `--host-resolver-rules=MAP <host> <pinned_public_ip>`.
-3. Subresource/redirect interception (`page.route('**/*', _guard_route)`) + post-connect `response.server_addr()` validation.
-4. `BoundedSemaphore(2)` concurrency guard, `accept_downloads=False`, and allowlisted structural assertions only.

@@ -132,19 +132,26 @@ class DecisionStateTracker:
         self.decided_fact_sentences: list[str] = []
 
         for s in sentences:
-            st = s["text"].strip()
-            if not st:
+            raw_st = s["text"].strip()
+            if not raw_st:
                 continue
-            excl_m = EXCLUSION_PATTERNS.search(st)
-            if UNDECIDED_PATTERNS.search(st):
-                self.undecided_sentences.append(st)
-            elif excl_m:
-                # Extract only the excluded sub-clause (`without user login`) rather than the
-                # preceding positive project subject (`Build a modern booking site`)!
-                tail = st[excl_m.start() :].split(";")[0].split(".")[0].strip()
-                self.exclusion_clauses.append(tail[:95] if tail else st)
-            else:
-                self.decided_fact_sentences.append(st)
+            # Split mixed clauses (e.g. "Build catalog site, without online payments") so an exclusion tail never hides affirmative requirements
+            sub_clauses = [
+                c.strip(" ,;")
+                for c in re.split(
+                    r"(?:\s*;\s*|\s*,\s*(?=(?:but|however|except|excluding|without)\b)|\s+(?=(?:without|excluding|except\s+for)\b))",
+                    raw_st,
+                    flags=re.IGNORECASE,
+                )
+                if c and c.strip(" ,;")
+            ]
+            for st in sub_clauses:
+                if UNDECIDED_PATTERNS.search(st):
+                    self.undecided_sentences.append(st)
+                elif EXCLUSION_PATTERNS.search(st):
+                    self.exclusion_clauses.append(st)
+                else:
+                    self.decided_fact_sentences.append(st)
 
         # Also harvest confirmed negative constraints and clarification answers
         for r in requirements:
@@ -204,8 +211,8 @@ class DecisionStateTracker:
             e_low = excl_clause.lower()
             e_toks = _content_tokens(excl_clause)
             for excl_triggers, suppress_terms in EXCLUSION_CONCEPT_MAP:
-                excl_hit = any(re.search(r"\b" + re.escape(t) + r"\b", e_low) for t in excl_triggers)
-                q_hit = any(re.search(r"\b" + re.escape(t) + r"\b", q_low) for t in suppress_terms)
+                excl_hit = any(t in e_low for t in excl_triggers)
+                q_hit = any(t in q_low for t in suppress_terms)
                 if excl_hit and q_hit:
                     # Make sure the question isn't explicitly asking to confirm a contradiction
                     if "conflict" not in q_low and "contradict" not in q_low:

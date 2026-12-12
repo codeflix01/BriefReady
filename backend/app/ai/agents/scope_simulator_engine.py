@@ -1,32 +1,19 @@
-"""Scope Simulator — Deterministic DAG/CPM Schedule & Decimal Cost Engine + Change Understanding Agent.
-
-Strict engineering guarantees:
-- NEVER uses an LLM as a calculator; all effort, cost (`Decimal`), topological sort, cycle detection,
-  critical path (ES/EF/LS/LF/slack), and calendar-day calculations are 100% deterministic and reproducible.
-- NEVER mutates approved briefs, existing tasks, milestones, or project budgets during simulation.
-- NEVER fabricates hourly rates, budgets, or task effort hours when estimates are missing — explicitly
-  flags missing estimates and allows user-editable scenario overrides.
-"""
+"""Scope Simulator: Deterministic What-If CPM Scheduling & Strict Decimal Financial Engine."""
 
 from __future__ import annotations
 
 import hashlib
-import json
-import math
 import re
 from collections import deque
-from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from typing import Any, Optional
 
+from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
-from app.ai.providers.llm_provider import llm_provider
 from app.models.entities import (
     BriefVersion,
-    Milestone,
     Project,
-    Requirement,
     ScopeSimulation,
     SimulationTaskOverride,
     Task,
@@ -34,750 +21,299 @@ from app.models.entities import (
 )
 
 TWO_DP = Decimal("0.01")
-_STRICT_NUMBER_RE = re.compile(r"^[+-]?(?:\d+(?:,\d{3})+|\d+)(?:\.\d+)?$")
+_STRICT_DECIMAL_RE = re.compile(r"^[+-]?\d+(?:\.\d+)?$")
 
 
 def parse_decimal_strict(
-    val: Any,
+    raw: Any,
+    field_name: str = "value",
     *,
-    allow_negative: bool = False,
-    field_name: str = "numeric value",
-) -> Optional[Decimal]:
-    """Strictly validate decimal numeric inputs (optional single leading currency symbol and proper thousands commas).
-
-    Explicitly REJECTS:
-    - Scientific notation (`1e5`, `2E-3`)
-    - `NaN`, `Infinity`, `-Inf`
-    - Embedded junk/letters (`12abc34`, `100usd50`)
-    - Multiple decimal points (`1.2.3`) or ambiguous/European decimal commas (`1,23`, `1,2345`)
-    - Trailing/duplicate signs (`10-`, `--5`)
-    - Negative values when `allow_negative=False`
-    """
-    if val is None:
-        return None
-    raw = str(val).strip()
-    if raw == "":
-        return None
-    if re.search(r"[a-zA-Z]", raw):
-        raise ValueError(f"Invalid {field_name} '{raw}': letters, scientific notation, NaN, and Infinity are not permitted.")
-    # Allow at most one single leading currency symbol ($, €, £, ₹)
-    if raw[0] in "$€£₹":
-        raw = raw[1:].strip()
-    if not raw or not _STRICT_NUMBER_RE.match(raw):
-        raise ValueError(f"Invalid {field_name} '{val}': enter a valid decimal number (e.g., 1200 or 1200.50).")
-    cleaned = raw.replace(",", "")
-    try:
-        dec = Decimal(cleaned)
-    except (InvalidOperation, ValueError) as exc:
-        raise ValueError(f"Invalid {field_name} '{val}'.") from exc
-    if not dec.is_finite():
-        raise ValueError(f"Invalid {field_name} '{val}': value must be finite.")
-    if not allow_negative and dec < Decimal("0"):
-        raise ValueError(f"Invalid {field_name} '{val}': negative values are not permitted.")
-    return dec
-
-
-def parse_decimal_safe(val: Any) -> Optional[Decimal]:
-    """Compatibility wrapper using strict validated Decimal parsing (returns None ONLY for empty/None)."""
-    return parse_decimal_strict(val, allow_negative=True, field_name="decimal value")
-
-
-def parse_effort_hours_from_label(label: Optional[str], hours_per_day: Decimal = Decimal("6.0")) -> Optional[Decimal]:
-    """Parse explicit numeric effort text like '8 hours', '4.5h', '2 days' without inventing numbers."""
-    if not label:
-        return None
-    s = label.strip().lower()
-    m_hr = re.search(r"(\d+(?:\.\d+)?)\s*(?:hours?|hrs?|h\b)", s)
-    if m_hr:
-        return Decimal(m_hr.group(1))
-    m_day = re.search(r"(\d+(?:\.\d+)?)\s*(?:days?|d\b)", s)
-    if m_day:
-        return (Decimal(m_day.group(1)) * hours_per_day).quantize(TWO_DP, rounding=ROUND_HALF_UP)
-    m_wk = re.search(r"(\d+(?:\.\d+)?)\s*(?:weeks?|wks?)", s)
-    if m_wk:
-        return (Decimal(m_wk.group(1)) * Decimal("5") * hours_per_day).quantize(TWO_DP, rounding=ROUND_HALF_UP)
-    return None
-
-
-@dataclass
-class SimTaskNode:
-    task_key: str
-    title: str
-    effort_hours: Optional[Decimal] = None
-    duration_days: Optional[Decimal] = None
-    extra_cost: Decimal = Decimal("0.00")
-    depends_on: list[str] = field(default_factory=list)
-    milestone_id: Optional[str] = None
-    requirement_id: Optional[str] = None
-    status: str = "not_started"
-    change_tag: str = "baseline"  # baseline | added | modified | removed
-
-
-def compute_cpm_schedule(
-    tasks: list[SimTaskNode],
-    hourly_rate: Optional[Decimal] = None,
-    baseline_budget: Optional[Decimal] = None,
-    hours_per_day: Decimal = Decimal("6.0"),
-    working_days_per_week: int = 5,
-) -> dict[str, Any]:
-    """Deterministic DAG validation, Kahn topological sort, CPM (ES/EF/LS/LF/slack), and Decimal costing."""
-    if hours_per_day <= Decimal("0"):
-        hours_per_day = Decimal("6.0")
-    working_days_per_week = max(1, min(7, int(working_days_per_week or 5)))
-
-    active = [t for t in tasks if t.change_tag != "removed"]
-    by_key: dict[str, SimTaskNode] = {t.task_key: t for t in active}
-
-    # Build adjacency & indegree strictly over active tasks
-    preds: dict[str, list[str]] = {t.task_key: [] for t in active}
-    succs: dict[str, list[str]] = {t.task_key: [] for t in active}
-    indeg: dict[str, int] = {t.task_key: 0 for t in active}
-    dangling_deps: list[dict[str, str]] = []
-
-    for t in active:
-        seen_p: set[str] = set()
-        for dep_k in t.depends_on:
-            if dep_k == t.task_key:
-                # Self-loop is a cycle!
-                preds[t.task_key].append(dep_k)
-                succs[dep_k].append(t.task_key)
-                indeg[t.task_key] += 1
-                continue
-            if dep_k not in by_key:
-                dangling_deps.append({"task_key": t.task_key, "missing_dep": dep_k})
-                continue
-            if dep_k not in seen_p:
-                seen_p.add(dep_k)
-                preds[t.task_key].append(dep_k)
-                succs[dep_k].append(t.task_key)
-                indeg[t.task_key] += 1
-
-    # Kahn's topological sort + cycle detection
-    q = deque(sorted(k for k, d in indeg.items() if d == 0))
-    topo: list[str] = []
-    indeg_work = dict(indeg)
-    while q:
-        u = q.popleft()
-        topo.append(u)
-        for v in sorted(succs[u]):
-            indeg_work[v] -= 1
-            if indeg_work[v] == 0:
-                q.append(v)
-
-    if len(topo) < len(active):
-        cyclic_keys = sorted(k for k in by_key if k not in set(topo))
-        return {
-            "cycle_detected": True,
-            "cyclic_tasks": cyclic_keys,
-            "error": f"Cyclic dependency detected involving task(s): {', '.join(cyclic_keys)}. Resolve cycles before scheduling.",
-            "tasks": [],
-            "critical_path": [],
-        }
-
-    # Resolve deterministic duration_days & effort_hours per task (never inventing missing estimates!)
-    durations: dict[str, Decimal] = {}
-    efforts: dict[str, Optional[Decimal]] = {}
-    missing_estimates: list[dict[str, str]] = []
-
-    for k in topo:
-        t = by_key[k]
-        if t.duration_days is not None:
-            dur = max(Decimal("0"), t.duration_days).quantize(TWO_DP, rounding=ROUND_HALF_UP)
-            eff = t.effort_hours.quantize(TWO_DP, rounding=ROUND_HALF_UP) if t.effort_hours is not None else (dur * hours_per_day).quantize(TWO_DP, rounding=ROUND_HALF_UP)
-        elif t.effort_hours is not None:
-            eff = max(Decimal("0"), t.effort_hours).quantize(TWO_DP, rounding=ROUND_HALF_UP)
-            dur = (eff / hours_per_day).quantize(TWO_DP, rounding=ROUND_HALF_UP)
-        else:
-            eff = None
-            dur = Decimal("0.00")
-            missing_estimates.append({"task_key": t.task_key, "title": t.title, "reason": "No effort hours or duration days specified"})
-        durations[k] = dur
-        efforts[k] = eff
-
-    # Forward pass: ES & EF
-    es: dict[str, Decimal] = {}
-    ef: dict[str, Decimal] = {}
-    for k in topo:
-        es[k] = max((ef[p] for p in preds[k]), default=Decimal("0.00")).quantize(TWO_DP, rounding=ROUND_HALF_UP)
-        ef[k] = (es[k] + durations[k]).quantize(TWO_DP, rounding=ROUND_HALF_UP)
-
-    project_working_days = max(ef.values(), default=Decimal("0.00")).quantize(TWO_DP, rounding=ROUND_HALF_UP)
-
-    # Backward pass: LF, LS & Slack
-    lf: dict[str, Decimal] = {}
-    ls: dict[str, Decimal] = {}
-    slack: dict[str, Decimal] = {}
-    for k in reversed(topo):
-        lf[k] = min((ls[s] for s in succs[k]), default=project_working_days).quantize(TWO_DP, rounding=ROUND_HALF_UP)
-        ls[k] = (lf[k] - durations[k]).quantize(TWO_DP, rounding=ROUND_HALF_UP)
-        slack[k] = (ls[k] - es[k]).quantize(TWO_DP, rounding=ROUND_HALF_UP)
-
-    critical_path = [k for k in topo if slack[k] == Decimal("0.00") and durations[k] > Decimal("0.00")]
-
-    # Calendar days conversion accounting for working_days_per_week
-    if project_working_days > Decimal("0"):
-        full_weeks = int(project_working_days // Decimal(working_days_per_week))
-        rem_days = project_working_days - Decimal(full_weeks * working_days_per_week)
-        calendar_days = Decimal(full_weeks * 7) + rem_days
-        calendar_days = calendar_days.quantize(TWO_DP, rounding=ROUND_HALF_UP)
+    min_val: Optional[Decimal] = Decimal("0"),
+    max_val: Optional[Decimal] = Decimal("10000000"),
+) -> Decimal:
+    """Strictly parse decimal inputs; reject NaN, Infinity, booleans, scientific notation, currencies, or malformed strings."""
+    if isinstance(raw, bool) or raw is None:
+        raise HTTPException(status_code=400, detail=f"Invalid numeric input for '{field_name}'.")
+    if isinstance(raw, (int, Decimal)):
+        text = format(raw, "f") if isinstance(raw, Decimal) else str(raw)
+    elif isinstance(raw, float):
+        if raw != raw or raw in (float("inf"), float("-inf")):
+            raise HTTPException(status_code=400, detail=f"Non-finite value rejected for '{field_name}'.")
+        text = format(Decimal(str(raw)), "f")
+    elif isinstance(raw, str):
+        text = raw.strip()
     else:
-        calendar_days = Decimal("0.00")
+        raise HTTPException(status_code=400, detail=f"Unsupported numeric type for '{field_name}'.")
 
-    # Deterministic Decimal effort & cost rollup
-    known_efforts = [e for e in efforts.values() if e is not None]
-    total_effort_hours = sum(known_efforts, Decimal("0.00")).quantize(TWO_DP, rounding=ROUND_HALF_UP)
-    total_extra_cost = sum((t.extra_cost.quantize(TWO_DP, rounding=ROUND_HALF_UP) for t in active), Decimal("0.00")).quantize(TWO_DP, rounding=ROUND_HALF_UP)
-
-    labor_cost: Optional[Decimal] = None
-    total_estimated_cost: Optional[Decimal] = None
-    missing_warnings: list[str] = []
-
-    if missing_estimates:
-        missing_warnings.append(
-            f"{len(missing_estimates)} task(s) lack effort/duration estimates and are excluded from duration/cost totals until you enter estimates."
+    if not text or not _STRICT_DECIMAL_RE.match(text):
+        raise HTTPException(
+            status_code=400,
+            detail=f"Malformed decimal for '{field_name}': '{text}'. Use plain digits without currency symbols, commas, or scientific notation.",
         )
-    if hourly_rate is not None and hourly_rate >= Decimal("0"):
-        labor_cost = (total_effort_hours * hourly_rate).quantize(TWO_DP, rounding=ROUND_HALF_UP)
-        total_estimated_cost = (labor_cost + total_extra_cost).quantize(TWO_DP, rounding=ROUND_HALF_UP)
-    else:
-        missing_warnings.append("Hourly rate not provided — labour cost cannot be computed until an hourly rate is entered.")
-
-    # Downstream & upstream impact propagation from added/modified tasks
-    changed_keys = [t.task_key for t in active if t.change_tag in {"added", "modified"}]
-    downstream: set[str] = set()
-    dq = deque(changed_keys)
-    while dq:
-        cur = dq.popleft()
-        for nxt in succs.get(cur, []):
-            if nxt not in downstream and nxt not in changed_keys:
-                downstream.add(nxt)
-                dq.append(nxt)
-
-    upstream: set[str] = set()
-    uq = deque(changed_keys)
-    while uq:
-        cur = uq.popleft()
-        for prv in preds.get(cur, []):
-            if prv not in upstream and prv not in changed_keys:
-                upstream.add(prv)
-                uq.append(prv)
-
-    parallel_opportunities = [
-        {"task_key": k, "title": by_key[k].title, "slack_days": str(slack[k])}
-        for k in topo
-        if slack[k] > Decimal("0.00")
-    ]
-
-    task_rows = [
-        {
-            "task_key": k,
-            "title": by_key[k].title,
-            "change_tag": by_key[k].change_tag,
-            "milestone_id": by_key[k].milestone_id,
-            "requirement_id": by_key[k].requirement_id,
-            "depends_on": preds[k],
-            "effort_hours": str(efforts[k]) if efforts[k] is not None else None,
-            "duration_days": str(durations[k]),
-            "extra_cost": str(by_key[k].extra_cost.quantize(TWO_DP, rounding=ROUND_HALF_UP)),
-            "earliest_start": str(es[k]),
-            "earliest_finish": str(ef[k]),
-            "latest_start": str(ls[k]),
-            "latest_finish": str(lf[k]),
-            "slack_days": str(slack[k]),
-            "is_critical": k in critical_path,
-        }
-        for k in topo
-    ]
-
-    return {
-        "cycle_detected": False,
-        "cyclic_tasks": [],
-        "active_task_count": len(active),
-        "total_effort_hours": str(total_effort_hours),
-        "project_working_days": str(project_working_days),
-        "project_calendar_days": str(calendar_days),
-        "labor_cost": str(labor_cost) if labor_cost is not None else None,
-        "additional_expenses": str(total_extra_cost),
-        "total_estimated_cost": str(total_estimated_cost) if total_estimated_cost is not None else None,
-        "baseline_budget": str(baseline_budget.quantize(TWO_DP, rounding=ROUND_HALF_UP)) if baseline_budget is not None else None,
-        "critical_path": critical_path,
-        "directly_affected_tasks": changed_keys,
-        "downstream_affected_tasks": sorted(downstream),
-        "upstream_dependencies": sorted(upstream),
-        "parallel_opportunities": parallel_opportunities,
-        "missing_estimates": missing_estimates,
-        "missing_data_warnings": missing_warnings,
-        "dangling_dependencies": dangling_deps,
-        "tasks": task_rows,
-    }
+    try:
+        dec = Decimal(text)
+    except InvalidOperation:
+        raise HTTPException(status_code=400, detail=f"Invalid decimal for '{field_name}'.")
+    if not dec.is_finite():
+        raise HTTPException(status_code=400, detail=f"Non-finite decimal rejected for '{field_name}'.")
+    if min_val is not None and dec < min_val:
+        raise HTTPException(status_code=400, detail=f"'{field_name}' must be >= {min_val}.")
+    if max_val is not None and dec > max_val:
+        raise HTTPException(status_code=400, detail=f"'{field_name}' must be <= {max_val}.")
+    return dec.quantize(TWO_DP, rounding=ROUND_HALF_UP)
 
 
-def compare_baseline_and_proposed(
-    baseline_calc: dict[str, Any],
-    proposed_calc: dict[str, Any],
-    baseline_budget: Optional[Decimal] = None,
-    proposed_customer_price: Optional[Decimal] = None,
-) -> dict[str, Any]:
-    """Produce deterministic delta metrics between baseline and proposed isolated scenario.
-
-    Explicitly separates approved fixed budget, estimated execution labor cost, additional
-    fixed/expense cost, cost reductions, proposed customer price, and unknown cost items
-    using exact Decimal arithmetic (zero double counting, zero invented rates).
-    """
-    if proposed_calc.get("cycle_detected"):
-        return {
-            "cycle_detected": True,
-            "cyclic_tasks": proposed_calc.get("cyclic_tasks") or [],
-            "error": proposed_calc.get("error"),
-            "baseline": baseline_calc,
-            "proposed": proposed_calc,
-        }
-
-    b_eff = Decimal(baseline_calc.get("total_effort_hours") or "0.00")
-    p_eff = Decimal(proposed_calc.get("total_effort_hours") or "0.00")
-    delta_eff = (p_eff - b_eff).quantize(TWO_DP, rounding=ROUND_HALF_UP)
-
-    b_days = Decimal(baseline_calc.get("project_working_days") or "0.00")
-    p_days = Decimal(proposed_calc.get("project_working_days") or "0.00")
-    delta_days = (p_days - b_days).quantize(TWO_DP, rounding=ROUND_HALF_UP)
-
-    b_cal = Decimal(baseline_calc.get("project_calendar_days") or "0.00")
-    p_cal = Decimal(proposed_calc.get("project_calendar_days") or "0.00")
-    delta_cal = (p_cal - b_cal).quantize(TWO_DP, rounding=ROUND_HALF_UP)
-
-    b_labor = parse_decimal_safe(baseline_calc.get("labor_cost"))
-    p_labor = parse_decimal_safe(proposed_calc.get("labor_cost"))
-    b_extra = parse_decimal_safe(baseline_calc.get("additional_expenses")) or Decimal("0.00")
-    p_extra = parse_decimal_safe(proposed_calc.get("additional_expenses")) or Decimal("0.00")
-
-    b_cost = parse_decimal_safe(baseline_calc.get("total_estimated_cost"))
-    p_cost = parse_decimal_safe(proposed_calc.get("total_estimated_cost"))
-    delta_cost = (p_cost - b_cost).quantize(TWO_DP, rounding=ROUND_HALF_UP) if (b_cost is not None and p_cost is not None) else None
-
-    delta_labor = (p_labor - b_labor).quantize(TWO_DP, rounding=ROUND_HALF_UP) if (b_labor is not None and p_labor is not None) else None
-    delta_fixed = (p_extra - b_extra).quantize(TWO_DP, rounding=ROUND_HALF_UP)
-
-    additional_labor_cost = max(Decimal("0.00"), delta_labor) if delta_labor is not None else None
-    additional_fixed_cost = max(Decimal("0.00"), delta_fixed)
-    cost_reduction = abs(min(Decimal("0.00"), delta_cost)) if delta_cost is not None else None
-
-    revised_budget = None
-    if baseline_budget is not None and delta_cost is not None:
-        revised_budget = (baseline_budget + delta_cost).quantize(TWO_DP, rounding=ROUND_HALF_UP)
-
-    unknown_costs: list[str] = []
-    if b_labor is None:
-        unknown_costs.append("Hourly rate not set — labor execution cost delta is unknown.")
-    if proposed_calc.get("missing_estimates"):
-        unknown_costs.append(f"{len(proposed_calc['missing_estimates'])} task(s) lack effort/duration estimates.")
-    if proposed_customer_price is None:
-        unknown_costs.append("Proposed customer price is separate from execution cost and has not been explicitly specified.")
-
-    return {
-        "cycle_detected": False,
-        "cyclic_tasks": [],
-        "delta_effort_hours": str(delta_eff),
-        "delta_working_days": str(delta_days),
-        "delta_calendar_days": str(delta_cal),
-        "delta_cost": str(delta_cost) if delta_cost is not None else None,
-        "revised_estimated_budget": str(revised_budget) if revised_budget is not None else None,
-        "financial_breakdown": {
-            "approved_fixed_budget": str(baseline_budget.quantize(TWO_DP, rounding=ROUND_HALF_UP)) if baseline_budget is not None else None,
-            "baseline_execution_cost": str(b_cost) if b_cost is not None else None,
-            "proposed_execution_cost": str(p_cost) if p_cost is not None else None,
-            "additional_labor_cost": str(additional_labor_cost) if additional_labor_cost is not None else None,
-            "additional_fixed_cost": str(additional_fixed_cost),
-            "cost_reduction": str(cost_reduction) if cost_reduction is not None else None,
-            "proposed_customer_price": str(proposed_customer_price.quantize(TWO_DP, rounding=ROUND_HALF_UP)) if proposed_customer_price is not None else None,
-            "unknown_cost_items": unknown_costs,
-        },
-        "critical_path_changed": baseline_calc.get("critical_path") != proposed_calc.get("critical_path"),
-        "baseline": baseline_calc,
-        "proposed": proposed_calc,
-    }
+def estimate_task_hours(task: Task) -> tuple[Decimal, str]:
+    """Derive deterministic hours from task.estimated_effort or bounded weight formula."""
+    eff = (task.estimated_effort or "").strip().lower()
+    if eff:
+        m_hr = re.search(r"(\d+(?:\.\d+)?)\s*(?:h|hr|hrs|hour|hours)\b", eff)
+        if m_hr:
+            return Decimal(m_hr.group(1)).quantize(TWO_DP, rounding=ROUND_HALF_UP), "explicit_effort"
+        m_day = re.search(r"(\d+(?:\.\d+)?)\s*(?:d|day|days)\b", eff)
+        if m_day:
+            return (Decimal(m_day.group(1)) * Decimal("6")).quantize(TWO_DP, rounding=ROUND_HALF_UP), "explicit_days"
+        m_wk = re.search(r"(\d+(?:\.\d+)?)\s*(?:w|wk|wks|week|weeks)\b", eff)
+        if m_wk:
+            return (Decimal(m_wk.group(1)) * Decimal("30")).quantize(TWO_DP, rounding=ROUND_HALF_UP), "explicit_weeks"
+    # Weight fallback bounded >= 2h
+    w = Decimal(str(max(task.weight or 1.0, 0.5)))
+    hrs = max(Decimal("2.00"), (w * Decimal("4.00"))).quantize(TWO_DP, rounding=ROUND_HALF_UP)
+    return hrs, "derived_from_weight"
 
 
-def _resolve_baseline_brief(db: Session, project_id: str) -> tuple[Optional[BriefVersion], str]:
-    """V9 Strict Baseline Resolution: ALWAYS bind to the mutually approved BriefVersion when one exists;
-    only fall back to an unapproved draft tagged explicitly as `exploratory_draft` when none is approved yet."""
-    approved = (
+def get_approved_baseline_brief(db: Session, project_id: str) -> Optional[BriefVersion]:
+    return (
         db.query(BriefVersion)
         .filter(BriefVersion.project_id == project_id, BriefVersion.status == "approved")
         .order_by(BriefVersion.version_number.desc())
         .first()
     )
-    if approved is not None:
-        return approved, "approved_scope"
-    latest = (
-        db.query(BriefVersion)
-        .filter(BriefVersion.project_id == project_id)
-        .order_by(BriefVersion.version_number.desc())
-        .first()
-    )
-    return latest, "exploratory_draft"
 
 
-def compute_scenario_content_hash(
-    baseline_fingerprint: str,
-    hourly_rate: Optional[str],
-    baseline_budget: Optional[str],
-    proposed_customer_price: Optional[str],
-    currency: str,
-    hours_per_day: str,
-    working_days_per_week: int,
-    overrides_payload: list[dict[str, Any]],
+def compute_baseline_fingerprint(
+    project: Project,
+    approved_brief: Optional[BriefVersion],
+    tasks: list[Task],
+    deps: list[TaskDependency],
 ) -> str:
-    """Deterministic SHA-256 content hash over scenario parameters & task overrides for approval binding."""
-    canonical = {
-        "baseline_fingerprint": baseline_fingerprint,
-        "hourly_rate": hourly_rate or "",
-        "baseline_budget": baseline_budget or "",
-        "proposed_customer_price": proposed_customer_price or "",
-        "currency": (currency or "USD").upper(),
-        "hours_per_day": hours_per_day,
-        "working_days_per_week": int(working_days_per_week or 5),
-        "overrides": sorted(overrides_payload, key=lambda x: (x.get("operation", ""), x.get("task_key", ""))),
-    }
-    return hashlib.sha256(json.dumps(canonical, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
-
-
-def compute_canonical_baseline_fingerprint(
-    db: Session,
-    project: Project,
-    hours_per_day: Decimal = Decimal("6.0"),
-    working_days_per_week: int = 5,
-) -> tuple[str, dict[str, Any]]:
-    """Compute a deterministic canonical SHA-256 fingerprint covering ALL simulation-relevant state:
-    mutually approved brief (preferred) or exploratory draft, requirements, tasks (id/title/effort/weight/
-    milestone/status), sorted dependencies, milestones, and calendar parameters.
-    """
-    baseline_brief, baseline_mode = _resolve_baseline_brief(db, project.id)
-    latest_any_brief = (
-        db.query(BriefVersion)
-        .filter(BriefVersion.project_id == project.id)
-        .order_by(BriefVersion.version_number.desc())
-        .first()
-    )
-    reqs = (
-        db.query(Requirement)
-        .filter(Requirement.project_id == project.id)
-        .order_by(Requirement.id.asc())
-        .all()
-    )
-    tasks = (
-        db.query(Task)
-        .filter(Task.project_id == project.id, Task.is_applicable.is_(True))
-        .order_by(Task.id.asc())
-        .all()
-    )
-    milestones = (
-        db.query(Milestone)
-        .filter(Milestone.project_id == project.id)
-        .order_by(Milestone.id.asc())
-        .all()
-    )
-    task_ids = [t.id for t in tasks]
-    dep_rows = db.query(TaskDependency).filter(TaskDependency.task_id.in_(task_ids)).all() if task_ids else []
     dep_map: dict[str, list[str]] = {}
-    for d in dep_rows:
+    for d in deps:
         dep_map.setdefault(d.task_id, []).append(d.depends_on_task_id)
 
-    canonical_state = {
-        "project_id": project.id,
-        "baseline_mode": baseline_mode,
-        "brief": {
-            "id": baseline_brief.id if baseline_brief else None,
-            "version": baseline_brief.version_number if baseline_brief else 0,
-            "status": baseline_brief.status if baseline_brief else None,
-            "content_hash": baseline_brief.content_hash if baseline_brief else None,
-        },
-        "latest_brief_revision": {
-            "id": latest_any_brief.id if latest_any_brief else None,
-            "version": latest_any_brief.version_number if latest_any_brief else 0,
-            "content_hash": latest_any_brief.content_hash if latest_any_brief else None,
-        },
-        "calendar": {
-            "hours_per_day": str(hours_per_day.quantize(TWO_DP, rounding=ROUND_HALF_UP)),
-            "working_days_per_week": int(working_days_per_week or 5),
-        },
-        "requirements": [
-            {"id": r.id, "status": r.status, "type": r.requirement_type}
-            for r in reqs
-        ],
-        "milestones": [
-            {"id": m.id, "title": m.title, "order": m.sequence_order, "target_date": m.target_date or ""}
-            for m in milestones
-        ],
-        "tasks": [
-            {
-                "id": t.id,
-                "title": t.title,
-                "estimated_effort": (t.estimated_effort or "").strip(),
-                "effort_hours": str(parse_effort_hours_from_label(t.estimated_effort, hours_per_day=hours_per_day) or ""),
-                "weight": int(t.weight or 1),
-                "milestone_id": t.milestone_id or "",
-                "requirement_id": t.requirement_id or "",
-                "depends_on": sorted(dep_map.get(t.id, [])),
-            }
-            for t in tasks
-        ],
-    }
-    raw = json.dumps(canonical_state, sort_keys=True, separators=(",", ":"))
-    return hashlib.sha256(raw.encode("utf-8")).hexdigest(), canonical_state
+    parts = [
+        f"proj:{project.id}",
+        f"brief:{approved_brief.id if approved_brief else 'draft'}:{approved_brief.content_hash if approved_brief else 'none'}",
+    ]
+    for t in sorted(tasks, key=lambda x: x.id):
+        if not t.is_applicable:
+            continue
+        t_deps = ",".join(sorted(dep_map.get(t.id, [])))
+        parts.append(f"t:{t.id}:{t.title}:{t.estimated_effort or ''}:{t.weight}:{t.status}:{t_deps}")
+    raw = "|".join(parts)
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
 
-def capture_project_snapshot(
-    db: Session,
-    project: Project,
-    hours_per_day: Decimal = Decimal("6.0"),
-) -> tuple[dict[str, Any], list[SimTaskNode]]:
-    """Capture a read-only isolated snapshot of baseline project brief (strictly preferring mutually
-    approved brief), tasks, dependencies & milestones."""
-    baseline_brief, baseline_mode = _resolve_baseline_brief(db, project.id)
-    tasks = (
-        db.query(Task)
-        .filter(Task.project_id == project.id, Task.is_applicable.is_(True))
-        .order_by(Task.created_at.asc())
+def mark_project_simulations_stale(db: Session, project_id: str, reason: str) -> int:
+    sims = (
+        db.query(ScopeSimulation)
+        .filter(ScopeSimulation.project_id == project_id, ScopeSimulation.is_stale.is_(False))
         .all()
     )
-    milestones = (
-        db.query(Milestone)
-        .filter(Milestone.project_id == project.id)
-        .order_by(Milestone.sequence_order.asc())
-        .all()
-    )
-    task_ids = [t.id for t in tasks]
-    dep_rows = db.query(TaskDependency).filter(TaskDependency.task_id.in_(task_ids)).all() if task_ids else []
-    dep_map: dict[str, list[str]] = {}
-    for d in dep_rows:
-        dep_map.setdefault(d.task_id, []).append(d.depends_on_task_id)
-
-    nodes: list[SimTaskNode] = []
-    for t in tasks:
-        eff = parse_effort_hours_from_label(t.estimated_effort, hours_per_day=hours_per_day)
-        nodes.append(
-            SimTaskNode(
-                task_key=t.id,
-                title=t.title,
-                effort_hours=eff,
-                duration_days=None,
-                extra_cost=Decimal("0.00"),
-                depends_on=dep_map.get(t.id, []),
-                milestone_id=t.milestone_id,
-                requirement_id=t.requirement_id,
-                status=t.status,
-                change_tag="baseline",
-            )
-        )
-
-    snapshot = {
-        "baseline_mode": baseline_mode,
-        "baseline_brief_id": baseline_brief.id if baseline_brief else None,
-        "baseline_brief_version": baseline_brief.version_number if baseline_brief else 0,
-        "baseline_brief_hash": baseline_brief.content_hash if baseline_brief else None,
-        "baseline_task_count": len(tasks),
-        "milestones": [{"id": m.id, "title": m.title, "sequence_order": m.sequence_order, "status": m.status} for m in milestones],
-        "tasks": [
-            {
-                "task_key": n.task_key,
-                "title": n.title,
-                "effort_hours": str(n.effort_hours) if n.effort_hours is not None else None,
-                "depends_on": n.depends_on,
-                "milestone_id": n.milestone_id,
-                "requirement_id": n.requirement_id,
-            }
-            for n in nodes
-        ],
-    }
-    return snapshot, nodes
+    for s in sims:
+        s.is_stale = True
+        s.stale_reason = reason[:240]
+    return len(sims)
 
 
-async def understand_proposed_change(
-    db: Session,
-    project: Project,
-    change_prompt: str,
-    baseline_tasks: list[SimTaskNode],
+def compute_cpm_schedule(
+    tasks_data: list[dict[str, Any]],
+    *,
+    team_size: int,
+    daily_capacity_hours: Decimal,
+    hourly_rate: Decimal,
+    buffer_pct: Decimal,
+    overrides: Optional[dict[str, dict[str, Any]]] = None,
 ) -> dict[str, Any]:
-    """AI Change Understanding Agent mapping a natural-language change to actual project requirements & tasks."""
-    reqs = db.query(Requirement).filter(Requirement.project_id == project.id).all()
-    valid_req_ids = {r.id: r for r in reqs}
-    valid_req_codes = {r.req_code: r for r in reqs}
-    valid_task_keys = {t.task_key: t for t in baseline_tasks}
-    exclusions = [r for r in reqs if r.requirement_type == "negative_constraint"]
+    """Kahn topological sort + Forward/Backward Critical Path Method with strict Decimal accounting."""
+    ov_map = overrides or {}
+    active_nodes: dict[str, dict[str, Any]] = {}
+    excluded_ids: list[str] = []
 
-    req_summary = "\n".join(
-        f"- {r.req_code} (id={r.id}, type={r.requirement_type}, status={r.status}): {r.title}"
-        for r in reqs[:25]
-    ) or "None"
-    task_summary = "\n".join(
-        f"- {t.task_key}: {t.title} (effort_hours={t.effort_hours})"
-        for t in baseline_tasks[:25]
-    ) or "None"
-
-    sys_prompt = (
-        "You are BriefReady's Change Understanding Agent for the Scope Simulator. "
-        "Interpret the user's proposed scope change strictly against the real project requirements and tasks below. "
-        "NEVER invent hourly rates, dollar amounts, or guaranteed effort hours. "
-        "Return strict JSON with keys: "
-        "proposed_additions (list of {title, description, linked_requirement_code_or_null, depends_on_task_keys}), "
-        "proposed_removals (list of {target_task_key_or_null, title, reason}), "
-        "proposed_modifications (list of {target_task_key_or_null, title, description}), "
-        "affected_requirement_codes (list of existing req_code strings ONLY), "
-        "conflicting_exclusions (list of strings describing any conflict with explicit exclusions), "
-        "new_acceptance_criteria (list of strings), "
-        "missing_estimates (list of strings identifying what effort/cost inputs the user must supply)."
-    )
-    user_prompt = (
-        f"Project: {project.title} ({project.category})\n"
-        f"Existing Requirements:\n{req_summary}\n\n"
-        f"Existing Tasks:\n{task_summary}\n\n"
-        f"Proposed Change Request: {change_prompt}\n"
-        "Respond strictly as a valid JSON object."
-    )
-
-    llm_res = await llm_provider.generate_json(sys_prompt, user_prompt, temperature=0.1)
-    if llm_res.ok and isinstance(llm_res.parsed_json, dict):
-        raw = llm_res.parsed_json
-        # Validate EVERY referenced requirement & task identifier strictly against DB!
-        validated_req_ids: list[str] = []
-        for code in (raw.get("affected_requirement_codes") or []):
-            cs = str(code).strip()
-            if cs in valid_req_codes:
-                validated_req_ids.append(valid_req_codes[cs].id)
-            elif cs in valid_req_ids:
-                validated_req_ids.append(cs)
-
-        additions = []
-        for item in (raw.get("proposed_additions") or [])[:8]:
-            if not isinstance(item, dict) or not item.get("title"):
-                continue
-            deps = [str(dk) for dk in (item.get("depends_on_task_keys") or []) if str(dk) in valid_task_keys]
-            req_ref = str(item.get("linked_requirement_code_or_null") or "").strip()
-            linked_rid = valid_req_codes[req_ref].id if req_ref in valid_req_codes else (req_ref if req_ref in valid_req_ids else None)
-            additions.append({
-                "title": str(item["title"])[:200],
-                "description": str(item.get("description") or "")[:400],
-                "linked_requirement_id": linked_rid,
-                "depends_on_task_keys": deps,
-            })
-
-        removals = []
-        for item in (raw.get("proposed_removals") or [])[:6]:
-            if not isinstance(item, dict):
-                continue
-            tk = str(item.get("target_task_key_or_null") or "").strip()
-            removals.append({
-                "target_task_key": tk if tk in valid_task_keys else None,
-                "title": str(item.get("title") or "")[:200],
-                "reason": str(item.get("reason") or "")[:300],
-            })
-
-        modifications = []
-        for item in (raw.get("proposed_modifications") or [])[:6]:
-            if not isinstance(item, dict):
-                continue
-            tk = str(item.get("target_task_key_or_null") or "").strip()
-            modifications.append({
-                "target_task_key": tk if tk in valid_task_keys else None,
-                "title": str(item.get("title") or "")[:200],
-                "description": str(item.get("description") or "")[:300],
-            })
-
-        return {
-            "mode": f"live_{llm_res.provider}",
-            "model": llm_res.model,
-            "proposed_additions": additions,
-            "proposed_removals": removals,
-            "proposed_modifications": modifications,
-            "affected_requirement_ids": list(dict.fromkeys(validated_req_ids)),
-            "conflicting_exclusions": [str(x)[:300] for x in (raw.get("conflicting_exclusions") or [])][:6],
-            "new_acceptance_criteria": [str(x)[:300] for x in (raw.get("new_acceptance_criteria") or [])][:6],
-            "missing_estimates": [str(x)[:300] for x in (raw.get("missing_estimates") or [])][:8],
+    for td in tasks_data:
+        tid = td["id"]
+        ov = ov_map.get(tid, {})
+        if ov.get("override_status") == "excluded":
+            excluded_ids.append(tid)
+            continue
+        raw_hours = ov.get("override_hours")
+        hours = (
+            parse_decimal_strict(raw_hours, f"override_hours[{tid}]", min_val=Decimal("0.5"))
+            if raw_hours is not None
+            else Decimal(str(td["hours"])).quantize(TWO_DP, rounding=ROUND_HALF_UP)
+        )
+        if ov.get("override_status") == "expedited":
+            hours = max(Decimal("1.00"), (hours * Decimal("0.80")).quantize(TWO_DP, rounding=ROUND_HALF_UP))
+        dep_ids = list(ov["dependency_override_ids"]) if ov.get("dependency_override_ids") is not None else list(td.get("depends_on", []))
+        active_nodes[tid] = {
+            "id": tid,
+            "title": td["title"],
+            "hours": hours,
+            "raw_depends_on": dep_ids,
         }
 
-    # Deterministic structured fallback when LLM is unavailable
-    parts = [p.strip() for p in re.split(r"\band\b|,|;", change_prompt, flags=re.IGNORECASE) if len(p.strip()) >= 4]
-    additions = []
-    removals = []
-    for p in parts[:6]:
-        if re.match(r"^(?:remove|drop|cut|omit|delete)\b", p, re.IGNORECASE):
-            removals.append({"target_task_key": None, "title": p[:180], "reason": "Requested removal in scenario prompt"})
-        else:
-            clean_title = re.sub(r"^(?:add|include|also add|build|create)\s+", "", p, flags=re.IGNORECASE).strip()
-            additions.append({
-                "title": (clean_title[:1].upper() + clean_title[1:])[:180] if clean_title else p[:180],
-                "description": f"Proposed change item: {p}",
-                "linked_requirement_id": None,
-                "depends_on_task_keys": [baseline_tasks[-1].task_key] if baseline_tasks else [],
-            })
+    # Empty schedule edge case
+    if not active_nodes:
+        return {
+            "total_hours": "0.00",
+            "duration_days": "0.00",
+            "critical_path_duration_days": "0.00",
+            "buffered_duration_days": "0.00",
+            "total_cost": "0.00",
+            "critical_path_task_ids": [],
+            "excluded_task_ids": excluded_ids,
+            "tasks": [],
+        }
 
-    q_toks = {t for t in re.findall(r"[a-z0-9]{3,}", change_prompt.lower())}
-    conf_excl = [
-        f"Potential conflict with explicit exclusion '{ex.req_code}: {ex.title}'."
-        for ex in exclusions
-        if q_toks & {t for t in re.findall(r"[a-z0-9]{3,}", f"{ex.title} {ex.description}".lower()) if len(t) >= 3}
-    ]
-    aff_rids = [
-        r.id for r in reqs
-        if q_toks & {t for t in re.findall(r"[a-z0-9]{3,}", f"{r.title} {r.description}".lower()) if len(t) >= 3}
-    ]
+    # Build DAG restricted to active included tasks
+    in_deg: dict[str, int] = {tid: 0 for tid in active_nodes}
+    children: dict[str, list[str]] = {tid: [] for tid in active_nodes}
+    preds: dict[str, list[str]] = {tid: [] for tid in active_nodes}
+
+    for tid, node in active_nodes.items():
+        for dep in node["raw_depends_on"]:
+            if dep == tid:
+                raise HTTPException(status_code=400, detail=f"Self-dependency detected on task '{node['title']}'.")
+            if dep in active_nodes:
+                if dep not in preds[tid]:
+                    preds[tid].append(dep)
+                    children[dep].append(tid)
+                    in_deg[tid] += 1
+
+    q = deque(sorted([tid for tid, deg in in_deg.items() if deg == 0]))
+    topo_order: list[str] = []
+    while q:
+        cur = q.popleft()
+        topo_order.append(cur)
+        for nxt in sorted(children[cur]):
+            in_deg[nxt] -= 1
+            if in_deg[nxt] == 0:
+                q.append(nxt)
+
+    if len(topo_order) != len(active_nodes):
+        raise HTTPException(status_code=400, detail="Circular dependency cycle detected in task graph; cannot run CPM simulation.")
+
+    effective_daily_team_cap = (daily_capacity_hours * Decimal(team_size)).quantize(TWO_DP, rounding=ROUND_HALF_UP)
+    if effective_daily_team_cap <= Decimal("0"):
+        raise HTTPException(status_code=400, detail="Effective daily team capacity must be greater than zero.")
+
+    # Forward pass (hours per task converted to calendar days per task at team single-task throughput vs team pool)
+    # Single task parallelizable up to min(team_size, 2) efficiency 0.85 when team_size > 1, bounded cleanly
+    single_task_daily_cap = (
+        daily_capacity_hours
+        if team_size <= 1
+        else (daily_capacity_hours * Decimal("1.35")).quantize(TWO_DP, rounding=ROUND_HALF_UP)
+    )
+
+    es: dict[str, Decimal] = {}
+    ef: dict[str, Decimal] = {}
+    dur_days_map: dict[str, Decimal] = {}
+    for tid in topo_order:
+        t_dur = (active_nodes[tid]["hours"] / single_task_daily_cap).quantize(TWO_DP, rounding=ROUND_HALF_UP)
+        dur_days_map[tid] = t_dur
+        start = max((ef[p] for p in preds[tid]), default=Decimal("0.00"))
+        es[tid] = start
+        ef[tid] = (start + t_dur).quantize(TWO_DP, rounding=ROUND_HALF_UP)
+
+    cpm_duration = max(ef.values(), default=Decimal("0.00")).quantize(TWO_DP, rounding=ROUND_HALF_UP)
+    total_hours = sum((n["hours"] for n in active_nodes.values()), Decimal("0.00")).quantize(TWO_DP, rounding=ROUND_HALF_UP)
+    # Resource-constrained total work bound: project takes max(CPM critical path, total_hours / effective_daily_team_cap)
+    pool_duration = (total_hours / effective_daily_team_cap).quantize(TWO_DP, rounding=ROUND_HALF_UP)
+    raw_duration = max(cpm_duration, pool_duration).quantize(TWO_DP, rounding=ROUND_HALF_UP)
+    buffer_mult = (Decimal("1.00") + (buffer_pct / Decimal("100.00")))
+    buffered_duration = (raw_duration * buffer_mult).quantize(TWO_DP, rounding=ROUND_HALF_UP)
+
+    # Backward pass along DAG using cpm_duration
+    ls: dict[str, Decimal] = {}
+    lf: dict[str, Decimal] = {}
+    for tid in reversed(topo_order):
+        finish = min((ls[c] for c in children[tid]), default=cpm_duration)
+        lf[tid] = finish
+        ls[tid] = (finish - dur_days_map[tid]).quantize(TWO_DP, rounding=ROUND_HALF_UP)
+
+    critical_path_ids: list[str] = []
+    schedule_tasks: list[dict[str, Any]] = []
+    for tid in topo_order:
+        slack = (ls[tid] - es[tid]).quantize(TWO_DP, rounding=ROUND_HALF_UP)
+        is_crit = slack <= Decimal("0.02")
+        if is_crit:
+            critical_path_ids.append(tid)
+        schedule_tasks.append(
+            {
+                "task_id": tid,
+                "title": active_nodes[tid]["title"],
+                "hours": float(active_nodes[tid]["hours"]),
+                "duration_days": float(dur_days_map[tid]),
+                "early_start_day": float(es[tid]),
+                "early_finish_day": float(ef[tid]),
+                "late_start_day": float(ls[tid]),
+                "late_finish_day": float(lf[tid]),
+                "slack_days": float(slack),
+                "is_critical": is_crit,
+                "depends_on": preds[tid],
+            }
+        )
+
+    base_cost = (total_hours * hourly_rate).quantize(TWO_DP, rounding=ROUND_HALF_UP)
+    buffered_cost = (base_cost * buffer_mult).quantize(TWO_DP, rounding=ROUND_HALF_UP)
+
     return {
-        "mode": "deterministic_fallback",
-        "model": "briefready-change-parser-v7",
-        "proposed_additions": additions,
-        "proposed_removals": removals,
-        "proposed_modifications": [],
-        "affected_requirement_ids": aff_rids[:8],
-        "conflicting_exclusions": conf_excl,
-        "new_acceptance_criteria": [f"Verify proposed addition: {a['title']}" for a in additions[:4]],
-        "missing_estimates": [f"Effort hours for '{a['title']}'" for a in additions],
+        "total_hours": str(total_hours),
+        "duration_days": str(raw_duration),
+        "critical_path_duration_days": str(cpm_duration),
+        "buffered_duration_days": str(buffered_duration),
+        "total_cost": str(buffered_cost),
+        "critical_path_task_ids": critical_path_ids,
+        "excluded_task_ids": excluded_ids,
+        "tasks": schedule_tasks,
     }
 
 
-async def explain_simulation_impact(
-    project: Project,
-    change_prompt: str,
-    parsed_changes: dict[str, Any],
-    comparison: dict[str, Any],
-) -> tuple[str, str]:
-    """Generate a human-readable explanation strictly bound to the deterministic CPM & Decimal output."""
-    if comparison.get("cycle_detected"):
-        return str(comparison.get("error") or "Cyclic dependency detected."), "deterministic"
-
-    summary_facts = (
-        f"Project: {project.title}\n"
-        f"Proposed Change: {change_prompt}\n"
-        f"Delta Effort Hours: {comparison.get('delta_effort_hours')}h\n"
-        f"Delta Working Days (Critical Path): {comparison.get('delta_working_days')} days\n"
-        f"Delta Calendar Days: {comparison.get('delta_calendar_days')} days\n"
-        f"Delta Cost: {comparison.get('delta_cost') or 'Not calculated (missing hourly rate or effort)'}\n"
-        f"Revised Estimated Budget: {comparison.get('revised_estimated_budget') or 'Not calculated'}\n"
-        f"Critical Path Changed: {comparison.get('critical_path_changed')}\n"
-        f"Conflicting Exclusions: {parsed_changes.get('conflicting_exclusions') or 'None'}\n"
-        f"Missing Data Warnings: {(comparison.get('proposed') or {}).get('missing_data_warnings') or 'None'}\n"
-    )
-    sys_prompt = (
-        "You are BriefReady's Scope Impact Explainer. Summarize the deterministic simulation results below in 4-6 clear, "
-        "neutral bullet points for both freelancer and customer. "
-        "STRICT RULE: NEVER alter, round differently, or invent any number, cost, or date beyond what is explicitly in the calculation output. "
-        "Clearly distinguish estimated impact from approved commitments."
-    )
-    llm_res = await llm_provider.generate_text(sys_prompt, summary_facts, temperature=0.1)
-    if llm_res.ok and llm_res.content.strip():
-        return llm_res.content.strip(), f"live_{llm_res.provider}"
-
-    # Deterministic explanation fallback strictly reflecting calculated numbers
-    lines = [
-        f"Scope Simulation Summary (Estimated — Not Yet Approved):",
-        f"- Effort change: {comparison.get('delta_effort_hours')} hours (baseline {comparison['baseline']['total_effort_hours']}h -> proposed {comparison['proposed']['total_effort_hours']}h).",
-        f"- Schedule change (critical path): {comparison.get('delta_working_days')} working days ({comparison.get('delta_calendar_days')} calendar days).",
-    ]
-    if comparison.get("delta_cost") is not None:
-        lines.append(f"- Estimated cost change: {comparison.get('delta_cost')} (revised budget: {comparison.get('revised_estimated_budget') or 'not provided'}).")
-    else:
-        lines.append("- Estimated cost change: Not calculated (enter hourly rate and task effort hours to compute exact cost).")
-    if parsed_changes.get("conflicting_exclusions"):
-        lines.append("- Exclusion warning: " + " ".join(parsed_changes["conflicting_exclusions"]))
-    if (comparison.get("proposed") or {}).get("missing_data_warnings"):
-        lines.append("- Missing data notice: " + " ".join(comparison["proposed"]["missing_data_warnings"]))
-    return "\n".join(lines), "deterministic_fallback"
+def serialize_simulation(sim: ScopeSimulation, viewer_role: str) -> dict[str, Any]:
+    """Serialize ScopeSimulation strictly redacting private freelancer cost/rate from customer views."""
+    payload: dict[str, Any] = {
+        "id": sim.id,
+        "project_id": sim.project_id,
+        "name": sim.name,
+        "scenario_type": sim.scenario_type,
+        "creator_role": sim.creator_role,
+        "baseline_brief_version_id": sim.baseline_brief_version_id,
+        "baseline_fingerprint": sim.baseline_fingerprint,
+        "team_size": sim.team_size,
+        "daily_capacity_hours": sim.daily_capacity_hours,
+        "customer_quoted_rate_per_hour": sim.customer_quoted_rate_per_hour,
+        "buffer_pct": sim.buffer_pct,
+        "baseline_duration_days": sim.baseline_duration_days,
+        "simulated_duration_days": sim.simulated_duration_days,
+        "baseline_cost": sim.baseline_cost,
+        "simulated_cost": sim.simulated_cost,
+        "critical_path_task_ids": sim.critical_path_task_ids or [],
+        "schedule_result": sim.schedule_result_json or {},
+        "is_shared_with_customer": sim.is_shared_with_customer,
+        "is_stale": sim.is_stale,
+        "stale_reason": sim.stale_reason,
+        "created_at": sim.created_at.isoformat() if sim.created_at else None,
+    }
+    if viewer_role == "freelancer":
+        internal_rate = sim.freelancer_internal_rate_per_hour
+        total_hrs_str = (sim.schedule_result_json or {}).get("total_hours", "0")
+        internal_cost = None
+        margin = None
+        if internal_rate is not None:
+            total_hrs = Decimal(str(total_hrs_str))
+            internal_cost = float((total_hrs * Decimal(str(internal_rate))).quantize(TWO_DP, rounding=ROUND_HALF_UP))
+            margin = float((Decimal(str(sim.simulated_cost)) - Decimal(str(internal_cost))).quantize(TWO_DP, rounding=ROUND_HALF_UP))
+        payload["freelancer_internal_rate_per_hour"] = internal_rate
+        payload["internal_cost_estimate"] = internal_cost
+        payload["projected_margin"] = margin
+    return payload

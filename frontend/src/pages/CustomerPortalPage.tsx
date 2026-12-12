@@ -617,6 +617,20 @@ export function CustomerPortalPage() {
               </div>
             </div>
 
+            {/* Quick-Jump to BriefDNA, Shared Simulations & DoneProof */}
+            <div className="p-4 rounded-2xl bg-[#F8F7F2] border border-[#E3E1DC] flex flex-wrap items-center justify-between gap-3">
+              <div className="text-xs text-[#646464]">
+                <strong className="text-[#171717]">Assurance &amp; Delivery Tools:</strong> Inspect BriefDNA Knowledge Graph, shared Scope Simulator forecasts, or DoneProof final acceptance.
+              </div>
+              <button
+                type="button"
+                onClick={() => handleNavigateSection('progress')}
+                className="px-4 py-1.5 rounded-full bg-[#171717] hover:bg-[#4565EF] text-white text-xs font-bold cursor-pointer"
+              >
+                Open BriefDNA, Simulator &amp; DoneProof
+              </button>
+            </div>
+
             {/* Prominent AlignAI Shortcut whenever unresolved expectations exist */}
             {unresolvedAlignCount > 0 && (
               <div className="rounded-3xl bg-[#F7EFFB] border-2 border-[#7C3AED] p-5 flex flex-wrap items-center justify-between gap-4">
@@ -1033,17 +1047,6 @@ export function CustomerPortalPage() {
                 <AlignAIPanel projectId={id} onUpdated={() => void loadPortal()} />
               </section>
             )}
-
-            {/* BriefDNA Living Project Knowledge Graph (Customer Authorized View) */}
-            {id && (
-              <section id="portal-briefdna">
-                <BriefDNAPanel
-                  projectId={id}
-                  viewerRole="customer"
-                  onGraphUpdated={() => void loadPortal(true)}
-                />
-              </section>
-            )}
           </div>
         )}
 
@@ -1230,18 +1233,6 @@ export function CustomerPortalPage() {
                 </div>
               </div>
             </div>
-
-            {/* Scope Simulator (Customer What-If Impact Sandbox) */}
-            {id && (
-              <section id="portal-simulator">
-                <ScopeSimulatorPanel
-                  projectId={id}
-                  viewerRole="customer"
-                  tasks={tasks}
-                  onSubmittedForApproval={() => void loadPortal()}
-                />
-              </section>
-            )}
           </div>
         )}
 
@@ -1415,16 +1406,9 @@ export function CustomerPortalPage() {
               </div>
             </div>
 
-            {/* DoneProof Delivery Verification & Explicit Customer Final Acceptance */}
-            {id && (
-              <section id="portal-doneproof">
-                <DoneProofPanel
-                  projectId={id}
-                  viewerRole="customer"
-                  onAcceptanceUpdated={() => void loadPortal()}
-                />
-              </section>
-            )}
+            {id && <DoneProofPanel projectId={id} viewerRole="customer" onProjectUpdated={() => void loadPortal()} />}
+            {id && <ScopeSimulatorPanel projectId={id} viewerRole="customer" tasks={tasks} />}
+            {id && <BriefDNAPanel projectId={id} viewerRole="customer" />}
           </div>
         )}
       </main>

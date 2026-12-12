@@ -30,7 +30,7 @@ const CAFE_EXAMPLE =
   'Hi, I need a modern website for my cafe. Customers should see the menu and reserve tables. It should work on mobile, look premium and be completed ASAP.';
 
 export function LandingReviewPage() {
-  const { user } = useAuth();
+  const { user, setSession } = useAuth();
   const navigate = useNavigate();
 
   const [requestText, setRequestText] = useState('');
@@ -38,6 +38,7 @@ export function LandingReviewPage() {
   const [category, setCategory] = useState<string>('');
   const [categories, setCategories] = useState<CategoryOption[]>([]);
   const [loading, setLoading] = useState(false);
+  const [demoLoading, setDemoLoading] = useState(false);
   const [clarifying, setClarifying] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<AnalysisResult | null>(null);
@@ -227,6 +228,26 @@ export function LandingReviewPage() {
                 {user ? 'Open workspace' : 'Create a workspace'}
                 <ArrowRight className="w-4 h-4" />
               </Link>
+              <button
+                type="button"
+                disabled={demoLoading}
+                onClick={async () => {
+                  setDemoLoading(true);
+                  try {
+                    const res = await api.launchJudgeDemo();
+                    setSession({ access_token: res.access_token, token_type: 'bearer', expires_at: res.expires_at, user: res.user });
+                    navigate(res.workspace_path, { state: { judgeDemoCustomer: res.customer_demo_credentials } });
+                  } catch (err) {
+                    setError(err instanceof Error ? err.message : 'Unable to launch demo workspace.');
+                  } finally {
+                    setDemoLoading(false);
+                  }
+                }}
+                className="inline-flex items-center gap-2 px-5 py-3.5 rounded-full bg-[#FFC83D] hover:bg-[#F5BA26] border-2 border-[#171717] text-[#171717] font-bold text-sm transition-colors cursor-pointer disabled:opacity-60"
+              >
+                {demoLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Cpu className="w-4 h-4" />}
+                Launch Interactive Judge Demo
+              </button>
             </div>
           </motion.div>
 
@@ -581,22 +602,60 @@ export function LandingReviewPage() {
 
                       {q.suggested_options?.length > 0 && (
                         <div className="flex flex-wrap gap-1.5">
-                          {q.suggested_options.map((opt) => (
-                            <button
-                              key={opt}
-                              type="button"
-                              onClick={() =>
-                                setAnswers((prev) => ({ ...prev, [q.id]: { answer: opt, answer_type: 'custom' } }))
-                              }
-                              className={`text-xs px-3 py-1 rounded-full border font-medium transition-colors cursor-pointer ${
-                                answers[q.id]?.answer === opt
-                                  ? 'bg-[#171717] text-white border-[#171717]'
-                                  : 'bg-white text-[#171717] border-[#E3E1DC] hover:border-[#171717]'
-                              }`}
-                            >
-                              {opt}
-                            </button>
-                          ))}
+                          {q.suggested_options
+                            .filter((opt) => !/^not sure|^decide later/i.test(opt.trim()))
+                            .map((opt) => (
+                              <button
+                                key={opt}
+                                type="button"
+                                aria-pressed={answers[q.id]?.answer === opt}
+                                onClick={() =>
+                                  setAnswers((prev) => ({ ...prev, [q.id]: { answer: opt, answer_type: 'custom' } }))
+                                }
+                                className={`text-xs px-3 py-1 rounded-full border font-medium transition-colors cursor-pointer ${
+                                  answers[q.id]?.answer === opt
+                                    ? 'bg-[#171717] text-white border-[#171717]'
+                                    : 'bg-white text-[#171717] border-[#E3E1DC] hover:border-[#171717]'
+                                }`}
+                              >
+                                {answers[q.id]?.answer === opt ? '✓ ' : ''}
+                                {opt}
+                              </button>
+                            ))}
+                          <button
+                            type="button"
+                            aria-pressed={answers[q.id]?.answer_type === 'not_sure'}
+                            onClick={() =>
+                              setAnswers((prev) => ({
+                                ...prev,
+                                [q.id]: { answer: 'Not sure — needs clarification', answer_type: 'not_sure' },
+                              }))
+                            }
+                            className={`text-xs px-3 py-1 rounded-full border font-medium cursor-pointer ${
+                              answers[q.id]?.answer_type === 'not_sure'
+                                ? 'bg-[#FFC83D] text-[#171717] border-[#171717]'
+                                : 'bg-white text-[#78350F] border-[#FFC83D]'
+                            }`}
+                          >
+                            Not sure
+                          </button>
+                          <button
+                            type="button"
+                            aria-pressed={answers[q.id]?.answer_type === 'decide_later'}
+                            onClick={() =>
+                              setAnswers((prev) => ({
+                                ...prev,
+                                [q.id]: { answer: 'Decide later', answer_type: 'decide_later' },
+                              }))
+                            }
+                            className={`text-xs px-3 py-1 rounded-full border font-medium cursor-pointer ${
+                              answers[q.id]?.answer_type === 'decide_later'
+                                ? 'bg-[#171717] text-white border-[#171717]'
+                                : 'bg-white text-[#404040] border-[#E3E1DC]'
+                            }`}
+                          >
+                            Decide later
+                          </button>
                         </div>
                       )}
 
@@ -741,7 +800,7 @@ export function LandingReviewPage() {
       <footer className="bg-white border-t border-[#E3E1DC] py-8 mt-auto">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-wrap items-center justify-between gap-4 text-xs text-[#646464]">
           <div className="font-semibold text-[#171717]">
-            BriefReady
+            BriefReady · AI Requirement Intelligence &amp; Project Assurance
           </div>
           <div>Clear briefs. Better projects. Together.</div>
         </div>

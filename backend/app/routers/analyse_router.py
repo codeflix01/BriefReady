@@ -15,7 +15,7 @@ from app.schemas.contracts import (
     AnalyseRequest,
     AnalysisResultOut,
 )
-from app.security.auth import ALLOWED_AUDIO_EXTENSIONS, rate_limiter, validate_upload
+from app.security.auth import ALLOWED_AUDIO_EXTENSIONS, get_client_ip, rate_limiter, validate_upload
 
 router = APIRouter(prefix="/api", tags=["Instant Analysis (Workflow A)"])
 
@@ -36,8 +36,8 @@ async def analyse_guest_request(payload: AnalyseRequest, request: Request):
     Guest requests are processed transiently and are not permanently stored.
     """
     settings = get_settings()
-    client_ip = request.client.host if request.client else "unknown"
-    rate_limiter.check(f"analyse:{client_ip}", limit=settings.rate_limit_per_minute)
+    client_ip = get_client_ip(request)
+    rate_limiter.check(f"analyse:{client_ip}", limit=settings.ai_rate_limit_per_minute)
 
     text = payload.request_text
     if not text or not text.strip():
@@ -62,8 +62,8 @@ async def analyse_guest_request(payload: AnalyseRequest, request: Request):
 async def clarify_guest_request(payload: AnalyseClarifyRequest, request: Request):
     """Re-run analysis incorporating user answers to clarification questions (guest mode)."""
     settings = get_settings()
-    client_ip = request.client.host if request.client else "unknown"
-    rate_limiter.check(f"analyse:{client_ip}", limit=settings.rate_limit_per_minute)
+    client_ip = get_client_ip(request)
+    rate_limiter.check(f"analyse:{client_ip}", limit=settings.ai_rate_limit_per_minute)
 
     if not payload.original_request.strip():
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Original request is required.")
@@ -89,14 +89,14 @@ async def extract_guest_supporting_source(
 ):
     """Transient multimodal extraction for Standalone Guest Workflow A (NO database storage)."""
     settings = get_settings()
-    client_ip = request.client.host if request.client else "unknown"
+    client_ip = get_client_ip(request)
     rate_limiter.check(f"extract:{client_ip}", limit=settings.rate_limit_per_minute)
 
     safe_name: Optional[str] = None
     raw_bytes: Optional[bytes] = None
     if file is not None:
         raw_bytes = await file.read()
-        safe_name = validate_upload(file.filename or "upload.txt", len(raw_bytes), raw_bytes=raw_bytes)
+        safe_name = validate_upload(file.filename or "upload.txt", len(raw_bytes), content=raw_bytes)
         ext = "." + safe_name.rsplit(".", 1)[-1].lower() if "." in safe_name else ""
         if ext in ALLOWED_AUDIO_EXTENSIONS and not audio_consent:
             raise HTTPException(

@@ -508,42 +508,40 @@ def _deterministic_extract(
 
     # Pass 6: Explicit Dates, Budgets, Responsibilities, Revisions, Acceptance Criteria, Vague terms, Conditionals
     for dt in nlp.dates:
-        is_tent = bool(dt.get("tentative"))
+        is_uncertain = bool(dt.get("uncertain"))
         add_req(
-            title=f"{'Tentative timeline' if is_tent else 'Target timeline'}: {dt['quote']}",
+            title=f"Target timeline: {dt['quote']}",
             description=(
-                f"Customer gave a tentative timeline: '{dt['quote']}'."
-                if is_tent
+                f"Tentative timeline mention requiring confirmation: '{dt['quote']}'."
+                if is_uncertain
                 else f"Customer specified a timeline constraint: '{dt['quote']}'."
             ),
             category="timeline",
             req_type="timeline",
-            status="unclear" if is_tent else "confirmed",
+            status="unclear" if is_uncertain else "confirmed",
             quote=dt["quote"],
             start=dt["start"],
             end=dt["end"],
-            uncertainty_reason="Tentative/conditional wording makes the deadline unconfirmed." if is_tent else None,
+            uncertainty_reason="Timeline wording indicates uncertainty or approximation." if is_uncertain else None,
         )
 
     for bg in nlp.budgets:
-        is_tent = bool(bg.get("tentative"))
         add_req(
-            title=f"{'Tentative budget' if is_tent else 'Stated budget'}: {bg['quote']}",
+            title=f"Stated budget: {bg['quote']}",
             description=f"Customer stated a budget figure: '{bg['quote']}'.",
             category="budget",
             req_type="budget",
-            status="unclear" if is_tent else "confirmed",
+            status="confirmed",
             quote=bg["quote"],
             start=bg["start"],
             end=bg["end"],
-            uncertainty_reason="Tentative budget figure requires firm confirmation." if is_tent else None,
         )
 
     for resp in nlp.responsibilities:
         add_req(
             title=f"Responsibility: {resp['quote'][:54]}",
             description=f"Explicit ownership statement: '{resp['quote']}'.",
-            category="responsibilities",
+            category="constraints",
             req_type="responsibility",
             status="confirmed",
             quote=resp["quote"],
@@ -551,10 +549,10 @@ def _deterministic_extract(
             end=resp["end"],
         )
 
-    for rev in nlp.revisions:
+    for rev in getattr(nlp, "revisions", []):
         add_req(
-            title=f"Revision policy: {rev['quote'][:64]}",
-            description=f"Customer specified revision terms: '{rev['quote']}'.",
+            title=f"Revisions included: {rev['quote']}",
+            description=f"Explicit revision allowance stated: '{rev['quote']}'.",
             category="constraints",
             req_type="constraint",
             status="confirmed",
@@ -563,12 +561,12 @@ def _deterministic_extract(
             end=rev["end"],
         )
 
-    for acc in nlp.acceptance_criteria:
+    for acc in getattr(nlp, "acceptance_criteria", []):
         add_req(
-            title=f"Acceptance criteria: {acc['quote'][:64]}",
-            description=f"Customer stated explicit acceptance criteria: '{acc['quote']}'.",
-            category="acceptance",
-            req_type="non_functional",
+            title=f"Acceptance criterion: {acc['quote'][:120]}",
+            description=f"Explicit acceptance / sign-off criterion: '{acc['quote']}'.",
+            category="functional",
+            req_type="acceptance",
             status="confirmed",
             quote=acc["quote"],
             start=acc["start"],
@@ -727,31 +725,6 @@ async def extract_requirements(
         if status == "confirmed" and CONDITIONAL_EXCEPTION_CUE.search(g_quote) and rtype != "negative_constraint":
             status = "unclear"
 
-        # Category/type normalization so confirmed timeline/budget/responsibility/acceptance/revision items map into Brief parameters
-        _pre_ctx = text[max(0, grounded.start - 32) : grounded.start].lower()
-        _combined_lbl = f"{title} {desc} {g_quote}".lower()
-        if rtype != "negative_constraint":
-            if rtype == "timeline" or re.search(r"\b(?:deadline|due\s+date|launch\s+date|delivery\s+date|target\s+timeline|turnaround|eta)\b", _combined_lbl):
-                cat = "timeline"
-                rtype = "timeline"
-            elif rtype == "budget" or re.search(r"\b(?:budget|pricing|project\s+fee|total\s+cost)\b", title.lower()):
-                cat = "budget"
-                rtype = "budget"
-            elif rtype == "responsibility" or (
-                not re.search(r"\b(?:haven't|not\s+decided|undecided|unsure|who\s+will)\b", _combined_lbl)
-                and re.search(
-                    r"\b(?:client|customer|freelancer|developer|designer|agency)\s+(?:will\s+|shall\s+|must\s+)?(?:provide|supply|share|send|handle|manage|own)\b|\bcontent\s+provision\b",
-                    _combined_lbl,
-                )
-            ):
-                cat = "responsibilities"
-                rtype = "responsibility"
-            elif re.search(r"\b(?:acceptance\s+criteri|sign[- ]off|signed\s+off|uat|approval\s+criteri)\b", f"{_pre_ctx} {_combined_lbl}"):
-                cat = "acceptance"
-            elif re.search(r"\b(?:\d+\s+(?:rounds?\s+of\s+)?revisions?|revision\s+rounds?|revision\s+policy)\b", _combined_lbl):
-                cat = "constraints"
-                rtype = "constraint"
-
         prio = score_requirement_priority(
             title=title[:200],
             description=desc[:600],
@@ -812,15 +785,6 @@ async def extract_requirements(
                 already = True
                 break
             if len(sq) <= 45 and dq and sq and (dq in sq or sq in dq):
-                if (
-                    dreq.status == "confirmed"
-                    and m.status == "confirmed"
-                    and dreq.category in {"timeline", "budget", "responsibilities", "acceptance"}
-                    and m.category in {"constraints", "functional", "deliverables", "objectives"}
-                ):
-                    m.category = dreq.category
-                    if dreq.requirement_type in {"timeline", "budget", "responsibility"}:
-                        m.requirement_type = dreq.requirement_type
                 already = True
                 break
             if d_title_toks and m_title_toks and (len(d_title_toks & m_title_toks) / max(len(d_title_toks), 1)) >= 0.65:

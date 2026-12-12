@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
-import { api, getStoredToken, setStoredToken } from '../services/api';
+import { api, setStoredToken } from '../services/api';
 import type { AuthResponse, User } from '../types/api';
 
 interface AuthContextValue {
@@ -18,9 +18,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const refreshUser = async () => {
     try {
-      // Authenticates cleanly via HttpOnly briefready_session cookie OR active in-memory tab token
       const me = await api.me();
-      setUser(me);
+      if (me && typeof me.id === 'string') {
+        setUser(me);
+      } else {
+        setUser(null);
+      }
     } catch {
       setStoredToken(null);
       setUser(null);

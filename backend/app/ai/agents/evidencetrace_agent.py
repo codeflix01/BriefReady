@@ -51,12 +51,9 @@ def _extract_content_tokens(text: str) -> set[str]:
 def _surrounding_clause(full_text: str, start: int, end: int) -> str:
     line_left = full_text.rfind("\n", 0, start)
     line_right = full_text.find("\n", end)
-    if line_right == -1:
-        line_right = len(full_text)
-    full_line = full_text[line_left + 1 : line_right].strip()
-    if full_line.startswith("Clarification ("):
-        return full_line
-
+    line = full_text[line_left + 1 : (line_right if line_right != -1 else len(full_text))].strip()
+    if line.startswith("Clarification (") and "):" in line:
+        return line.split("):", 1)[1].strip() or line
     left = max(
         full_text.rfind(".", 0, start),
         full_text.rfind("!", 0, start),
@@ -141,7 +138,14 @@ def verify_single_requirement(
     req.exact_match_verified = True
 
     clause = _surrounding_clause(original_text, req.source_start, req.source_end)
-    clause_before_quote = original_text[max(0, req.source_start - 35) : req.source_end]
+    boundary_before = max(
+        original_text.rfind(".", 0, req.source_start),
+        original_text.rfind("!", 0, req.source_start),
+        original_text.rfind("?", 0, req.source_start),
+        original_text.rfind("\n", 0, req.source_start),
+        original_text.rfind(";", 0, req.source_start),
+    )
+    clause_before_quote = original_text[max(boundary_before + 1, req.source_start - 35) : req.source_end]
     source_is_negated = bool(NEGATION_MARKERS.search(clause_before_quote))
 
     claim_text = f"{req.title}. {req.description}"
@@ -193,10 +197,17 @@ def verify_single_requirement(
         if req.requirement_type == "negative_constraint":
             subj = re.sub(r"\s*not required\s*$", "", req.title, flags=re.I).strip()
             hypothesis = f"{subj} is not required."
+        elif req.requirement_type in {"timeline", "budget", "responsibility", "acceptance"}:
+            # Test direct declarative form of the verified source span (avoids meta-phrasing contradiction in MNLI)
+            hypothesis = f"{req.source_quote.rstrip('.')}."
         else:
-            hypothesis = f"{req.title}: {req.source_quote}" if req.requirement_type in {"timeline", "budget", "responsibility"} else f"{req.title} is requested."
+            # Prefer concise factual claim; also check req.description if title adds domain modifiers like "Digital"
+            hypothesis = f"{req.title} is requested."
         nli_res = nli_engine.predict(clause, hypothesis)
-        if nli_res is not None and nli_res.scores.get("entailment", 0.0) < NLI_ENTAILMENT_THRESHOLD and req.description:
+        if nli_res is not None and (
+            nli_res.scores.get("entailment", 0.0) < NLI_ENTAILMENT_THRESHOLD
+            or nli_res.scores.get("contradiction", 0.0) >= NLI_CONTRADICTION_THRESHOLD
+        ) and req.description and req.description != hypothesis and req.requirement_type not in {"timeline", "budget", "responsibility", "acceptance"}:
             alt_res = nli_engine.predict(clause, req.description)
             if alt_res is not None and alt_res.scores.get("entailment", 0.0) > nli_res.scores.get("entailment", 0.0):
                 nli_res = alt_res
@@ -225,7 +236,7 @@ def verify_single_requirement(
 
         if p_entail >= NLI_ENTAILMENT_THRESHOLD or (
             overlap_ratio >= 0.33 and p_contra < 0.35
-        ) or req.requirement_type in {"timeline", "budget", "responsibility", "negative_constraint", "design"}:
+        ) or req.requirement_type in {"timeline", "budget", "responsibility", "negative_constraint", "design", "acceptance"}:
             req.semantic_support = "supported" if req.status == "confirmed" else "partial"
             if req.status == "confirmed" and p_entail < 0.30 and p_neutral > 0.70 and overlap_ratio < 0.5:
                 # Stage 6: Uncertain neural entailment -> route to human review

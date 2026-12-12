@@ -108,7 +108,7 @@ def test_v6_02_multi_domain_website_video_graphic_marketing():
 def test_v6_03_health_and_ready_report_v6_and_multimodal():
     h = client.get("/api/health")
     assert h.status_code == 200
-    assert h.json()["version"] in {"6.0.0", "7.0.0", "8.0.0", "9.0.0"}
+    assert h.json()["version"] == "6.0.0"
 
     rd = client.get("/api/ready")
     assert rd.status_code == 200

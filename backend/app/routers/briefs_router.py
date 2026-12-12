@@ -7,7 +7,6 @@ rather than silently mutating the approved baseline.
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.ai.retrieval.rag_engine import index_project_record
@@ -235,38 +234,17 @@ def approve_brief(
             "workflow_disclaimer": "Approval records scope alignment inside BriefReady and is not a legally binding contract.",
         }
 
-    try:
-        db.add(
-            BriefApproval(
-                brief_version_id=bv.id,
-                project_id=project.id,
-                user_id=current_user.id,
-                user_role=member.role,
-                user_name=current_user.full_name,
-                note=payload.note,
-            )
+    db.add(
+        BriefApproval(
+            brief_version_id=bv.id,
+            project_id=project.id,
+            user_id=current_user.id,
+            user_role=member.role,
+            user_name=current_user.full_name,
+            note=payload.note,
         )
-        db.flush()
-    except IntegrityError:
-        # Control #34: Atomic race-condition handling on simultaneous double-click approvals
-        db.rollback()
-        bv = db.query(BriefVersion).filter(BriefVersion.id == brief_id).first()
-        stage = compute_brief_approval_stage(bv)
-        msg = (
-            "Mutually approved — ready for execution."
-            if stage == "mutually_approved"
-            else (
-                "Freelancer approved. Awaiting customer approval."
-                if member.role == "freelancer"
-                else "Customer approved. Awaiting freelancer approval."
-            )
-        )
-        return {
-            **serialize_brief(bv),
-            "idempotent_replay": True,
-            "message": msg,
-            "workflow_disclaimer": "Approval records scope alignment inside BriefReady and is not a legally binding contract.",
-        }
+    )
+    db.flush()
 
     approvals = db.query(BriefApproval).filter(BriefApproval.brief_version_id == bv.id).all()
     approved_roles = {a.user_role for a in approvals}
@@ -283,6 +261,9 @@ def approve_brief(
         bv.status = "approved"
         if project.status in {"awaiting_clarification", "under_review"}:
             project.status = "approved"
+        from app.ai.agents.scope_simulator_engine import mark_project_simulations_stale
+
+        mark_project_simulations_stale(db, project.id, f"New mutually approved baseline {bv.label} enacted.")
         msg = "Mutually approved — ready for execution."
     else:
         bv.status = "under_review"
@@ -318,12 +299,6 @@ def approve_brief(
     )
     db.commit()
     db.refresh(bv)
-    try:
-        from app.ai.agents.briefdna_engine import sync_project_graph
-        sync_project_graph(db, project.id)
-        db.commit()
-    except Exception:
-        db.rollback()
     event_bus.publish(project.id, "brief_approved", {"version": bv.version_number, "status": bv.status, "by_role": member.role})
     return {
         **serialize_brief(bv),

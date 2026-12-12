@@ -1,74 +1,36 @@
 import React, { useEffect, useState } from 'react';
-import {
-  AlertTriangle,
-  CheckCircle2,
-  Download,
-  FileCheck2,
-  Globe,
-  Loader2,
-  Play,
-  Plus,
-  RefreshCw,
-  ShieldCheck,
-  Trash2,
-  Upload,
-  XCircle,
-} from 'lucide-react';
+import { CheckCircle2, FileCheck2, Globe, Loader2, ShieldAlert, Upload } from 'lucide-react';
 import { api } from '../services/api';
-import type { DoneProofState, VerificationResultItem } from '../types/api';
+import type { DoneProofState } from '../types/api';
 
 interface DoneProofPanelProps {
   projectId: string;
   viewerRole: 'freelancer' | 'customer';
-  onAcceptanceUpdated?: () => void;
+  onProjectUpdated?: () => Promise<void> | void;
 }
 
-const STATUS_BADGE: Record<string, { label: string; cls: string }> = {
-  verified: { label: 'Verified', cls: 'bg-emerald-100 text-emerald-900 border-emerald-300' },
-  partially_verified: { label: 'Partially Verified', cls: 'bg-amber-100 text-amber-900 border-amber-300' },
-  failed: { label: 'Failed', cls: 'bg-red-100 text-red-900 border-red-300' },
-  unverifiable_from_evidence: { label: 'Unverifiable from Evidence', cls: 'bg-stone-100 text-stone-700 border-stone-300' },
-  human_review_required: { label: 'Human Review Required', cls: 'bg-indigo-100 text-indigo-900 border-indigo-300' },
-  verification_unavailable: { label: 'Verification Unavailable', cls: 'bg-orange-100 text-orange-900 border-orange-300' },
-};
-
-export function DoneProofPanel({ projectId, viewerRole, onAcceptanceUpdated }: DoneProofPanelProps) {
+export function DoneProofPanel({ projectId, viewerRole, onProjectUpdated }: DoneProofPanelProps) {
   const [state, setState] = useState<DoneProofState | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [feedback, setFeedback] = useState<string | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
 
-  // Add Evidence form
-  const [evTitle, setEvTitle] = useState('');
-  const [evText, setEvText] = useState('');
-  const [evUrl, setEvUrl] = useState('');
-  const [evFile, setEvFile] = useState<File | null>(null);
-
-  // Add Custom Criterion
-  const [showAddCrit, setShowAddCrit] = useState(false);
-  const [critTitle, setCritTitle] = useState('');
-  const [critExpected, setCritExpected] = useState('');
-
-  // Run verification
   const [targetUrl, setTargetUrl] = useState('');
-
-  // Final Human Acceptance & Mutual Waivers
-  const [acceptDecision, setAcceptDecision] = useState<'accepted' | 'revisions_requested'>('accepted');
-  const [acceptNotes, setAcceptNotes] = useState('');
-  const [waiverReason, setWaiverReason] = useState('');
-  const [ackUnverified, setAckUnverified] = useState(false);
-  const [waiverCritId, setWaiverCritId] = useState('');
-  const [waiverProposalReason, setWaiverProposalReason] = useState('');
+  const [selectedEvidenceId, setSelectedEvidenceId] = useState('');
+  const [evidenceNote, setEvidenceNote] = useState('');
+  const [evidenceFile, setEvidenceFile] = useState<File | null>(null);
+  const [waiverReason, setWaiverReason] = useState<Record<string, string>>({});
+  const [acceptanceNote, setAcceptanceNote] = useState('Reviewed verified deliverables and approved delivery.');
 
   const loadState = async () => {
     setLoading(true);
     setError(null);
     try {
-      const data = await api.getDoneProof(projectId);
-      setState(data);
+      const res = await api.getDoneProof(projectId);
+      setState(res);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load DoneProof state.');
+      setError(err instanceof Error ? err.message : 'Unable to load DoneProof state.');
     } finally {
       setLoading(false);
     }
@@ -78,39 +40,15 @@ export function DoneProofPanel({ projectId, viewerRole, onAcceptanceUpdated }: D
     void loadState();
   }, [projectId]);
 
-  const handleRegenerateCriteria = async () => {
-    setBusy('criteria');
+  const handleDerive = async () => {
+    setBusy('derive');
     setError(null);
     try {
-      const res = await api.regenerateDoneProofCriteria(projectId);
-      setFeedback(`Synced ${res.count} acceptance criteria from the approved brief and confirmed requirements.`);
-      await loadState();
+      const res = await api.deriveDoneProof(projectId, false);
+      setState(res);
+      setMessage('Acceptance criteria locked to mutually approved Brief version.');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to generate acceptance criteria.');
-    } finally {
-      setBusy(null);
-    }
-  };
-
-  const handleAddCriterion = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!critTitle.trim() || !critExpected.trim()) return;
-    setBusy('add_crit');
-    setError(null);
-    try {
-      await api.addDoneProofCriterion(projectId, {
-        title: critTitle.trim(),
-        expected_behavior: critExpected.trim(),
-        category: 'functionally_testable',
-        verification_method: 'semantic_nli',
-        is_proposal: false,
-      });
-      setCritTitle('');
-      setCritExpected('');
-      setShowAddCrit(false);
-      await loadState();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to add criterion.');
+      setError(err instanceof Error ? err.message : 'Could not derive criteria.');
     } finally {
       setBusy(null);
     }
@@ -118,89 +56,126 @@ export function DoneProofPanel({ projectId, viewerRole, onAcceptanceUpdated }: D
 
   const handleUploadEvidence = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!evText.trim() && !evUrl.trim() && !evFile) {
-      setError('Provide delivery notes, a live staging URL, or a file/screenshot.');
-      return;
-    }
     setBusy('evidence');
     setError(null);
-    setFeedback(null);
     try {
-      const form = new FormData();
-      form.append('title', evTitle.trim() || evFile?.name || evUrl.trim() || 'Delivery Evidence');
-      if (evText.trim()) form.append('content_text', evText.trim());
-      if (evUrl.trim()) form.append('source_url', evUrl.trim());
-      if (evFile) form.append('file', evFile);
-      await api.uploadDeliveryEvidence(projectId, form);
-      setEvTitle('');
-      setEvText('');
-      setEvUrl('');
-      setEvFile(null);
-      setFeedback('Delivery evidence ingested and SHA-256 hashed.');
+      const fd = new FormData();
+      if (evidenceNote.trim()) fd.append('evidence_note', evidenceNote.trim());
+      if (evidenceFile) fd.append('file', evidenceFile);
+      const uploaded = await api.uploadDoneProofEvidence(projectId, fd);
+      setSelectedEvidenceId(uploaded.id);
+      setEvidenceNote('');
+      setEvidenceFile(null);
       await loadState();
+      setMessage('Delivery evidence recorded with SHA-256 fingerprint.');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to upload delivery evidence.');
+      setError(err instanceof Error ? err.message : 'Evidence upload failed.');
     } finally {
       setBusy(null);
     }
   };
 
-  const handleRunVerification = async () => {
+  const handleVerify = async (e: React.FormEvent) => {
+    e.preventDefault();
     setBusy('verify');
     setError(null);
-    setFeedback(null);
+    setMessage(null);
     try {
-      const run = await api.runDoneProofVerification(projectId, targetUrl.trim() || undefined);
-      setFeedback(
-        `DoneProof verification completed in ${run.duration_ms}ms using engine '${run.browser_engine_used}'. Review every criterion below before final acceptance.`
-      );
-      await loadState();
+      const res = await api.runDoneProofVerification(projectId, {
+        target_url: targetUrl.trim() || undefined,
+        evidence_id: selectedEvidenceId || undefined,
+      });
+      setState(res);
+      const latestRun = res.runs[0];
+      if (latestRun) {
+        setMessage(
+          `Verification (${latestRun.worker_mode}): ${latestRun.passed_count} passed, ${latestRun.failed_count} failed, ${latestRun.unavailable_count} unavailable.`
+        );
+      }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Verification run failed.');
+      setError(err instanceof Error ? err.message : 'Verification failed.');
     } finally {
       setBusy(null);
     }
   };
 
-  const handleDownloadReport = async () => {
-    setBusy('report');
+  const handleReviewCriterion = async (critId: string, action: 'approve' | 'flag_issue') => {
+    setBusy(critId);
     setError(null);
     try {
-      const rep = await api.getDoneProofReport(projectId);
-      const blob = new Blob([rep.markdown_report], { type: 'text/markdown;charset=utf-8' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `DoneProof_Verification_Report_${projectId.slice(0, 8)}.md`;
-      a.click();
-      URL.revokeObjectURL(url);
+      const res = await api.reviewDoneProofCriterion(
+        projectId,
+        critId,
+        action,
+        action === 'approve' ? 'Customer inspected and approved criterion.' : 'Flagged for rework.'
+      );
+      setState(res);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to export verification report.');
+      setError(err instanceof Error ? err.message : 'Criterion review action failed.');
     } finally {
       setBusy(null);
     }
   };
 
-  const handleFinalAcceptance = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleProposeWaiver = async (critId: string) => {
+    const latestRun = state?.runs[0];
+    if (!latestRun) {
+      setError('Run DoneProof verification first before proposing a waiver.');
+      return;
+    }
+    const reason = (waiverReason[critId] || '').trim() || 'Mutually agreed alternative delivery artifact.';
+    setBusy(`waive_${critId}`);
+    setError(null);
+    try {
+      const res = await api.proposeDoneProofWaiver(projectId, {
+        criterion_id: critId,
+        verification_run_id: latestRun.id,
+        reason,
+      });
+      setState(res);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not propose waiver.');
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const handleRespondWaiver = async (waiverId: string, decision: 'approve' | 'reject') => {
+    setBusy(waiverId);
+    setError(null);
+    try {
+      const res = await api.respondDoneProofWaiver(projectId, waiverId, decision);
+      setState(res);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not respond to waiver.');
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const handleFinalAcceptance = async (decision: 'accepted' | 'changes_requested') => {
+    const latestRun = state?.runs[0];
+    if (!latestRun) {
+      setError('Run a verification check first before recording final acceptance.');
+      return;
+    }
     setBusy('accept');
     setError(null);
-    setFeedback(null);
     try {
-      await api.submitFinalAcceptance(projectId, {
-        decision: acceptDecision,
-        notes: acceptNotes.trim(),
-        unverified_acknowledged: ackUnverified,
-        waiver_reason: waiverReason.trim() || acceptNotes.trim(),
-        verification_run_id: state?.latest_run?.id || null,
+      const res = await api.acceptDoneProofDelivery(projectId, {
+        verification_run_id: latestRun.id,
+        customer_decision: decision,
+        decision_note: acceptanceNote.trim() || 'Recorded via DoneProof portal.',
       });
-      setAcceptNotes('');
-      setWaiverReason('');
-      setFeedback(`Human decision '${acceptDecision.replace(/_/g, ' ')}' recorded permanently in the project audit log.`);
-      await loadState();
-      onAcceptanceUpdated?.();
+      setState(res);
+      setMessage(
+        decision === 'accepted'
+          ? 'Final customer delivery acceptance recorded!'
+          : 'Rework / changes requested via DoneProof.'
+      );
+      if (onProjectUpdated) await onProjectUpdated();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Final acceptance submission failed.');
+      setError(err instanceof Error ? err.message : 'Could not record final acceptance.');
     } finally {
       setBusy(null);
     }
@@ -208,471 +183,235 @@ export function DoneProofPanel({ projectId, viewerRole, onAcceptanceUpdated }: D
 
   if (loading) {
     return (
-      <div className="bg-white border border-[#E6E2D8] rounded-xl p-10 flex items-center justify-center gap-2 text-stone-600">
-        <Loader2 className="w-5 h-5 animate-spin text-[#2F5D50]" />
-        <span>Loading DoneProof Delivery Verification & Acceptance...</span>
+      <div className="p-8 bg-white rounded-2xl border-2 border-[#171717] flex items-center gap-3 text-sm text-[#646464]">
+        <Loader2 className="w-5 h-5 animate-spin text-[#4565EF]" />
+        Loading DoneProof Acceptance &amp; Delivery Verification...
       </div>
     );
   }
 
-  const latestRun = state?.latest_run || null;
-  const summary = latestRun?.summary || {};
-  const waivers = state?.waivers || [];
-  const hasUnverifiedOrFailed =
-    (summary.failed || 0) > 0 ||
-    (summary.partially_verified || 0) > 0 ||
-    (summary.insufficient_evidence || 0) > 0 ||
-    (summary.unverifiable_from_evidence || 0) > 0 ||
-    (summary.human_review_required || 0) > 0 ||
-    (summary.verification_unavailable || 0) > 0;
-
   return (
-    <div className="space-y-6" data-testid="doneproof-panel">
-      {/* Header */}
-      <div className="bg-white border border-[#E6E2D8] rounded-xl p-5">
-        <div className="flex flex-wrap items-start justify-between gap-3">
+    <div className="bg-white rounded-2xl border-2 border-[#171717] shadow-[4px_4px_0px_#171717] p-5 space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5">
+          <span className="w-9 h-9 rounded-xl bg-[#EBF9F0] border border-[#5AC484] text-[#14532D] flex items-center justify-center">
+            <FileCheck2 className="w-5 h-5" />
+          </span>
           <div>
-            <div className="flex items-center gap-2">
-              <FileCheck2 className="w-5 h-5 text-[#2F5D50]" />
-              <h2 className="text-lg font-semibold text-[#1C1B18]">
-                DoneProof — Delivery Verification & Final Acceptance
-              </h2>
-            </div>
-            <p className="text-sm text-stone-600 mt-1">
-              Verify delivered work against every approved acceptance criterion using genuine evidence, Neural NLI semantic checks, and SSRF-safe web inspection. Subjective and backend-only criteria are never falsely marked verified.
+            <h3 className="text-lg font-bold text-[#171717]">DoneProof — Evidence-Backed Delivery Verification &amp; Acceptance</h3>
+            <p className="text-xs text-[#646464]">
+              Anchored strictly to the mutually approved brief. Runs pinned staging checks, document NLI checks, mutual waivers &amp; customer sign-off.
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={handleRegenerateCriteria}
-              disabled={busy !== null}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-[#E6E2D8] bg-[#F8F7F4] text-stone-700 hover:bg-stone-100"
-            >
-              {busy === 'criteria' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
-              Sync Criteria from Brief
-            </button>
-            <button
-              type="button"
-              onClick={handleDownloadReport}
-              disabled={busy !== null || !latestRun}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-[#1C1B18] text-white hover:bg-stone-800 disabled:opacity-50"
-            >
-              <Download className="w-3.5 h-3.5" />
-              Export Report (.md)
-            </button>
-          </div>
         </div>
-
-        {/* Honest Browser Verifier Runtime Notice */}
-        {state?.browser_runtime && (
-          <div className="mt-3 p-3 rounded-lg bg-[#F8F7F4] border border-[#E6E2D8] text-xs flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <strong className="text-[#1C1B18]">Web Verification Engine:</strong>{' '}
-              <span className="font-mono text-[#2F5D50]">{state.browser_runtime.engine}</span>
-              {!state.browser_runtime.chromium_available && state.browser_runtime.reason && (
-                <span className="text-stone-600 ml-2">({state.browser_runtime.reason})</span>
-              )}
-            </div>
-            <span className="text-stone-500">SSRF Protected • Allowlisted Checks Only</span>
-          </div>
-        )}
-
-        {error && (
-          <div className="mt-3 p-3 rounded-lg bg-red-50 border border-red-200 text-sm text-red-800">{error}</div>
-        )}
-        {feedback && (
-          <div className="mt-3 p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-sm text-emerald-900">
-            {feedback}
-          </div>
-        )}
-      </div>
-
-      {/* Step 1: Approved Acceptance Criteria */}
-      <div className="bg-white border border-[#E6E2D8] rounded-xl p-5 space-y-3">
-        <div className="flex items-center justify-between">
-          <h3 className="text-sm font-semibold text-[#1C1B18]">
-            1. Acceptance Criteria ({state?.criteria.length || 0})
-          </h3>
+        {state?.ready_for_doneproof && (
           <button
             type="button"
-            onClick={() => setShowAddCrit((v) => !v)}
-            className="inline-flex items-center gap-1 text-xs font-medium text-[#2F5D50] hover:underline"
+            onClick={handleDerive}
+            disabled={busy === 'derive'}
+            className="px-3.5 py-2 rounded-full bg-[#171717] hover:bg-[#4565EF] text-white text-xs font-bold cursor-pointer"
           >
-            <Plus className="w-3.5 h-3.5" /> Add Criterion
+            {busy === 'derive' ? 'Deriving...' : 'Sync Approved Criteria'}
           </button>
-        </div>
-
-        {showAddCrit && (
-          <form onSubmit={handleAddCriterion} className="p-3 rounded-lg bg-[#F8F7F4] border border-[#E6E2D8] space-y-2">
-            <input
-              type="text"
-              value={critTitle}
-              onChange={(e) => setCritTitle(e.target.value)}
-              placeholder="Criterion title (e.g., Responsive mobile layout at 390px)"
-              className="w-full px-3 py-1.5 text-sm rounded border border-[#E6E2D8] bg-white"
-              required
-            />
-            <textarea
-              rows={2}
-              value={critExpected}
-              onChange={(e) => setCritExpected(e.target.value)}
-              placeholder="Expected verifiable behavior..."
-              className="w-full px-3 py-1.5 text-sm rounded border border-[#E6E2D8] bg-white"
-              required
-            />
-            <button
-              type="submit"
-              disabled={busy === 'add_crit'}
-              className="px-3 py-1.5 text-xs font-medium rounded bg-[#2F5D50] text-white"
-            >
-              Save Acceptance Criterion
-            </button>
-          </form>
         )}
-
-        <div className="grid sm:grid-cols-2 gap-2.5">
-          {(state?.criteria || []).map((c) => (
-            <div key={c.id} className="p-3 rounded-lg bg-[#F8F7F4] border border-[#E6E2D8] text-xs space-y-1">
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-mono font-semibold text-[#2F5D50]">{c.criterion_code}</span>
-                <div className="flex items-center gap-1.5">
-                  <span className="px-1.5 py-0.5 rounded bg-white border border-stone-200 text-stone-600">
-                    {c.category}
-                  </span>
-                  <span className="px-1.5 py-0.5 rounded bg-white border border-stone-200 text-stone-600">
-                    {c.verification_method.replace(/_/g, ' ')}
-                  </span>
-                </div>
-              </div>
-              <div className="font-semibold text-sm text-[#1C1B18]">{c.title}</div>
-              <div className="text-stone-600">{c.expected_behavior}</div>
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${c.is_approved_baseline ? 'bg-emerald-100 text-emerald-900' : 'bg-amber-100 text-amber-900'}`}>
-                  {c.is_approved_baseline ? 'Approved Baseline' : 'Proposal (Requires Mutual Approval)'}
-                </span>
-                {c.is_proposal && (
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      setBusy(`approve-crit:${c.id}`);
-                      setError(null);
-                      try {
-                        await api.approveDoneProofCriterion(projectId, c.id);
-                        await loadState();
-                      } catch (err) {
-                        setError(err instanceof Error ? err.message : 'Unable to approve criterion.');
-                      } finally {
-                        setBusy(null);
-                      }
-                    }}
-                    className="px-2.5 py-0.5 rounded bg-[#2F5D50] text-white text-[11px] font-semibold hover:bg-[#254A40]"
-                  >
-                    Approve Criterion ({viewerRole})
-                  </button>
-                )}
-                {c.human_review_status && (
-                  <span className="px-2 py-0.5 rounded bg-indigo-100 text-indigo-900 text-[11px] font-semibold">
-                    Human Review: {c.human_review_status}
-                  </span>
-                )}
-              </div>
-            </div>
-          ))}
-        </div>
       </div>
 
-      {/* Step 2: Delivery Evidence & Run Verification */}
-      <div className="grid lg:grid-cols-2 gap-5">
-        <form onSubmit={handleUploadEvidence} className="bg-white border border-[#E6E2D8] rounded-xl p-5 space-y-3">
-          <div className="flex items-center gap-2 text-sm font-semibold text-[#1C1B18]">
-            <Upload className="w-4 h-4 text-[#2F5D50]" />
-            2. Submit Delivery Evidence ({state?.evidence.length || 0} items)
-          </div>
-          <input
-            type="text"
-            value={evTitle}
-            onChange={(e) => setEvTitle(e.target.value)}
-            placeholder="Evidence title (e.g., Staging Build v1, QA Test Log, Mobile Screenshot)"
-            className="w-full px-3 py-2 text-sm rounded-lg border border-[#E6E2D8] bg-[#F8F7F4]"
-          />
-          <textarea
-            rows={3}
-            value={evText}
-            onChange={(e) => setEvText(e.target.value)}
-            placeholder="Paste delivery notes, test output, or completed deliverable summary..."
-            className="w-full px-3 py-2 text-sm rounded-lg border border-[#E6E2D8] bg-[#F8F7F4]"
-          />
-          <div className="grid sm:grid-cols-2 gap-2">
-            <input
-              type="url"
-              value={evUrl}
-              onChange={(e) => setEvUrl(e.target.value)}
-              placeholder="Optional public preview URL (https://...)"
-              className="px-3 py-2 text-xs rounded-lg border border-[#E6E2D8] bg-[#F8F7F4]"
-            />
-            <input
-              type="file"
-              onChange={(e) => setEvFile(e.target.files?.[0] || null)}
-              className="text-xs text-stone-600 file:mr-2 file:py-1.5 file:px-2.5 file:rounded file:border-0 file:bg-stone-200 file:text-stone-800"
-            />
-          </div>
-          <button
-            type="submit"
-            disabled={busy !== null}
-            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-lg bg-[#1C1B18] text-white hover:bg-stone-800 disabled:opacity-60"
-          >
-            {busy === 'evidence' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
-            Ingest Delivery Evidence
-          </button>
-
-          {(state?.evidence.length || 0) > 0 && (
-            <div className="pt-2 border-t border-[#E6E2D8] space-y-1.5 max-h-44 overflow-y-auto">
-              {state!.evidence.map((ev) => (
-                <div key={ev.id} className="flex items-center justify-between gap-2 p-2 rounded bg-[#F8F7F4] text-xs">
-                  <div className="truncate">
-                    <span className="font-medium text-[#1C1B18]">{ev.title}</span>
-                    <span className="text-stone-500 ml-2">({ev.evidence_type})</span>
-                    <span className="font-mono text-[10px] text-stone-400 ml-2">sha256:{ev.content_hash.slice(0, 8)}</span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      await api.deleteDeliveryEvidence(projectId, ev.id);
-                      await loadState();
-                    }}
-                    className="text-stone-400 hover:text-red-600"
-                    aria-label="Remove evidence"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
-        </form>
-
-        {/* Run Verification Box */}
-        <div className="bg-white border border-[#E6E2D8] rounded-xl p-5 space-y-3 flex flex-col justify-between">
-          <div className="space-y-3">
-            <div className="flex items-center gap-2 text-sm font-semibold text-[#1C1B18]">
-              <Globe className="w-4 h-4 text-[#2F5D50]" />
-              3. Run Automated + Semantic Verification
-            </div>
-            <p className="text-xs text-stone-600">
-              Optionally provide a public HTTPS staging/production URL to execute allowlisted web checks (page load, mobile 390px responsiveness, forms, internal links, and screenshots). Private IPs and localhost are blocked by SSRF guards.
-            </p>
-            <input
-              type="url"
-              value={targetUrl}
-              onChange={(e) => setTargetUrl(e.target.value)}
-              placeholder="https://your-staging-site.example.com (optional)"
-              className="w-full px-3 py-2 text-sm rounded-lg border border-[#E6E2D8] bg-[#F8F7F4] focus:bg-white"
-            />
-          </div>
-          <button
-            type="button"
-            onClick={handleRunVerification}
-            disabled={busy !== null}
-            className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold rounded-lg bg-[#2F5D50] text-white hover:bg-[#254A40] disabled:opacity-60"
-          >
-            {busy === 'verify' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Play className="w-4 h-4" />}
-            Run DoneProof Verification
-          </button>
+      {error && (
+        <div role="alert" className="p-3 rounded-xl bg-[#FEF2F2] border border-[#FCA5A5] text-xs text-[#991B1B]">
+          {error}
         </div>
-      </div>
-
-      {/* Step 4: Latest Verification Results */}
-      {latestRun && (
-        <div className="bg-white border border-[#E6E2D8] rounded-xl p-5 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h3 className="text-sm font-semibold text-[#1C1B18]">
-                4. Verification Results (Engine: {latestRun.browser_engine_used} • {latestRun.duration_ms}ms)
-              </h3>
-              {latestRun.is_stale && (
-                <div className="mt-1 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-300 text-xs font-medium">
-                  <AlertTriangle className="w-3.5 h-3.5" />
-                  Stale Run: {latestRun.stale_reason || 'Approved brief, criteria, or evidence changed — re-run before acceptance.'}
-                </div>
-              )}
-            </div>
-            <div className="flex flex-wrap gap-1.5 text-xs">
-              <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-900 font-medium">
-                Verified: {summary.verified || 0}
-              </span>
-              <span className="px-2 py-0.5 rounded bg-amber-100 text-amber-900 font-medium">
-                Partial: {summary.partially_verified || 0}
-              </span>
-              <span className="px-2 py-0.5 rounded bg-red-100 text-red-900 font-medium">
-                Failed: {summary.failed || 0}
-              </span>
-              <span className="px-2 py-0.5 rounded bg-indigo-100 text-indigo-900 font-medium">
-                Human Review: {summary.human_review_required || 0}
-              </span>
-              <span className="px-2 py-0.5 rounded bg-stone-100 text-stone-700 font-medium">
-                Insufficient: {(summary.insufficient_evidence || 0) + (summary.unverifiable_from_evidence || 0)}
-              </span>
-              {(summary.verification_unavailable || 0) > 0 && (
-                <span className="px-2 py-0.5 rounded bg-orange-100 text-orange-900 font-medium">
-                  Unavailable: {summary.verification_unavailable}
-                </span>
-              )}
-            </div>
-          </div>
-
-          <div className="space-y-2.5">
-            {latestRun.results.map((r: VerificationResultItem) => {
-              const badge = STATUS_BADGE[r.status] || { label: r.status, cls: 'bg-stone-100 text-stone-700' };
-              return (
-                <div key={r.id} className="p-3.5 rounded-lg bg-[#FAF9F6] border border-[#E6E2D8] text-xs space-y-1.5">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="font-semibold text-sm text-[#1C1B18]">
-                      <span className="font-mono text-[#2F5D50] mr-1.5">{r.criterion_code}</span>
-                      {r.criterion_title}
-                    </div>
-                    <span className={`px-2.5 py-0.5 rounded-full border font-semibold ${badge.cls}`}>
-                      {badge.label}
-                    </span>
-                  </div>
-                  <div className="grid sm:grid-cols-2 gap-2 pt-1">
-                    <div>
-                      <span className="font-semibold text-stone-500">Expected:</span>{' '}
-                      <span className="text-stone-800">{r.expected_condition}</span>
-                    </div>
-                    <div>
-                      <span className="font-semibold text-stone-500">Observed:</span>{' '}
-                      <span className="text-stone-800">{r.observed_result}</span>
-                    </div>
-                  </div>
-                  <div className="text-stone-700">{r.explanation}</div>
-                  {r.corrective_action && (
-                    <div className="p-2 rounded bg-amber-50 border border-amber-200 text-amber-900">
-                      <strong>Next Step:</strong> {r.corrective_action}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-
-          {/* Limitations Disclosure */}
-          {(latestRun.limitations || []).length > 0 && (
-            <div className="p-3 rounded-lg bg-stone-50 border border-stone-200 text-xs text-stone-700">
-              <strong>Verification Limitations:</strong> {latestRun.limitations.join(' ')}
-            </div>
-          )}
+      )}
+      {message && (
+        <div className="p-3 rounded-xl bg-[#EBF9F0] border border-[#5AC484] text-xs text-[#14532D] font-medium">
+          {message}
         </div>
       )}
 
-      {/* Step 4b: Mutual Waivers (Required for Failed Contractual Criteria) */}
-      {latestRun && hasUnverifiedOrFailed && (
-        <div className="bg-white border border-[#E6E2D8] rounded-xl p-5 space-y-3">
-          <div className="flex items-center justify-between gap-2">
-            <h3 className="text-sm font-semibold text-[#1C1B18]">
-              Mutual Waiver Records ({waivers.length}) — Never Classified as Verified
-            </h3>
-            <span className="text-[11px] text-stone-500">Both Freelancer + Customer must approve</span>
-          </div>
-          <div className="grid sm:grid-cols-3 gap-2">
-            <select
-              value={waiverCritId}
-              onChange={(e) => setWaiverCritId(e.target.value)}
-              className="px-2.5 py-1.5 text-xs rounded border border-[#E6E2D8] bg-[#F8F7F4]"
-            >
-              <option value="">Select failed/unresolved criterion...</option>
-              {(state?.criteria || []).map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.criterion_code}: {c.title}
-                </option>
-              ))}
-            </select>
-            <input
-              type="text"
-              value={waiverProposalReason}
-              onChange={(e) => setWaiverProposalReason(e.target.value)}
-              placeholder="Written reason for mutual waiver (>= 10 chars)"
-              className="px-2.5 py-1.5 text-xs rounded border border-[#E6E2D8] bg-[#F8F7F4]"
-            />
-            <button
-              type="button"
-              disabled={busy !== null || !waiverCritId || waiverProposalReason.trim().length < 10}
-              onClick={async () => {
-                setBusy('propose_waiver');
-                setError(null);
-                try {
-                  await api.proposeMutualWaiver(projectId, {
-                    criterion_id: waiverCritId,
-                    verification_run_id: latestRun.id,
-                    reason: waiverProposalReason.trim(),
-                  });
-                  setWaiverCritId('');
-                  setWaiverProposalReason('');
-                  setFeedback('Mutual waiver proposed. Counterpart approval is required before acceptance.');
-                  await loadState();
-                } catch (err) {
-                  setError(err instanceof Error ? err.message : 'Unable to propose waiver.');
-                } finally {
-                  setBusy(null);
-                }
-              }}
-              className="px-3 py-1.5 text-xs font-semibold rounded bg-[#1C1B18] text-white disabled:opacity-50"
-            >
-              Propose Mutual Waiver
-            </button>
+      {!state?.ready_for_doneproof ? (
+        <div className="p-4 rounded-xl bg-[#FFFBEB] border border-[#F59E0B] text-xs text-[#92400E] flex items-center gap-2">
+          <ShieldAlert className="w-4 h-4 shrink-0" />
+          <span>{state?.blocker || 'Mutually approve a Project Brief version first to unlock DoneProof verification.'}</span>
+        </div>
+      ) : (
+        <>
+          <div className="text-xs bg-[#F8F7F2] px-3.5 py-2 rounded-xl border border-[#E3E1DC] flex flex-wrap justify-between gap-2">
+            <span>
+              Anchored Brief: <strong>{state.approved_brief_label}</strong>
+            </span>
+            <span className="font-mono text-[11px] text-[#646464]">
+              Hash: {state.brief_content_hash?.slice(0, 12)}...
+            </span>
           </div>
 
-          {waivers.length > 0 && (
-            <div className="space-y-2 pt-1">
-              {waivers.map((w) => (
-                <div key={w.id} className="p-2.5 rounded-lg bg-[#FAF9F6] border border-[#E6E2D8] text-xs flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <span className="font-mono font-semibold text-[#2F5D50] mr-1.5">{w.criterion_code}</span>
-                    <span className="font-semibold text-[#1C1B18]">{w.criterion_title}</span>
-                    <span className="ml-2 px-2 py-0.5 rounded-full bg-stone-200 text-stone-800 text-[10px] font-semibold">
-                      {w.status.replace(/_/g, ' ')}
-                    </span>
-                    <div className="text-stone-600 mt-0.5">{w.reason}</div>
+          {/* Evidence & Verification Controls */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <form onSubmit={handleUploadEvidence} className="p-4 rounded-xl bg-[#F8F7F2] border border-[#E3E1DC] space-y-2.5">
+              <div className="text-xs font-bold uppercase text-[#404040] flex items-center gap-1.5">
+                <Upload className="w-3.5 h-3.5" /> 1. Submit Delivery Artifact / Release Notes
+              </div>
+              <textarea
+                rows={2}
+                value={evidenceNote}
+                onChange={(e) => setEvidenceNote(e.target.value)}
+                placeholder="Paste release notes or completed deliverables summary..."
+                className="w-full rounded-lg border border-[#E3E1DC] bg-white px-3 py-2 text-xs"
+              />
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <input
+                  type="file"
+                  accept=".txt,.md,.pdf,.docx,.png,.jpg,.jpeg,.webp"
+                  onChange={(e) => setEvidenceFile(e.target.files?.[0] || null)}
+                  className="text-xs"
+                />
+                <button
+                  type="submit"
+                  disabled={busy === 'evidence'}
+                  className="px-3.5 py-1.5 rounded-full bg-white border-2 border-[#171717] text-xs font-bold cursor-pointer"
+                >
+                  {busy === 'evidence' ? 'Hashing...' : 'Save Evidence'}
+                </button>
+              </div>
+            </form>
+
+            <form onSubmit={handleVerify} className="p-4 rounded-xl bg-[#F8F7F2] border border-[#E3E1DC] space-y-2.5">
+              <div className="text-xs font-bold uppercase text-[#404040] flex items-center gap-1.5">
+                <Globe className="w-3.5 h-3.5" /> 2. Execute DoneProof Verification Run
+              </div>
+              <input
+                type="url"
+                value={targetUrl}
+                onChange={(e) => setTargetUrl(e.target.value)}
+                placeholder="Public staging URL (optional, e.g. https://demo.example.com)"
+                className="w-full rounded-lg border border-[#E3E1DC] bg-white px-3 py-1.5 text-xs"
+              />
+              <div className="flex flex-wrap items-center gap-2">
+                <select
+                  value={selectedEvidenceId}
+                  onChange={(e) => setSelectedEvidenceId(e.target.value)}
+                  className="flex-1 rounded-lg border border-[#E3E1DC] bg-white px-2.5 py-1.5 text-xs"
+                >
+                  <option value="">-- Select uploaded evidence note/file (optional) --</option>
+                  {state.evidences.map((ev) => (
+                    <option key={ev.id} value={ev.id}>
+                      {ev.filename || ev.evidence_type} ({ev.file_sha256?.slice(0, 8)})
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="submit"
+                  disabled={busy === 'verify'}
+                  className="px-4 py-1.5 rounded-full bg-[#4565EF] hover:bg-[#171717] text-white text-xs font-bold cursor-pointer"
+                >
+                  {busy === 'verify' ? 'Verifying...' : 'Run Verification'}
+                </button>
+              </div>
+            </form>
+          </div>
+
+          {/* Acceptance Criteria List */}
+          <div className="space-y-2.5">
+            <h4 className="text-xs font-bold uppercase text-[#404040]">
+              Acceptance Criteria ({state.criteria.length})
+            </h4>
+            {state.criteria.map((c) => (
+              <div key={c.id} className="p-3.5 rounded-xl border border-[#E3E1DC] bg-[#F8F7F2] space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="font-bold text-sm text-[#171717]">
+                    <span className="font-mono text-xs text-[#4565EF] mr-1.5">{c.criterion_code}</span>
+                    {c.title}
+                    {c.is_exclusion_check && (
+                      <span className="ml-2 px-2 py-0.5 rounded-full bg-[#FEF2F2] text-[#991B1B] text-[10px] font-bold">
+                        Exclusion Guard
+                      </span>
+                    )}
                   </div>
-                  {w.status === 'pending_counterpart' && w.requested_by_role !== viewerRole && (
-                    <div className="flex items-center gap-1.5">
+                  <span
+                    className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase ${
+                      c.status === 'passed' || c.status === 'human_approved' || c.status === 'waived'
+                        ? 'bg-[#EBF9F0] text-[#14532D]'
+                        : c.status === 'failed'
+                        ? 'bg-[#FEF2F2] text-[#991B1B]'
+                        : 'bg-[#FFFBEB] text-[#92400E]'
+                    }`}
+                  >
+                    {c.status.replace('_', ' ')}
+                  </span>
+                </div>
+
+                {c.latest_result && (
+                  <div className="text-xs bg-white p-2.5 rounded-lg border border-[#E3E1DC] text-[#404040]">
+                    {c.latest_result.evidence_summary}
+                  </div>
+                )}
+
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  {viewerRole === 'customer' && c.status !== 'human_approved' && (
+                    <button
+                      type="button"
+                      onClick={() => handleReviewCriterion(c.id, 'approve')}
+                      disabled={busy === c.id}
+                      className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#14532D] text-white text-xs font-bold cursor-pointer"
+                    >
+                      <CheckCircle2 className="w-3.5 h-3.5" /> Approve Criterion
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => handleReviewCriterion(c.id, 'flag_issue')}
+                    disabled={busy === c.id}
+                    className="px-3 py-1 rounded-full bg-white border border-[#991B1B] text-[#991B1B] text-xs font-bold cursor-pointer"
+                  >
+                    Flag Issue
+                  </button>
+                  {state.runs.length > 0 && c.status !== 'waived' && c.status !== 'passed' && (
+                    <>
+                      <input
+                        type="text"
+                        value={waiverReason[c.id] || ''}
+                        onChange={(e) => setWaiverReason((p) => ({ ...p, [c.id]: e.target.value }))}
+                        placeholder="Waiver justification..."
+                        className="rounded-lg border border-[#E3E1DC] bg-white px-2.5 py-1 text-xs"
+                      />
                       <button
                         type="button"
-                        disabled={busy !== null}
-                        onClick={async () => {
-                          setBusy(`approve-waiver:${w.id}`);
-                          setError(null);
-                          try {
-                            await api.approveMutualWaiver(projectId, w.id);
-                            setFeedback(`Mutual waiver for ${w.criterion_code} confirmed by ${viewerRole}.`);
-                            await loadState();
-                          } catch (err) {
-                            setError(err instanceof Error ? err.message : 'Unable to confirm mutual waiver.');
-                          } finally {
-                            setBusy(null);
-                          }
-                        }}
-                        className="px-2.5 py-1 rounded bg-[#2F5D50] text-white font-semibold disabled:opacity-60"
+                        onClick={() => handleProposeWaiver(c.id)}
+                        disabled={busy === `waive_${c.id}`}
+                        className="px-3 py-1 rounded-full bg-white border border-[#171717] text-xs font-bold cursor-pointer"
                       >
-                        Confirm Waiver ({viewerRole})
+                        Propose Mutual Waiver
+                      </button>
+                    </>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Pending Waivers */}
+          {state.waivers.length > 0 && (
+            <div className="space-y-2">
+              <h4 className="text-xs font-bold uppercase text-[#404040]">Mutual Acceptance Waivers</h4>
+              {state.waivers.map((w) => (
+                <div key={w.id} className="p-3 rounded-xl bg-[#FFFBEB] border border-[#F59E0B] text-xs flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <strong>{w.status.replace('_', ' ')}</strong>: {w.reason}
+                    <div className="text-[11px] text-[#646464]">
+                      Freelancer: {w.freelancer_approved ? 'Approved' : 'Pending'} · Customer: {w.customer_approved ? 'Approved' : 'Pending'}
+                    </div>
+                  </div>
+                  {w.status === 'pending_counterpart' && (
+                    <div className="flex gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => handleRespondWaiver(w.id, 'approve')}
+                        className="px-3 py-1 rounded-full bg-[#14532D] text-white font-bold cursor-pointer"
+                      >
+                        Approve Waiver
                       </button>
                       <button
                         type="button"
-                        disabled={busy !== null}
-                        onClick={async () => {
-                          setBusy(`reject-waiver:${w.id}`);
-                          setError(null);
-                          try {
-                            await api.rejectMutualWaiver(projectId, w.id);
-                            setFeedback(`Mutual waiver for ${w.criterion_code} rejected by ${viewerRole}.`);
-                            await loadState();
-                          } catch (err) {
-                            setError(err instanceof Error ? err.message : 'Unable to reject mutual waiver.');
-                          } finally {
-                            setBusy(null);
-                          }
-                        }}
-                        className="px-2.5 py-1 rounded border border-red-300 text-red-700 font-semibold disabled:opacity-60"
+                        onClick={() => handleRespondWaiver(w.id, 'reject')}
+                        className="px-3 py-1 rounded-full bg-white border border-[#991B1B] text-[#991B1B] font-bold cursor-pointer"
                       >
                         Reject
                       </button>
@@ -682,100 +421,46 @@ export function DoneProofPanel({ projectId, viewerRole, onAcceptanceUpdated }: D
               ))}
             </div>
           )}
-        </div>
-      )}
 
-      {/* Step 5: Explicit Human Final Acceptance */}
-      <div className="bg-white border border-[#E6E2D8] rounded-xl p-5 space-y-4">
-        <div className="flex items-center gap-2 text-sm font-semibold text-[#1C1B18]">
-          <ShieldCheck className="w-4 h-4 text-[#2F5D50]" />
-          5. Explicit Human Final Acceptance ({viewerRole})
-        </div>
-        <p className="text-xs text-stone-600">
-          Automated verification never auto-accepts a project. Final sign-off is always an explicit human decision recorded with timestamp and attribution.
-        </p>
-
-        <form onSubmit={handleFinalAcceptance} className="space-y-3">
-          <div className="flex flex-wrap gap-2">
-            {(
-              [
-                ['accepted', 'Accept Delivery', CheckCircle2],
-                ['revisions_requested', 'Request Revisions', AlertTriangle],
-              ] as const
-            ).map(([val, label, Icon]) => (
-              <button
-                key={val}
-                type="button"
-                onClick={() => setAcceptDecision(val)}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border ${
-                  acceptDecision === val
-                    ? 'bg-[#1C1B18] text-white border-[#1C1B18]'
-                    : 'bg-[#F8F7F4] text-stone-700 border-[#E6E2D8]'
-                }`}
-              >
-                <Icon className="w-3.5 h-3.5" />
-                {label}
-              </button>
-            ))}
-          </div>
-
-          <textarea
-            rows={2}
-            value={acceptNotes}
-            onChange={(e) => setAcceptNotes(e.target.value)}
-            placeholder="Record acceptance notes or requested revisions..."
-            className="w-full px-3 py-2 text-sm rounded-lg border border-[#E6E2D8] bg-[#F8F7F4]"
-          />
-
-          {acceptDecision === 'accepted' && hasUnverifiedOrFailed && (
-            <div className="p-3 rounded-lg bg-amber-50 border border-amber-300 space-y-2 text-xs text-amber-900">
-              <label className="flex items-start gap-2 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={ackUnverified}
-                  onChange={(e) => setAckUnverified(e.target.checked)}
-                  className="mt-0.5"
-                />
-                <span>
-                  I explicitly acknowledge that one or more criteria are currently failed, unverified, or pending human review, and I accept this delivery with a recorded waiver.
-                </span>
-              </label>
-              <input
-                type="text"
-                value={waiverReason}
-                onChange={(e) => setWaiverReason(e.target.value)}
-                placeholder="Written waiver reason (minimum 10 characters, required for audit trail)..."
-                className="w-full px-3 py-1.5 text-xs rounded border border-amber-300 bg-white text-stone-800"
+          {/* Customer Final Acceptance Gate */}
+          {viewerRole === 'customer' && state.runs.length > 0 && (
+            <div className="p-4 rounded-xl bg-[#EBF9F0] border-2 border-[#5AC484] space-y-2.5">
+              <div className="text-sm font-bold text-[#14532D]">Customer Final Delivery Sign-Off</div>
+              <textarea
+                rows={2}
+                value={acceptanceNote}
+                onChange={(e) => setAcceptanceNote(e.target.value)}
+                className="w-full rounded-lg border border-[#A7F3D0] bg-white px-3 py-2 text-xs"
               />
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleFinalAcceptance('accepted')}
+                  disabled={busy === 'accept'}
+                  className="px-4 py-2 rounded-full bg-[#14532D] text-white text-xs font-bold cursor-pointer"
+                >
+                  Accept Final Delivery
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleFinalAcceptance('changes_requested')}
+                  disabled={busy === 'accept'}
+                  className="px-4 py-2 rounded-full bg-white border border-[#991B1B] text-[#991B1B] text-xs font-bold cursor-pointer"
+                >
+                  Request Changes
+                </button>
+              </div>
             </div>
           )}
 
-          <button
-            type="submit"
-            disabled={busy !== null}
-            className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium rounded-lg bg-[#2F5D50] text-white hover:bg-[#254A40] disabled:opacity-60"
-          >
-            {busy === 'accept' ? <Loader2 className="w-4 h-4 animate-spin" /> : <ShieldCheck className="w-4 h-4" />}
-            Record Human Decision
-          </button>
-        </form>
-
-        {(state?.acceptances.length || 0) > 0 && (
-          <div className="pt-3 border-t border-[#E6E2D8] space-y-2">
-            <div className="text-xs font-semibold text-stone-600">Recorded Acceptance History</div>
-            {state!.acceptances.map((a) => (
-              <div key={a.id} className="p-2.5 rounded-lg bg-[#F8F7F4] border border-[#E6E2D8] text-xs flex flex-wrap justify-between gap-2">
-                <div>
-                  <strong className="uppercase text-[#2F5D50]">{a.decision.replace(/_/g, ' ')}</strong> by{' '}
-                  <strong>{a.accepted_by_name}</strong> ({a.accepted_by_role})
-                  {a.notes && <div className="text-stone-600 mt-0.5">"{a.notes}"</div>}
-                </div>
-                <span className="text-stone-400">{a.created_at ? new Date(a.created_at).toLocaleString() : ''}</span>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
+          {state.final_acceptances.length > 0 && (
+            <div className="p-3 rounded-xl bg-[#EBF9F0] border border-[#5AC484] text-xs text-[#14532D]">
+              <strong>Latest Final Decision ({state.final_acceptances[0].customer_decision}):</strong>{' '}
+              {state.final_acceptances[0].decision_note}
+            </div>
+          )}
+        </>
+      )}
     </div>
   );
 }

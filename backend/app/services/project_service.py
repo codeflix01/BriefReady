@@ -398,9 +398,7 @@ async def run_and_persist_project_analysis(
     project.readiness_score = result.readiness.score
     project.readiness_breakdown = result.readiness.model_dump()
     if result.brief.deadline and result.brief.deadline != "To be confirmed":
-        cur_exp = (project.expected_delivery or "").strip().lower()
-        if not cur_exp or cur_exp in {"to be confirmed", "tbd", "asap", "soon", "urgent", "quickly"}:
-            project.expected_delivery = result.brief.deadline[:120]
+        project.expected_delivery = result.brief.deadline[:120]
 
     # Create or update draft brief version (NEVER modify an approved brief version!)
     latest_brief = (
@@ -461,14 +459,11 @@ async def run_and_persist_project_analysis(
         brief_md[:2500],
         visibility="shared",
     )
+    from app.ai.agents.briefdna_engine import build_or_refresh_briefdna
+
+    build_or_refresh_briefdna(db, project)
 
     db.commit()
-    try:
-        from app.ai.agents.briefdna_engine import sync_project_graph
-        sync_project_graph(db, project.id)
-        db.commit()
-    except Exception:
-        db.rollback()
     event_bus.publish(
         project.id,
         "analysis_updated",
