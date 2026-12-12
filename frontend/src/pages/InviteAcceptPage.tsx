@@ -21,6 +21,7 @@ export function InviteAcceptPage() {
     recipient_email_hint?: string | null;
     recipient_name?: string | null;
     expires_at: string;
+    passcode_required?: boolean;
     email_otp_enabled?: boolean;
     email_otp_required?: boolean;
   } | null>(null);
@@ -29,6 +30,7 @@ export function InviteAcceptPage() {
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [passcode, setPasscode] = useState('');
   const [otpCode, setOtpCode] = useState('');
   const [otpNotice, setOtpNotice] = useState<string | null>(null);
   const [otpRequested, setOtpRequested] = useState(false);
@@ -72,6 +74,7 @@ export function InviteAcceptPage() {
         full_name: fullName,
         password,
         otp_code: otpCode.trim() || undefined,
+        passcode: passcode.trim() || undefined,
       });
       setSession(res.auth, { tabOnly: true });
       navigate(`/portal/${res.project_id}`);
@@ -195,6 +198,24 @@ export function InviteAcceptPage() {
                         value={otpCode}
                         onChange={(e) => setOtpCode(e.target.value)}
                         placeholder="Enter 6-digit code from your email"
+                        className="w-full rounded-xl border border-[#E3E1DC] bg-[#F8F7F2] focus:bg-white px-3.5 py-2.5 text-sm font-mono"
+                      />
+                    </div>
+                  )}
+
+                  {inviteInfo.passcode_required && (
+                    <div>
+                      <label htmlFor="inv-passcode" className="block text-xs font-bold text-[#404040] mb-1">
+                        Invitation Passcode (shared by freelancer)
+                      </label>
+                      <input
+                        id="inv-passcode"
+                        type="password"
+                        required
+                        minLength={4}
+                        value={passcode}
+                        onChange={(e) => setPasscode(e.target.value)}
+                        placeholder="Enter invitation passcode"
                         className="w-full rounded-xl border border-[#E3E1DC] bg-[#F8F7F2] focus:bg-white px-3.5 py-2.5 text-sm font-mono"
                       />
                     </div>

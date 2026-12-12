@@ -602,22 +602,60 @@ export function LandingReviewPage() {
 
                       {q.suggested_options?.length > 0 && (
                         <div className="flex flex-wrap gap-1.5">
-                          {q.suggested_options.map((opt) => (
-                            <button
-                              key={opt}
-                              type="button"
-                              onClick={() =>
-                                setAnswers((prev) => ({ ...prev, [q.id]: { answer: opt, answer_type: 'custom' } }))
-                              }
-                              className={`text-xs px-3 py-1 rounded-full border font-medium transition-colors cursor-pointer ${
-                                answers[q.id]?.answer === opt
-                                  ? 'bg-[#171717] text-white border-[#171717]'
-                                  : 'bg-white text-[#171717] border-[#E3E1DC] hover:border-[#171717]'
-                              }`}
-                            >
-                              {opt}
-                            </button>
-                          ))}
+                          {q.suggested_options
+                            .filter((opt) => !/^not sure|^decide later/i.test(opt.trim()))
+                            .map((opt) => (
+                              <button
+                                key={opt}
+                                type="button"
+                                aria-pressed={answers[q.id]?.answer === opt}
+                                onClick={() =>
+                                  setAnswers((prev) => ({ ...prev, [q.id]: { answer: opt, answer_type: 'custom' } }))
+                                }
+                                className={`text-xs px-3 py-1 rounded-full border font-medium transition-colors cursor-pointer ${
+                                  answers[q.id]?.answer === opt
+                                    ? 'bg-[#171717] text-white border-[#171717]'
+                                    : 'bg-white text-[#171717] border-[#E3E1DC] hover:border-[#171717]'
+                                }`}
+                              >
+                                {answers[q.id]?.answer === opt ? '✓ ' : ''}
+                                {opt}
+                              </button>
+                            ))}
+                          <button
+                            type="button"
+                            aria-pressed={answers[q.id]?.answer_type === 'not_sure'}
+                            onClick={() =>
+                              setAnswers((prev) => ({
+                                ...prev,
+                                [q.id]: { answer: 'Not sure — needs clarification', answer_type: 'not_sure' },
+                              }))
+                            }
+                            className={`text-xs px-3 py-1 rounded-full border font-medium cursor-pointer ${
+                              answers[q.id]?.answer_type === 'not_sure'
+                                ? 'bg-[#FFC83D] text-[#171717] border-[#171717]'
+                                : 'bg-white text-[#78350F] border-[#FFC83D]'
+                            }`}
+                          >
+                            Not sure
+                          </button>
+                          <button
+                            type="button"
+                            aria-pressed={answers[q.id]?.answer_type === 'decide_later'}
+                            onClick={() =>
+                              setAnswers((prev) => ({
+                                ...prev,
+                                [q.id]: { answer: 'Decide later', answer_type: 'decide_later' },
+                              }))
+                            }
+                            className={`text-xs px-3 py-1 rounded-full border font-medium cursor-pointer ${
+                              answers[q.id]?.answer_type === 'decide_later'
+                                ? 'bg-[#171717] text-white border-[#171717]'
+                                : 'bg-white text-[#404040] border-[#E3E1DC]'
+                            }`}
+                          >
+                            Decide later
+                          </button>
                         </div>
                       )}
 

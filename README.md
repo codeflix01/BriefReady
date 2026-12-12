@@ -184,17 +184,32 @@ npm.cmd run dev
 - Backend: http://127.0.0.1:8000
 - API Documentation: http://127.0.0.1:8000/docs
 
-## Testing and Evaluation
+### Reproducible Tests & Quantitative Benchmarks
 
-BriefReady includes comprehensive automated backend tests (`pytest tests -v`), frontend tests (`npm.cmd test`), TypeScript verification, Vite production bundling (`sourcemap: false`), and reproducible Round 3 quantitative benchmarks (`backend/scripts/evaluate_round3_benchmarks.py`):
+```powershell
+# Backend migration + full test suite
+cd backend
+.\.venv\Scripts\python.exe -m alembic upgrade head
+.\.venv\Scripts\python.exe -m pytest tests -v
 
-- **Backend Automated Suite:** `107 passed, 0 failed` on isolated SQLite (`alembic upgrade head` -> `f7a2c109d4b8`).
-- **Frontend Automated Suite:** `7 passed, 0 failed` (`LandingReview.test.tsx` + `Round3Modules.test.tsx`) + clean `tsc --noEmit && vite build`.
-- **BriefDNA GraphRAG Benchmark (40 queries):** `Recall@5 = 1.0`, `Precision@5 = 0.2`, `F1@5 = 0.3333`, `0` cross-project or private-task leaks, `41.05 ms` average latency.
+# Reproducible Round 3 module benchmark (GraphRAG, Scope Simulator CPM, DoneProof)
+.\.venv\Scripts\python.exe scripts/evaluate_round3_benchmarks.py
+
+# Frontend tests, TypeScript check & production bundle
+cd ..\frontend
+npm.cmd test
+npm.cmd run build
+```
+
+Observed local verification results (isolated SQLite, `alembic` head `a8c4e190b3d2`):
+
+- **Backend Automated Suite:** `109 passed, 0 failed` (`72.38s`).
+- **Frontend Automated Suite:** `9 passed, 0 failed` (`LandingReview.test.tsx` + `Round3Modules.test.tsx`) + clean `tsc --noEmit && vite build` (`sourcemap: false`).
+- **BriefDNA GraphRAG Benchmark (40 queries):** `Recall@5 = 1.0`, `Precision@5 = 0.6396`, `F1@5 = 0.7802`, `0` cross-project or private-task leaks, `34.57 ms` average latency.
 - **Scope Simulator CPM Benchmark (50 cases):** `50/50 (100.0%)` across DAG schedules, cycle detection (`400`), and strict `Decimal` validation.
 - **DoneProof Verification Benchmark (20 cases):** `20/20 (100.0%)`, `0` fabricated passes (`verification_unavailable` reported honestly when remote Playwright browser verification is absent).
 
-Evaluation reports ([ROUND3_FINAL_EVALUATION_REPORT.md](ROUND3_FINAL_EVALUATION_REPORT.md), [SECURITY_AUDIT_REPORT.md](SECURITY_AUDIT_REPORT.md)) and remote Playwright worker deployment guide ([REMOTE_PLAYWRIGHT_WORKER_DEPLOYMENT.md](REMOTE_PLAYWRIGHT_WORKER_DEPLOYMENT.md)) are included in the repository.
+Evaluation reports ([ROUND3_FINAL_EVALUATION_REPORT.md](ROUND3_FINAL_EVALUATION_REPORT.md), [SECURITY_AUDIT_REPORT.md](SECURITY_AUDIT_REPORT.md)) and remote Playwright worker deployment config & guide ([REMOTE_PLAYWRIGHT_WORKER_DEPLOYMENT.md](REMOTE_PLAYWRIGHT_WORKER_DEPLOYMENT.md), [browser-worker/render.yaml](browser-worker/render.yaml)) are included in the repository.
 
 ## Responsible AI and Security
 

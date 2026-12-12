@@ -103,6 +103,7 @@ export function ProjectWorkspacePage() {
   // Sub-forms
   const [inviteEmail, setInviteEmail] = useState('');
   const [inviteName, setInviteName] = useState('');
+  const [invitePasscode, setInvitePasscode] = useState('');
   const [latestInviteUrl, setLatestInviteUrl] = useState<string | null>(null);
   const [copiedInvite, setCopiedInvite] = useState(false);
 
@@ -237,13 +238,17 @@ export function ProjectWorkspacePage() {
     }
   };
 
-  const handleAnswerQuestion = async (qId: string) => {
+  const handleAnswerQuestion = async (
+    qId: string,
+    override?: { answerType?: 'custom' | 'yes' | 'no' | 'not_sure' | 'decide_later' | 'not_applicable'; answerText?: string }
+  ) => {
     if (!id) return;
-    const text = (qAnswers[qId] || '').trim();
+    const answerType = override?.answerType || 'custom';
+    const text = (override?.answerText ?? (qAnswers[qId] || '')).trim();
     if (!text) return;
     setQuestionStatusMap((prev) => ({ ...prev, [qId]: { state: 'saving', text: 'Saving answer...' } }));
     try {
-      await api.answerQuestion(qId, { answer_type: 'custom', answer_text: text, rerun_analysis: false });
+      await api.answerQuestion(qId, { answer_type: answerType, answer_text: text, rerun_analysis: false });
       setQAnswers((prev) => ({ ...prev, [qId]: '' }));
       setQuestionStatusMap((prev) => ({ ...prev, [qId]: { state: 'reanalysing', text: 'Answer saved · Updating project analysis...' } }));
       try {
@@ -432,6 +437,7 @@ export function ProjectWorkspacePage() {
       const inv = await api.createInvitation(id, {
         recipient_email: inviteEmail || undefined,
         recipient_name: inviteName || undefined,
+        passcode: invitePasscode.trim() || undefined,
       });
       const currentOrigin = typeof window !== 'undefined' ? window.location.origin.replace(/\/+$/, '') : '';
       let resolvedUrl = inv.token && currentOrigin ? `${currentOrigin}/invite/${inv.token}` : inv.invite_url || '';
@@ -444,6 +450,7 @@ export function ProjectWorkspacePage() {
         resolvedUrl = resolvedUrl.replace(/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?/i, currentOrigin);
       }
       setLatestInviteUrl(resolvedUrl);
+      setInvitePasscode('');
       await loadAll();
       setCollabFeedback({ kind: 'success', message: 'One-time customer invitation link created.' });
     } catch (err) {
@@ -1350,11 +1357,45 @@ export function ProjectWorkspacePage() {
                         )}
                         {q.suggested_options && q.suggested_options.length > 0 && (
                           <div className="flex flex-wrap gap-1.5">
-                            {q.suggested_options.map((opt) => (
-                              <span key={opt} className="px-2.5 py-0.5 rounded-full bg-[#EEF2FF] border border-[#4565EF]/30 text-[11px] font-semibold text-[#1E3A8A]">
-                                {opt}
-                              </span>
-                            ))}
+                            {q.suggested_options
+                              .filter((opt) => !/^not sure|^decide later/i.test(opt.trim()))
+                              .map((opt) => (
+                                <button
+                                  key={opt}
+                                  type="button"
+                                  disabled={isSaving}
+                                  onClick={() => handleAnswerQuestion(q.id, { answerType: 'custom', answerText: opt })}
+                                  className="px-3 py-1 rounded-full bg-[#EEF2FF] hover:bg-[#4565EF] hover:text-white border border-[#4565EF]/40 text-[11px] font-semibold text-[#1E3A8A] transition-colors cursor-pointer disabled:opacity-50"
+                                >
+                                  {opt}
+                                </button>
+                              ))}
+                            <button
+                              type="button"
+                              disabled={isSaving}
+                              onClick={() =>
+                                handleAnswerQuestion(q.id, {
+                                  answerType: 'not_sure',
+                                  answerText: 'Not sure — needs discussion with customer',
+                                })
+                              }
+                              className="px-3 py-1 rounded-full bg-[#FEF9E7] hover:bg-[#FFC83D] border border-[#FFC83D] text-[11px] font-semibold text-[#78350F] cursor-pointer disabled:opacity-50"
+                            >
+                              Not sure
+                            </button>
+                            <button
+                              type="button"
+                              disabled={isSaving}
+                              onClick={() =>
+                                handleAnswerQuestion(q.id, {
+                                  answerType: 'decide_later',
+                                  answerText: 'Decide later',
+                                })
+                              }
+                              className="px-3 py-1 rounded-full bg-white hover:bg-[#F0EFEA] border border-[#E3E1DC] text-[11px] font-semibold text-[#404040] cursor-pointer disabled:opacity-50"
+                            >
+                              Decide later
+                            </button>
                           </div>
                         )}
 
@@ -1912,6 +1953,20 @@ export function ProjectWorkspacePage() {
                         onChange={(e) => setInviteEmail(e.target.value)}
                         placeholder="client@example.com"
                         className="w-full rounded-xl border border-[#E3E1DC] bg-[#F8F7F2] px-3.5 py-2 text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold text-[#404040] mb-1">
+                        Optional Invitation Passcode (min 4 chars)
+                      </label>
+                      <input
+                        type="text"
+                        minLength={4}
+                        maxLength={32}
+                        value={invitePasscode}
+                        onChange={(e) => setInvitePasscode(e.target.value)}
+                        placeholder="Optional shared passcode to verify link recipient"
+                        className="w-full rounded-xl border border-[#E3E1DC] bg-[#F8F7F2] px-3.5 py-2 text-sm font-mono"
                       />
                     </div>
                     <button

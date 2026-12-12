@@ -446,6 +446,7 @@ export interface InvitationItem {
   invite_url?: string;
   recipient_email?: string | null;
   recipient_name?: string | null;
+  passcode_protected?: boolean;
   status: string;
   expires_at: string;
   created_at?: string;

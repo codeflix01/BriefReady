@@ -139,6 +139,7 @@ def list_invitations(
                 "recipient_name": inv.recipient_name,
                 "status": inv_status,
                 "expires_at": inv.expires_at.isoformat(),
+                "passcode_protected": bool(inv.passcode_hash),
                 "revoked_at": inv.revoked_at.isoformat() if inv.revoked_at else None,
                 "accepted_at": inv.accepted_at.isoformat() if inv.accepted_at else None,
                 "created_at": inv.created_at.isoformat(),
@@ -161,6 +162,7 @@ def create_invitation(
     hours = payload.expiry_hours or settings.invitation_expiry_hours
     expires_at = datetime.now(timezone.utc) + timedelta(hours=hours)
 
+    raw_passcode = (payload.passcode or "").strip()
     inv = Invitation(
         project_id=project.id,
         created_by_id=current_user.id,
@@ -168,6 +170,7 @@ def create_invitation(
         token_prefix=raw_token[:8],
         recipient_email=(payload.recipient_email.lower().strip() if payload.recipient_email else (project.customer_email.lower().strip() if project.customer_email else None)),
         recipient_name=(payload.recipient_name.strip() if payload.recipient_name else (project.customer_name or None)),
+        passcode_hash=hash_token(f"invite_pass:{raw_passcode}") if raw_passcode else None,
         expires_at=expires_at,
     )
     db.add(inv)
@@ -194,6 +197,7 @@ def create_invitation(
         "recipient_email": inv.recipient_email,
         "recipient_name": inv.recipient_name,
         "expires_at": inv.expires_at.isoformat(),
+        "passcode_protected": bool(inv.passcode_hash),
         "status": "active",
     }
 
@@ -246,6 +250,7 @@ def inspect_invitation(raw_token: str, db: Session = Depends(get_db)):
         ),
         "recipient_name": inv.recipient_name,
         "expires_at": inv.expires_at.isoformat(),
+        "passcode_required": bool(inv.passcode_hash),
         "email_otp_enabled": smtp_ready,
         "email_otp_required": _is_email_otp_required(settings),
     }
@@ -356,6 +361,27 @@ def accept_invitation(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="This invitation is bound to a different recipient email address.",
         )
+
+    if inv.passcode_hash:
+        supplied_pass = (payload.passcode or "").strip()
+        if inv.passcode_attempts >= 5:
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail="Too many incorrect invitation passcode attempts. Ask the freelancer for a new invitation link.",
+            )
+        if not supplied_pass:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="An invitation passcode set by the freelancer is required to join this project.",
+            )
+        expected_pass_hash = hash_token(f"invite_pass:{supplied_pass}")
+        if not secrets.compare_digest(inv.passcode_hash, expected_pass_hash):
+            inv.passcode_attempts += 1
+            db.commit()
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid invitation passcode. Please check the passcode shared by your freelancer.",
+            )
 
     # Verify Email OTP if submitted (enforces max 5 attempts + 10-minute expiry)
     # V5 Security (Section 15): In production with SMTP configured (or REQUIRE_EMAIL_OTP=true), NEVER allow silent OTP bypass!

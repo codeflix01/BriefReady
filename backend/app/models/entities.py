@@ -125,6 +125,8 @@ class Invitation(Base):
     otp_hash: Mapped[Optional[str]] = mapped_column(String(128), nullable=True)
     otp_expires_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
     otp_attempts: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    passcode_hash: Mapped[Optional[str]] = mapped_column(String(128), nullable=True)
+    passcode_attempts: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     email_verified: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
 

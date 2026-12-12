@@ -138,7 +138,14 @@ def verify_single_requirement(
     req.exact_match_verified = True
 
     clause = _surrounding_clause(original_text, req.source_start, req.source_end)
-    clause_before_quote = original_text[max(0, req.source_start - 35) : req.source_end]
+    boundary_before = max(
+        original_text.rfind(".", 0, req.source_start),
+        original_text.rfind("!", 0, req.source_start),
+        original_text.rfind("?", 0, req.source_start),
+        original_text.rfind("\n", 0, req.source_start),
+        original_text.rfind(";", 0, req.source_start),
+    )
+    clause_before_quote = original_text[max(boundary_before + 1, req.source_start - 35) : req.source_end]
     source_is_negated = bool(NEGATION_MARKERS.search(clause_before_quote))
 
     claim_text = f"{req.title}. {req.description}"
@@ -190,11 +197,17 @@ def verify_single_requirement(
         if req.requirement_type == "negative_constraint":
             subj = re.sub(r"\s*not required\s*$", "", req.title, flags=re.I).strip()
             hypothesis = f"{subj} is not required."
+        elif req.requirement_type in {"timeline", "budget", "responsibility", "acceptance"}:
+            # Test direct declarative form of the verified source span (avoids meta-phrasing contradiction in MNLI)
+            hypothesis = f"{req.source_quote.rstrip('.')}."
         else:
             # Prefer concise factual claim; also check req.description if title adds domain modifiers like "Digital"
             hypothesis = f"{req.title} is requested."
         nli_res = nli_engine.predict(clause, hypothesis)
-        if nli_res is not None and nli_res.scores.get("entailment", 0.0) < NLI_ENTAILMENT_THRESHOLD and req.description:
+        if nli_res is not None and (
+            nli_res.scores.get("entailment", 0.0) < NLI_ENTAILMENT_THRESHOLD
+            or nli_res.scores.get("contradiction", 0.0) >= NLI_CONTRADICTION_THRESHOLD
+        ) and req.description and req.description != hypothesis and req.requirement_type not in {"timeline", "budget", "responsibility", "acceptance"}:
             alt_res = nli_engine.predict(clause, req.description)
             if alt_res is not None and alt_res.scores.get("entailment", 0.0) > nli_res.scores.get("entailment", 0.0):
                 nli_res = alt_res

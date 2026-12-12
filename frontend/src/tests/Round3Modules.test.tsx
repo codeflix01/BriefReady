@@ -1,11 +1,13 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { BriefDNAPanel } from '../components/BriefDNAPanel';
 import { ScopeSimulatorPanel } from '../components/ScopeSimulatorPanel';
 import { DoneProofPanel } from '../components/DoneProofPanel';
 import { AuthPage } from '../pages/AuthPage';
+import { DashboardPage } from '../pages/DashboardPage';
+import { InviteAcceptPage } from '../pages/InviteAcceptPage';
 import { AuthProvider } from '../context/AuthContext';
 import { api } from '../services/api';
 
@@ -118,5 +120,68 @@ describe('Round 3 Modules UI & Failure-State Regression Suite', () => {
       </MemoryRouter>
     );
     expect(await screen.findByRole('button', { name: /Launch Isolated Judge Demo Workspace/i })).toBeInTheDocument();
+  });
+
+  it('hides Create project controls for customer accounts on DashboardPage', async () => {
+    vi.spyOn(api, 'me').mockResolvedValue({
+      id: 'cust-1',
+      email: 'cust@example.com',
+      full_name: 'Customer Viewer',
+      role: 'customer',
+      is_demo: false,
+      created_at: new Date().toISOString(),
+    });
+    vi.spyOn(api, 'overview').mockResolvedValue({
+      stats: {
+        total_projects: 0,
+        awaiting_clarification: 0,
+        under_review: 0,
+        approved_projects: 0,
+        active_projects: 0,
+        completed_projects: 0,
+        pending_customer_responses: 0,
+      },
+      projects: [],
+    });
+    vi.spyOn(api, 'notifications').mockResolvedValue([]);
+    vi.spyOn(api, 'categories').mockResolvedValue([]);
+
+    render(
+      <MemoryRouter>
+        <AuthProvider>
+          <DashboardPage />
+        </AuthProvider>
+      </MemoryRouter>
+    );
+    expect(await screen.findByText(/Workspace Overview/i)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Create project/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /New Project/i })).not.toBeInTheDocument();
+  });
+
+  it('renders Invitation Passcode field on InviteAcceptPage when passcode_required is true', async () => {
+    vi.spyOn(api, 'me').mockRejectedValue(new Error('unauth'));
+    vi.spyOn(api, 'inspectInvitation').mockResolvedValue({
+      valid: true,
+      project_id: 'p1',
+      project_title: 'Protected Project',
+      project_category: 'website_development',
+      freelancer_name: 'Alice',
+      recipient_email_required: false,
+      expires_at: new Date(Date.now() + 86400000).toISOString(),
+      passcode_required: true,
+      email_otp_enabled: false,
+      email_otp_required: false,
+    });
+
+    render(
+      <MemoryRouter initialEntries={['/invite/tok123']}>
+        <AuthProvider>
+          <Routes>
+            <Route path="/invite/:token" element={<InviteAcceptPage />} />
+          </Routes>
+        </AuthProvider>
+      </MemoryRouter>
+    );
+    expect(await screen.findByLabelText(/Invitation Passcode/i)).toBeInTheDocument();
   });
 });

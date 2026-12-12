@@ -563,7 +563,7 @@ def _deterministic_extract(
 
     for acc in getattr(nlp, "acceptance_criteria", []):
         add_req(
-            title=f"Acceptance criterion: {acc['quote'][:58]}",
+            title=f"Acceptance criterion: {acc['quote'][:120]}",
             description=f"Explicit acceptance / sign-off criterion: '{acc['quote']}'.",
             category="functional",
             req_type="acceptance",

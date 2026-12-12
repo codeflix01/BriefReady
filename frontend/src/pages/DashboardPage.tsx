@@ -203,7 +203,9 @@ export function DashboardPage() {
             {[
               { id: 'overview', label: 'Overview', icon: <LayoutDashboard className="w-4 h-4" /> },
               { id: 'projects', label: `My projects (${projects.length})`, icon: <FolderKanban className="w-4 h-4" /> },
-              { id: 'create', label: 'Create project', icon: <PlusCircle className="w-4 h-4" /> },
+              ...(user?.role !== 'customer'
+                ? [{ id: 'create', label: 'Create project', icon: <PlusCircle className="w-4 h-4" /> }]
+                : []),
               { id: 'settings', label: 'Settings', icon: <Settings className="w-4 h-4" /> },
             ].map((item) => (
               <button
@@ -262,14 +264,16 @@ export function DashboardPage() {
                     Welcome back, {user?.full_name}. All metrics reflect real persisted project state.
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setSection('create')}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#4565EF] hover:bg-[#3251DB] text-white text-sm font-bold cursor-pointer"
-                >
-                  <PlusCircle className="w-4 h-4" />
-                  New Project
-                </button>
+                {user?.role !== 'customer' && (
+                  <button
+                    type="button"
+                    onClick={() => setSection('create')}
+                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#4565EF] hover:bg-[#3251DB] text-white text-sm font-bold cursor-pointer"
+                  >
+                    <PlusCircle className="w-4 h-4" />
+                    New Project
+                  </button>
+                )}
               </div>
 
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
@@ -326,14 +330,20 @@ export function DashboardPage() {
                 </div>
                 {projects.length === 0 ? (
                   <div className="text-center py-10 space-y-3">
-                    <p className="text-sm text-[#646464]">No projects yet. Create your first project to invite a customer.</p>
-                    <button
-                      type="button"
-                      onClick={() => setSection('create')}
-                      className="px-5 py-2.5 rounded-full bg-[#171717] text-white text-xs font-bold cursor-pointer"
-                    >
-                      Create First Project
-                    </button>
+                    <p className="text-sm text-[#646464]">
+                      {user?.role === 'customer'
+                        ? 'No invited projects yet. Open a BriefSync invitation link shared by your freelancer to access your portal.'
+                        : 'No projects yet. Create your first project to invite a customer.'}
+                    </p>
+                    {user?.role !== 'customer' && (
+                      <button
+                        type="button"
+                        onClick={() => setSection('create')}
+                        className="px-5 py-2.5 rounded-full bg-[#171717] text-white text-xs font-bold cursor-pointer"
+                      >
+                        Create First Project
+                      </button>
+                    )}
                   </div>
                 ) : (
                   <div className="space-y-3">
@@ -387,13 +397,15 @@ export function DashboardPage() {
             <div className="editorial-card p-6 space-y-4">
               <div className="flex items-center justify-between">
                 <h1 className="text-2xl font-bold text-[#171717]">All Projects ({projects.length})</h1>
-                <button
-                  type="button"
-                  onClick={() => setSection('create')}
-                  className="px-4 py-2 rounded-full bg-[#4565EF] text-white text-xs font-bold cursor-pointer"
-                >
-                  + Create Project
-                </button>
+                {user?.role !== 'customer' && (
+                  <button
+                    type="button"
+                    onClick={() => setSection('create')}
+                    className="px-4 py-2 rounded-full bg-[#4565EF] text-white text-xs font-bold cursor-pointer"
+                  >
+                    + Create Project
+                  </button>
+                )}
               </div>
               {projects.map((p) => (
                 <div key={p.id} className="p-4 rounded-2xl border border-[#E3E1DC] flex flex-wrap items-center justify-between gap-4">
@@ -417,7 +429,13 @@ export function DashboardPage() {
             </div>
           )}
 
-          {section === 'create' && (
+          {section === 'create' && user?.role === 'customer' && (
+            <div className="editorial-card p-6 sm:p-8 text-sm text-[#646464]">
+              Customer accounts join existing projects via BriefSync invitation links and cannot create freelancer projects.
+            </div>
+          )}
+
+          {section === 'create' && user?.role !== 'customer' && (
             <div className="editorial-card p-6 sm:p-8">
               <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
                 <div>

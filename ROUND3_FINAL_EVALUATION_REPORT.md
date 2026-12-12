@@ -5,18 +5,18 @@
 
 ## 1. Test Execution Summary (Post-Final Edit)
 
-- **Backend (`pytest tests -v`):** **`107 passed, 0 failed`** (`131.54s`) covering Round 2 core suite (`79`), Stage A corrections & security (`16`), and Round 3 module lifecycle + invariants (`12`).
-- **Frontend (`npm.cmd test` + `npm.cmd run build`):** **`7 passed, 0 failed`** across `LandingReview.test.tsx` (`3`) and `Round3Modules.test.tsx` (`4`), plus zero-error `tsc --noEmit` and Vite production bundle (`dist/`, `sourcemap: false`).
+- **Backend (`pytest tests -v`):** **`109 passed, 0 failed`** (`72.38s`) verified after all Round 3 targeted quality fixes on fresh SQLite (`alembic upgrade head` -> `a8c4e190b3d2`).
+- **Frontend (`npm.cmd test` + `npm.cmd run build`):** **`9 passed, 0 failed`** (`LandingReview.test.tsx` `3` + `Round3Modules.test.tsx` `6`), plus clean `tsc --noEmit` and Vite production bundle (`dist/`, `sourcemap: false`).
 
 ## 2. Quantitative Module Benchmarks (`backend/scripts/evaluate_round3_benchmarks.py`)
 
 ### A. BriefDNA Knowledge Graph & GraphRAG (40 Queries)
 - **Queries Evaluated:** `40` (paraphrased scope, deadline, budget, exclusion, and task queries under `customer` role with adversarial private task + cross-project records present)
 - **Recall@5:** `1.0000` (`40/40`)
-- **Precision@5:** `0.2000` (each single-target benchmark item inside top-5 retrieved nodes)
-- **F1@5:** `0.3333`
+- **Precision@5:** `0.6396` (improved from `0.2000` after pruning structural hubs & low-score noise tails)
+- **F1@5:** `0.7802`
 - **Private / Cross-Project Leaks:** `0`
-- **Average Retrieval Latency:** `41.05 ms`
+- **Average Retrieval Latency:** `34.57 ms`
 
 ### B. Scope Simulator CPM & Strict Decimal Engine (50 Cases)
 - **Cases Passed:** **`50 / 50 (100.0%)`**

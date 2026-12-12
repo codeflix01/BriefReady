@@ -542,35 +542,59 @@ def graph_rag_retrieve(
         adj[e.to_node_id].append((e, e.from_node_id))
 
     q_toks = _content_tokens(query)
+    q_stems = {t[:4] for t in q_toks if len(t) >= 4}
+    q_low = (query or "").lower()
     q_emb = embedding_engine.embed_one(query) if query.strip() else []
     node_texts = [f"{n.node_type} {n.label} {n.source_quote or ''} {n.canonical_key}" for n in nodes]
     node_embs = embedding_engine.embed_batch(node_texts) if nodes else []
 
+    type_boost_cues = {
+        "timeline": ("deadline", "launch", "delivery", "date", "schedule", "timeline"),
+        "budget": ("budget", "cost", "price", "rate", "fee"),
+        "exclusion": ("exclude", "excluded", "without", "payment", "stripe", "checkout", "not required"),
+        "responsibility": ("responsibility", "provide", "supply", "client", "owner"),
+    }
+
     direct_scores: dict[str, float] = {}
     for idx, n in enumerate(nodes):
-        n_toks = _content_tokens(f"{n.label} {n.canonical_key} {n.source_quote or ''}")
-        lex = (len(q_toks & n_toks) / max(len(q_toks), 1)) if q_toks else 0.0
+        n_toks = _content_tokens(f"{n.node_type} {n.label} {n.canonical_key} {n.source_quote or ''}")
+        n_stems = {t[:4] for t in n_toks if len(t) >= 4}
+        lex_exact = (len(q_toks & n_toks) / max(len(q_toks), 1)) if q_toks else 0.0
+        lex_stem = (len(q_stems & n_stems) / max(len(q_stems), 1)) if q_stems else 0.0
+        lex = max(lex_exact, 0.85 * lex_stem)
         canon_bonus = 0.25 if q_toks and any(t in n.canonical_key for t in q_toks) else 0.0
+        type_bonus = 0.22 if any(c in q_low for c in type_boost_cues.get(n.node_type, ())) else 0.0
         sem = max(0.0, cosine_sim(q_emb, node_embs[idx])) if (q_emb and idx < len(node_embs)) else 0.0
-        direct_scores[n.id] = round(0.50 * lex + 0.35 * sem + canon_bonus, 4)
+        raw_score = 0.45 * lex + 0.30 * sem + canon_bonus + type_bonus
+        # Structural hubs (source_doc, brief_version) do not crowd entity slots unless directly matched
+        if n.node_type in {"source_doc", "brief_version"} and lex < 0.35:
+            raw_score *= 0.45
+        direct_scores[n.id] = round(raw_score, 4)
 
-    # 1-hop graph propagation so supporting sources, exclusions, and dependent tasks surface together
+    # 1-hop graph propagation over non-hub semantic links
     propagated: dict[str, float] = dict(direct_scores)
     for nid, d_score in direct_scores.items():
-        if d_score <= 0.12:
+        if d_score < 0.25:
             continue
         for edge, nbr_id in adj.get(nid, []):
-            boost = round(d_score * 0.45 * min(edge.weight, 1.0), 4)
+            nbr = node_map.get(nbr_id)
+            if nbr and nbr.node_type in {"source_doc", "brief_version"}:
+                continue
+            boost = round(d_score * 0.42 * min(edge.weight, 1.0), 4)
             propagated[nbr_id] = max(propagated.get(nbr_id, 0.0), boost)
 
-    ranked_ids = sorted(propagated.keys(), key=lambda nid: propagated[nid], reverse=True)[:top_k]
+    best_score = max(propagated.values(), default=0.0)
+    cutoff = max(0.20, round(best_score * 0.55, 4))
+    ranked_ids = [
+        nid
+        for nid in sorted(propagated.keys(), key=lambda x: propagated[x], reverse=True)
+        if propagated[nid] >= cutoff
+    ][:top_k]
     ranked_nodes = []
     evidence_paths = []
     context_snippets = []
 
     for nid in ranked_ids:
-        if propagated[nid] <= 0.0:
-            continue
         n = node_map[nid]
         ranked_nodes.append(
             {
