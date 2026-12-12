@@ -70,6 +70,10 @@ function statusBadge(st: string): { label: string; cls: string } {
       return { label: 'Audio Transcribed (Whisper)', cls: 'bg-[#EBF9F0] text-[#14532D] border-[#5AC484]' };
     case 'url_extracted':
       return { label: 'URL Extracted', cls: 'bg-[#EBF9F0] text-[#14532D] border-[#5AC484]' };
+    case 'completed':
+    case 'analysed':
+    case 'analyzed':
+      return { label: 'Analysed', cls: 'bg-[#EBF9F0] text-[#14532D] border-[#5AC484]' };
     case 'ok':
     case 'extracted':
       return { label: 'Extracted', cls: 'bg-[#EBF9F0] text-[#14532D] border-[#5AC484]' };

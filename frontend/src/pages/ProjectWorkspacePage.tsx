@@ -980,7 +980,7 @@ export function ProjectWorkspacePage() {
             <div className="p-4 rounded-2xl bg-[#F8F7F2] border border-[#E3E1DC] flex flex-wrap items-center justify-between gap-3">
               <div>
                 <div className="text-[11px] font-bold uppercase tracking-wider text-[#4565EF]">
-                  Round 3 Assurance &amp; Intelligence Suite
+                  BriefReady Assurance &amp; Intelligence Suite
                 </div>
                 <div className="text-xs text-[#646464]">
                   Inspect Knowledge Graph contradictions, run what-if CPM simulations, or verify delivery criteria directly.

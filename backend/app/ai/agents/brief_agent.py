@@ -29,8 +29,8 @@ _EXTRACTOR_PREFIX_RE = re.compile(
 
 
 def _format_req_value(r: RequirementOut) -> str:
-    clean_title = _EXTRACTOR_PREFIX_RE.sub("", r.title).strip()
-    quote = (r.source_quote or "").strip()
+    clean_title = _EXTRACTOR_PREFIX_RE.sub("", r.title).strip().rstrip(",.;:")
+    quote = (r.source_quote or "").strip().rstrip(",.;:")
     if not quote or quote.lower() in clean_title.lower():
         return clean_title
     return f'{clean_title} (Source: "{quote}")'

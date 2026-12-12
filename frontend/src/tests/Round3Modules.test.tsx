@@ -5,6 +5,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { BriefDNAPanel } from '../components/BriefDNAPanel';
 import { ScopeSimulatorPanel } from '../components/ScopeSimulatorPanel';
 import { DoneProofPanel } from '../components/DoneProofPanel';
+import { SupportingMaterialsPanel } from '../components/SupportingMaterialsPanel';
 import { AuthPage } from '../pages/AuthPage';
 import { DashboardPage } from '../pages/DashboardPage';
 import { InviteAcceptPage } from '../pages/InviteAcceptPage';
@@ -183,5 +184,29 @@ describe('Round 3 Modules UI & Failure-State Regression Suite', () => {
       </MemoryRouter>
     );
     expect(await screen.findByLabelText(/Invitation Passcode/i)).toBeInTheDocument();
+  });
+
+  it('renders completed Project Sources as Analysed rather than Failed', () => {
+    render(
+      <SupportingMaterialsPanel
+        mode="project"
+        projectId="p1"
+        currentUserRole="customer"
+        existingSources={[
+          {
+            id: 's1',
+            source_code: 'SRC-001',
+            source_type: 'document',
+            title: 'Original Email',
+            filename: 'email.txt',
+            extraction_status: 'completed',
+            extracted_preview: 'Build menu portal',
+            created_at: new Date().toISOString(),
+          } as any,
+        ]}
+      />
+    );
+    expect(screen.getByText('Analysed')).toBeInTheDocument();
+    expect(screen.queryByText(/Failed/i)).not.toBeInTheDocument();
   });
 });

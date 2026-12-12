@@ -52,7 +52,7 @@ VAGUE_TERMS: dict[str, str] = {
 }
 
 NEGATION_PATTERNS = [
-    r"\b(?:do not|don't|dont|no need for|not need|not required|don't need|do not need|without|exclude|excluding|never|skip|won't need|no)\s+([a-zA-Z0-9\s\-/]{3,65})",
+    r"\b(?:do not|don't|dont|no need for|not need|not required|don't need|do not need|without|exclude|excluding|never|skip|won't need|no)\s+([a-zA-Z0-9\s\-/]{3,95})",
     r"\b([a-zA-Z0-9\s\-/]{3,45})\s+(?:is\s+not\s+needed|is\s+not\s+required|are\s+not\s+needed|are\s+not\s+required|not\s+needed|not\s+required|nahi\s+chahiye|mat\s+dalna)\b",
 ]
 
@@ -389,12 +389,14 @@ def analyze_nlp(text: str, explicit_category: Optional[str] = None) -> NLPAnalys
     seen_budget_spans: set[tuple[int, int]] = set()
     for pat in BUDGET_PATTERNS:
         for m in re.finditer(pat, text, re.IGNORECASE):
-            q = m.group(0).strip()
-            span = (m.start(), m.end())
-            if any(not (span[1] <= s[0] or span[0] >= s[1]) for s in seen_budget_spans):
+            raw = m.group(0)
+            lead = len(raw) - len(raw.lstrip())
+            q = raw.strip().rstrip(",.;:")
+            span = (m.start() + lead, m.start() + lead + len(q))
+            if not q or any(not (span[1] <= s[0] or span[0] >= s[1]) for s in seen_budget_spans):
                 continue
             seen_budget_spans.add(span)
-            budgets.append({"quote": q, "start": m.start(), "end": m.end()})
+            budgets.append({"quote": q, "start": span[0], "end": span[1]})
 
     # Responsibilities (exclude explicitly undecided responsibility clauses like "haven't decided who will provide")
     responsibilities: list[dict[str, Any]] = []

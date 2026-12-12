@@ -159,6 +159,49 @@ def test_jwt_previous_secrets_rotation_config(monkeypatch):
 def test_public_ui_branding_cleaned():
     repo_root = Path(__file__).resolve().parents[2]
     landing_tsx = (repo_root / "frontend" / "src" / "pages" / "LandingReviewPage.tsx").read_text(encoding="utf-8")
+    workspace_tsx = (repo_root / "frontend" / "src" / "pages" / "ProjectWorkspacePage.tsx").read_text(encoding="utf-8")
     assert "Team Pookie" not in landing_tsx
     assert "BriefReady V2" not in landing_tsx
+    assert "Round 3 Assurance" not in workspace_tsx
     assert "Team Pookie" not in (app.description or "")
+
+
+def test_or_compound_exclusion_evidencetrace_and_budget_punctuation():
+    from app.ai.agents.brief_agent import generate_project_brief
+    from app.ai.agents.evidencetrace_agent import verify_single_requirement
+    from app.schemas.contracts import RequirementOut
+
+    src = (
+        "Build a dental clinic booking website. Budget is $4,200, firm launch deadline March 20, 2027. "
+        "Do NOT include online payment checkout or insurance billing."
+    )
+    nlp = analyze_nlp(src)
+    assert any(b["quote"] == "$4,200" for b in nlp.budgets)
+    assert any("insurance billing" in n["negated_subject"].lower() for n in nlp.negations)
+
+    # Simulate LLM splitting "or insurance billing" as a separate negative_constraint beyond 35 chars from "Do NOT"
+    split_excl = RequirementOut(
+        id="req_excl_2",
+        title="Insurance billing excluded",
+        description="Customer excluded insurance billing.",
+        category="constraints",
+        requirement_type="negative_constraint",
+        status="confirmed",
+        source_quote="or insurance billing",
+    )
+    verified = verify_single_requirement(split_excl, src, use_neural_nli=False)
+    assert verified.status == "confirmed", f"Unexpected downgrade: {verified.uncertainty_reason}"
+
+    budget_req = RequirementOut(
+        id="req_budget",
+        title="Stated budget: $4,200,",
+        description="Budget $4,200",
+        category="budget",
+        requirement_type="budget",
+        status="confirmed",
+        source_quote="Budget is $4,200,",
+        exact_match_verified=True,
+    )
+    brief = generate_project_brief("Clinic Booking", "website_development", [verified, budget_req], [], [], [])
+    assert not brief.budget.endswith(",")
+    assert not brief.budget.endswith(".")

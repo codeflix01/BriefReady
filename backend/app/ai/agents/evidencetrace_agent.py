@@ -145,7 +145,13 @@ def verify_single_requirement(
         original_text.rfind("\n", 0, req.source_start),
         original_text.rfind(";", 0, req.source_start),
     )
-    clause_before_quote = original_text[max(boundary_before + 1, req.source_start - 35) : req.source_end]
+    sent_prefix = original_text[boundary_before + 1 : req.source_start]
+    sub_clauses = re.split(
+        r"\b(?:but|however|although|whereas)\b|,\s*(?:and\s+)?(?:we|i|client|customer|you|must|will|should|need|want|include|keep|build|add|provide)\b",
+        sent_prefix,
+        flags=re.IGNORECASE,
+    )
+    clause_before_quote = (sub_clauses[-1] + original_text[req.source_start : req.source_end]).strip()
     source_is_negated = bool(NEGATION_MARKERS.search(clause_before_quote))
 
     claim_text = f"{req.title}. {req.description}"
@@ -195,7 +201,12 @@ def verify_single_requirement(
     nli_res = None
     if use_neural_nli:
         if req.requirement_type == "negative_constraint":
-            subj = re.sub(r"\s*not required\s*$", "", req.title, flags=re.I).strip()
+            subj = re.sub(
+                r"\s*(?:is\s+)?(?:not\s+required|not\s+needed|excluded|out\s+of\s+scope)\s*$",
+                "",
+                req.title,
+                flags=re.I,
+            ).strip()
             hypothesis = f"{subj} is not required."
         elif req.requirement_type in {"timeline", "budget", "responsibility", "acceptance"}:
             # Test direct declarative form of the verified source span (avoids meta-phrasing contradiction in MNLI)
