@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard,
@@ -56,33 +56,44 @@ export function DashboardPage() {
   const [profileName, setProfileName] = useState('');
   const [profileOrg, setProfileOrg] = useState('');
   const [savedProfile, setSavedProfile] = useState(false);
+  const loadSeqRef = useRef(0);
 
   const loadData = async () => {
+    const seq = ++loadSeqRef.current;
     setLoading(true);
     setError(null);
     try {
       const [ov, notifs, cats] = await Promise.all([api.overview(), api.notifications(), api.categories()]);
+      if (seq !== loadSeqRef.current) return;
       setOverview(ov);
       setNotifications(notifs);
       setCategories(cats);
     } catch (err) {
+      if (seq !== loadSeqRef.current) return;
       setError(err instanceof Error ? err.message : 'Failed to load workspace.');
     } finally {
-      setLoading(false);
+      if (seq === loadSeqRef.current) {
+        setLoading(false);
+      }
     }
   };
 
   useEffect(() => {
     if (!authLoading && !user) {
+      loadSeqRef.current += 1;
+      setOverview(null);
+      setNotifications([]);
       navigate('/auth?mode=login');
       return;
     }
     if (user) {
+      setOverview(null);
+      setNotifications([]);
       setProfileName(user.full_name);
       setProfileOrg(user.organization || '');
       void loadData();
     }
-  }, [user, authLoading]);
+  }, [user?.id, user?.role, authLoading]);
 
   const handleCreateProject = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -193,7 +204,7 @@ export function DashboardPage() {
   }
 
   const stats = overview?.stats;
-  const projects = overview?.projects || [];
+  const projects = (overview?.projects || []).filter((p) => !isCustomer || p.my_role === 'customer');
   const chartData = projects.slice(0, 8).map((p) => ({
     name: p.title.length > 16 ? p.title.slice(0, 14) + '…' : p.title,
     Readiness: Math.round(p.readiness_score),

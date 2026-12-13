@@ -127,6 +127,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
       ...options,
       headers,
       credentials: 'include',
+      cache: 'no-store',
     });
   } catch (err) {
     if (err instanceof DOMException && err.name === 'AbortError') {

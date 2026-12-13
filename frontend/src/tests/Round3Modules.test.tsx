@@ -37,6 +37,13 @@ describe('BriefReady V9 Auth Storage & Three Major Modules + Failure States', ()
     window.localStorage.clear();
     window.sessionStorage.clear();
     setStoredToken(null);
+    if (typeof globalThis.ResizeObserver === 'undefined') {
+      globalThis.ResizeObserver = class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      } as unknown as typeof ResizeObserver;
+    }
   });
 
   it('stores active tab token strictly in memory and NEVER writes JWT to localStorage or sessionStorage', () => {
@@ -155,7 +162,7 @@ describe('BriefReady V9 Auth Storage & Three Major Modules + Failure States', ()
     await waitFor(() => expect(screen.getByText(/Acceptance blocked: verification run is stale/i)).toBeTruthy());
   });
 
-  it('hides Create Project controls for customer accounts on DashboardPage', async () => {
+  it('hides Create Project controls and filters out any non-customer projects on customer DashboardPage', async () => {
     vi.spyOn(api, 'me').mockResolvedValue({
       id: 'cust1',
       email: 'client@example.com',
@@ -164,8 +171,41 @@ describe('BriefReady V9 Auth Storage & Three Major Modules + Failure States', ()
       created_at: new Date().toISOString(),
     });
     vi.spyOn(api, 'overview').mockResolvedValue({
-      stats: { total_projects: 0, awaiting_clarification: 0, under_review: 0, approved_projects: 0, active_projects: 0, completed_projects: 0, pending_customer_responses: 0 },
-      projects: [],
+      stats: { total_projects: 1, awaiting_clarification: 0, under_review: 0, approved_projects: 0, active_projects: 1, completed_projects: 0, pending_customer_responses: 0 },
+      projects: [
+        {
+          id: 'p_cust',
+          title: 'Invited Bakery Site',
+          category: 'website_development',
+          customer_name: 'Client User',
+          status: 'active',
+          my_role: 'customer',
+          readiness_score: 90,
+          execution_progress_pct: 50,
+          confirmed_count: 3,
+          unclear_count: 0,
+          open_questions_count: 0,
+          pending_changes_count: 0,
+          latest_brief_version: 1,
+          customer_joined: true,
+        },
+        {
+          id: 'p_leak',
+          title: 'Leaked Freelancer Project',
+          category: 'website_development',
+          customer_name: 'Other',
+          status: 'active',
+          my_role: 'freelancer',
+          readiness_score: 50,
+          execution_progress_pct: 0,
+          confirmed_count: 1,
+          unclear_count: 1,
+          open_questions_count: 1,
+          pending_changes_count: 0,
+          latest_brief_version: 1,
+          customer_joined: false,
+        },
+      ],
     });
     vi.spyOn(api, 'notifications').mockResolvedValue([]);
     vi.spyOn(api, 'categories').mockResolvedValue([]);
@@ -177,7 +217,8 @@ describe('BriefReady V9 Auth Storage & Three Major Modules + Failure States', ()
         </AuthProvider>
       </MemoryRouter>
     );
-    await waitFor(() => expect(screen.getByText(/Workspace Overview/i)).toBeTruthy());
+    await waitFor(() => expect(screen.getByText(/Invited Bakery Site/i)).toBeTruthy());
+    expect(screen.queryByText(/Leaked Freelancer Project/i)).toBeNull();
     expect(screen.queryByRole('button', { name: /New Project/i })).toBeNull();
     expect(screen.queryByRole('button', { name: /Create project/i })).toBeNull();
   });

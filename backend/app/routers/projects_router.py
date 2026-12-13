@@ -112,7 +112,10 @@ def dashboard_overview(
     current_user: User = Depends(get_current_user),
 ):
     """Return real database-derived statistics for the authenticated user."""
-    memberships = db.query(ProjectMember).filter(ProjectMember.user_id == current_user.id).all()
+    memberships_q = db.query(ProjectMember).filter(ProjectMember.user_id == current_user.id)
+    if current_user.role == "customer":
+        memberships_q = memberships_q.filter(ProjectMember.role == "customer")
+    memberships = memberships_q.all()
     proj_ids = [m.project_id for m in memberships]
     role_map = {m.project_id: m.role for m in memberships}
     projects = db.query(Project).filter(Project.id.in_(proj_ids)).order_by(Project.updated_at.desc()).all() if proj_ids else []
@@ -142,7 +145,10 @@ def list_projects(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    memberships = db.query(ProjectMember).filter(ProjectMember.user_id == current_user.id).all()
+    memberships_q = db.query(ProjectMember).filter(ProjectMember.user_id == current_user.id)
+    if current_user.role == "customer":
+        memberships_q = memberships_q.filter(ProjectMember.role == "customer")
+    memberships = memberships_q.all()
     role_map = {m.project_id: m.role for m in memberships}
     proj_ids = list(role_map.keys())
     if not proj_ids:

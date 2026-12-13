@@ -231,6 +231,11 @@ def require_project_membership(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="You do not have access to this project.",
         )
+    if user.role == "customer" and member.role != "customer":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Customer accounts can only access projects under customer portal membership.",
+        )
     if required_role and member.role != required_role:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,

@@ -199,3 +199,71 @@ def test_scope_simulator_missing_estimates_never_claim_confirmed_zero():
     assert cmp["impact_pending"] is True
     assert cmp["estimate_status"] == "pending_estimates"
     assert cmp["unestimated_changed_count"] == 1
+
+
+def test_multi_user_customer_freelancer_dashboard_rbac_and_cost_isolation():
+    import uuid
+    client = TestClient(app)
+    tag = uuid.uuid4().hex[:6]
+
+    f1_tok = client.post("/api/auth/register", json={"email": f"f1_{tag}@example.com", "full_name": "Freelancer One", "password": "Password123!", "role": "freelancer"}).json()["access_token"]
+    f2_tok = client.post("/api/auth/register", json={"email": f"f2_{tag}@example.com", "full_name": "Freelancer Two", "password": "Password123!", "role": "freelancer"}).json()["access_token"]
+    c1_tok = client.post("/api/auth/register", json={"email": f"c1_{tag}@example.com", "full_name": "Customer One", "password": "Password123!", "role": "customer"}).json()["access_token"]
+    f1_h, f2_h, c1_h = {"Authorization": f"Bearer {f1_tok}"}, {"Authorization": f"Bearer {f2_tok}"}, {"Authorization": f"Bearer {c1_tok}"}
+
+    # F1 creates shared project + private project; F2 creates private project
+    p_shared = client.post("/api/projects", headers=f1_h, json={"title": "Shared Cafe", "customer_name": "Customer One", "category": "website_development", "initial_request": "Build cafe site for $1200", "analyse_immediately": False}).json()["project"]["id"]
+    p_priv = client.post("/api/projects", headers=f1_h, json={"title": "F1 Private Stealth", "customer_name": "Stealth", "category": "website_development", "initial_request": "Build private portal", "analyse_immediately": False}).json()["project"]["id"]
+    p_f2 = client.post("/api/projects", headers=f2_h, json={"title": "F2 Private Project", "customer_name": "Other", "category": "website_development", "initial_request": "Other project", "analyse_immediately": False}).json()["project"]["id"]
+
+    # Invite & join C1 ONLY on p_shared
+    inv = client.post(f"/api/projects/{p_shared}/invitations", headers=f1_h, json={"recipient_email": f"c1_{tag}@example.com"}).json()
+    acc = client.post(f"/api/invitations/{inv['token']}/accept", headers=c1_h, json={"email": f"c1_{tag}@example.com", "full_name": "Customer One", "password": "Password123!"})
+    assert acc.status_code == 200
+
+    # F1 adds freelancer-only note + simulation with internal hourly_rate/labor_cost on p_shared
+    client.post(f"/api/projects/{p_shared}/sources", headers=f1_h, data={"title": "Internal Rate Card", "source_type": "text", "content_text": "SECRET_INTERNAL_MARGIN_42_PERCENT", "visibility": "freelancer_only"})
+    client.post(f"/api/projects/{p_shared}/comments", headers=f1_h, json={"content": "PRIVATE_MARGIN_NOTE_99", "comment_type": "private_note", "visibility": "freelancer_only"})
+    client.post(
+        f"/api/projects/{p_shared}/simulations",
+        headers=f1_h,
+        json={"title": "Add Booking", "change_prompt": "Add booking form", "hourly_rate": "95.00", "baseline_budget": "1200.00", "proposed_customer_price": "1500.00", "task_overrides": [{"operation": "add", "task_key": "sim_bk", "title": "Booking Form", "effort_hours": "8.0"}]},
+    )
+
+    # Customer dashboard & list ONLY return p_shared with my_role == "customer" (zero freelancer-labelled projects!)
+    c_ov = client.get("/api/dashboard/overview", headers=c1_h)
+    assert c_ov.status_code == 200
+    assert c_ov.headers.get("cache-control", "").startswith("no-store")
+    c_projs = c_ov.json()["projects"]
+    assert [p["id"] for p in c_projs] == [p_shared]
+    assert all(p["my_role"] == "customer" for p in c_projs)
+    assert c_ov.json()["stats"]["total_projects"] == 1
+    assert [p["id"] for p in client.get("/api/projects", headers=c1_h).json()] == [p_shared]
+
+    # Freelancer dashboard returns ONLY F1's own projects as freelancer
+    f1_ids = {p["id"] for p in client.get("/api/dashboard/overview", headers=f1_h).json()["projects"]}
+    assert f1_ids == {p_shared, p_priv}
+    assert p_f2 not in f1_ids
+
+    # Unauthorized cross-project / role checks MUST return 403
+    assert client.get(f"/api/projects/{p_priv}", headers=c1_h).status_code == 403
+    assert client.get(f"/api/projects/{p_f2}", headers=c1_h).status_code == 403
+    assert client.get(f"/api/projects/{p_f2}", headers=f1_h).status_code == 403
+    assert client.get(f"/api/projects/{p_shared}/invitations", headers=c1_h).status_code == 403
+
+    # Customer cannot see freelancer-only sources, comments, BriefDNA nodes, or internal rates/labor costs
+    assert "SECRET_INTERNAL_MARGIN_42_PERCENT" not in client.get(f"/api/projects/{p_shared}", headers=c1_h).text
+    assert "PRIVATE_MARGIN_NOTE_99" not in client.get(f"/api/projects/{p_shared}/comments", headers=c1_h).text
+    dna_c = client.get(f"/api/projects/{p_shared}/briefdna", headers=c1_h).json()
+    assert all(n["visibility"] == "shared" for n in dna_c["nodes"])
+
+    sims_c = client.get(f"/api/projects/{p_shared}/simulations", headers=c1_h).json()
+    assert len(sims_c) == 1
+    assert sims_c[0]["hourly_rate"] is None
+    assert "labor_cost" not in sims_c[0]["calculation"]["proposed"]
+    assert "additional_labor_cost" not in sims_c[0]["calculation"]["financial_breakdown"]
+    assert sims_c[0]["calculation"]["financial_breakdown"]["proposed_customer_price"] == "1500.00"
+
+    sims_f = client.get(f"/api/projects/{p_shared}/simulations", headers=f1_h).json()
+    assert sims_f[0]["hourly_rate"] == "95.00"
+    assert sims_f[0]["calculation"]["financial_breakdown"]["additional_labor_cost"] == "760.00"

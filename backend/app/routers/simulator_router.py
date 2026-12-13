@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 from decimal import Decimal
 from typing import Optional
 
@@ -176,7 +177,32 @@ def _apply_overrides_to_nodes(
     return list(node_map.values())
 
 
-def _serialize_simulation(db: Session, project: Project, sim: ScopeSimulation) -> dict:
+def _sanitize_calculation_for_viewer(calc: dict, viewer_role: str) -> dict:
+    """Strip internal freelancer hourly rates, labor execution costs, and margins from customer payloads."""
+    if viewer_role == "freelancer" or not isinstance(calc, dict):
+        return calc
+    out = copy.deepcopy(calc)
+    for side in ("baseline", "proposed"):
+        if isinstance(out.get(side), dict):
+            out[side].pop("labor_cost", None)
+            out[side].pop("total_estimated_cost", None)
+    fb = out.get("financial_breakdown")
+    if isinstance(fb, dict):
+        has_cust_price = fb.get("proposed_customer_price") is not None
+        for priv_key in ("baseline_execution_cost", "proposed_execution_cost", "additional_labor_cost", "cost_reduction"):
+            fb.pop(priv_key, None)
+        if not has_cust_price:
+            out["delta_cost"] = None
+            out["revised_estimated_budget"] = None
+        if isinstance(fb.get("unknown_cost_items"), list):
+            fb["unknown_cost_items"] = [
+                msg for msg in fb["unknown_cost_items"]
+                if "hourly rate" not in str(msg).lower() and "labor execution" not in str(msg).lower()
+            ]
+    return out
+
+
+def _serialize_simulation(db: Session, project: Project, sim: ScopeSimulation, viewer_role: str = "freelancer") -> dict:
     stale, reason = _check_staleness(db, project, sim)
     if stale != sim.is_stale or reason != sim.stale_reason:
         sim.is_stale = stale
@@ -199,14 +225,14 @@ def _serialize_simulation(db: Session, project: Project, sim: ScopeSimulation) -
         "status": sim.status,
         "is_stale": sim.is_stale,
         "stale_reason": sim.stale_reason,
-        "hourly_rate": sim.hourly_rate_str,
+        "hourly_rate": sim.hourly_rate_str if viewer_role == "freelancer" else None,
         "baseline_budget": sim.baseline_budget_str,
         "proposed_customer_price": sim.proposed_customer_price_str,
         "hours_per_day": sim.hours_per_day_str,
         "working_days_per_week": sim.working_days_per_week,
         "parsed_changes": sim.parsed_changes_json or {},
         "assumptions": sim.assumptions_json or [],
-        "calculation": sim.calculation_json or {},
+        "calculation": _sanitize_calculation_for_viewer(sim.calculation_json or {}, viewer_role),
         "impact_explanation": sim.impact_explanation,
         "explanation_mode": sim.explanation_mode,
         "resulting_change_request_id": sim.resulting_change_request_id,
@@ -237,14 +263,14 @@ def list_simulations(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    project, _ = require_project_membership(db, project_id, current_user)
+    project, member = require_project_membership(db, project_id, current_user)
     sims = (
         db.query(ScopeSimulation)
         .filter(ScopeSimulation.project_id == project.id, ScopeSimulation.status != "discarded")
         .order_by(ScopeSimulation.created_at.desc())
         .all()
     )
-    return [_serialize_simulation(db, project, s) for s in sims]
+    return [_serialize_simulation(db, project, s, viewer_role=member.role) for s in sims]
 
 
 @router.post("/projects/{project_id}/simulations", status_code=status.HTTP_201_CREATED)
@@ -429,7 +455,7 @@ async def create_simulation(
     log_audit(db, "scope_simulation_created", "scope_simulation", sim.id, project_id=project.id, user_id=current_user.id, details={"cycle_detected": comparison.get("cycle_detected", False), "baseline_mode": sim.baseline_mode})
     db.commit()
     db.refresh(sim)
-    return _serialize_simulation(db, project, sim)
+    return _serialize_simulation(db, project, sim, viewer_role=member.role)
 
 
 @router.patch("/projects/{project_id}/simulations/{sim_id}")
@@ -440,7 +466,7 @@ async def update_simulation(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    project, _ = require_project_membership(db, project_id, current_user)
+    project, member = require_project_membership(db, project_id, current_user)
     sim = db.query(ScopeSimulation).filter(ScopeSimulation.id == sim_id, ScopeSimulation.project_id == project.id).first()
     if not sim:
         raise HTTPException(status_code=404, detail="Simulation scenario not found.")
@@ -546,7 +572,7 @@ async def update_simulation(
     )
     db.commit()
     db.refresh(sim)
-    return _serialize_simulation(db, project, sim)
+    return _serialize_simulation(db, project, sim, viewer_role=member.role)
 
 
 @router.post("/projects/{project_id}/simulations/compare")
@@ -556,31 +582,31 @@ def compare_simulations(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    project, _ = require_project_membership(db, project_id, current_user)
+    project, member = require_project_membership(db, project_id, current_user)
     sims = (
         db.query(ScopeSimulation)
         .filter(ScopeSimulation.project_id == project.id, ScopeSimulation.id.in_(payload.simulation_ids))
         .all()
     )
-    return {
-        "project_id": project.id,
-        "scenarios": [
+    scenarios_out = []
+    for s in sims:
+        c = _sanitize_calculation_for_viewer(s.calculation_json or {}, member.role)
+        scenarios_out.append(
             {
                 "id": s.id,
                 "title": s.title,
                 "status": s.status,
                 "is_stale": _check_staleness(db, project, s)[0],
-                "delta_effort_hours": (s.calculation_json or {}).get("delta_effort_hours"),
-                "delta_working_days": (s.calculation_json or {}).get("delta_working_days"),
-                "delta_calendar_days": (s.calculation_json or {}).get("delta_calendar_days"),
-                "delta_cost": (s.calculation_json or {}).get("delta_cost"),
-                "revised_estimated_budget": (s.calculation_json or {}).get("revised_estimated_budget"),
-                "critical_path_changed": (s.calculation_json or {}).get("critical_path_changed"),
-                "cycle_detected": (s.calculation_json or {}).get("cycle_detected", False),
+                "delta_effort_hours": c.get("delta_effort_hours"),
+                "delta_working_days": c.get("delta_working_days"),
+                "delta_calendar_days": c.get("delta_calendar_days"),
+                "delta_cost": c.get("delta_cost"),
+                "revised_estimated_budget": c.get("revised_estimated_budget"),
+                "critical_path_changed": c.get("critical_path_changed"),
+                "cycle_detected": c.get("cycle_detected", False),
             }
-            for s in sims
-        ],
-    }
+        )
+    return {"project_id": project.id, "scenarios": scenarios_out}
 
 
 @router.post("/projects/{project_id}/simulations/{sim_id}/submit-for-approval")
@@ -664,7 +690,7 @@ async def recalculate_stale_simulation(
     current_user: User = Depends(get_current_user),
 ):
     """Recalculate a stale scenario against the current project baseline snapshot while preserving user overrides."""
-    project, _ = require_project_membership(db, project_id, current_user)
+    project, member = require_project_membership(db, project_id, current_user)
     sim = db.query(ScopeSimulation).filter(ScopeSimulation.id == sim_id, ScopeSimulation.project_id == project.id).first()
     if not sim:
         raise HTTPException(status_code=404, detail="Simulation scenario not found.")
@@ -717,7 +743,7 @@ async def recalculate_stale_simulation(
     log_audit(db, "scope_simulation_recalculated", "scope_simulation", sim.id, project_id=project.id, user_id=current_user.id)
     db.commit()
     db.refresh(sim)
-    return _serialize_simulation(db, project, sim)
+    return _serialize_simulation(db, project, sim, viewer_role=member.role)
 
 
 @router.delete("/projects/{project_id}/simulations/{sim_id}")

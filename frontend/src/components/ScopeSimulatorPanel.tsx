@@ -325,18 +325,20 @@ export function ScopeSimulatorPanel({
                 className="w-full px-2.5 py-2 text-sm rounded-lg border border-[#E6E2D8] bg-[#F8F7F4]"
               />
             </div>
-            <div>
-              <label className="block text-xs font-medium text-stone-600 mb-1">Hourly Rate</label>
-              <input
-                type="number"
-                step="0.01"
-                min="0"
-                placeholder="Optional"
-                value={hourlyRate}
-                onChange={(e) => setHourlyRate(e.target.value)}
-                className="w-full px-2.5 py-2 text-sm rounded-lg border border-[#E6E2D8] bg-[#F8F7F4]"
-              />
-            </div>
+            {viewerRole === 'freelancer' && (
+              <div>
+                <label className="block text-xs font-medium text-stone-600 mb-1">Hourly Rate</label>
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  placeholder="Optional"
+                  value={hourlyRate}
+                  onChange={(e) => setHourlyRate(e.target.value)}
+                  className="w-full px-2.5 py-2 text-sm rounded-lg border border-[#E6E2D8] bg-[#F8F7F4]"
+                />
+              </div>
+            )}
             <div>
               <label className="block text-xs font-medium text-stone-600 mb-1">Baseline Budget</label>
               <input
@@ -707,16 +709,18 @@ export function ScopeSimulatorPanel({
                       </p>
                     </div>
                     <div className="flex items-center gap-2">
-                      <input
-                        type="number"
-                        step="0.01"
-                        min="0"
-                        value={editHourlyRate}
-                        onChange={(e) => setEditHourlyRate(e.target.value)}
-                        placeholder="Hourly rate"
-                        aria-label="Hourly rate override"
-                        className="w-28 px-2.5 py-1 text-xs rounded border border-[#E6E2D8] bg-white"
-                      />
+                      {viewerRole === 'freelancer' && (
+                        <input
+                          type="number"
+                          step="0.01"
+                          min="0"
+                          value={editHourlyRate}
+                          onChange={(e) => setEditHourlyRate(e.target.value)}
+                          placeholder="Hourly rate"
+                          aria-label="Hourly rate override"
+                          className="w-28 px-2.5 py-1 text-xs rounded border border-[#E6E2D8] bg-white"
+                        />
+                      )}
                       <button
                         type="button"
                         disabled={savingEstimates}

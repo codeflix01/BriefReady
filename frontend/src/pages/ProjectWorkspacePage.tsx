@@ -127,8 +127,13 @@ export function ProjectWorkspacePage() {
     syncInFlightRef.current = true;
     const seq = ++syncSeqRef.current;
     try {
-      const [det, tks, mss, cms, chs, invs] = await Promise.all([
-        api.getProject(id),
+      const det = await api.getProject(id);
+      if (seq < syncSeqRef.current) return;
+      if (det.project.my_role === 'customer') {
+        navigate(`/portal/${id}`, { replace: true });
+        return;
+      }
+      const [tks, mss, cms, chs, invs] = await Promise.all([
         api.listTasks(id),
         api.listMilestones(id),
         api.listComments(id),
@@ -137,10 +142,6 @@ export function ProjectWorkspacePage() {
       ]);
       // Drop stale responses so an earlier silent poll NEVER overwrites a newer mutation!
       if (seq < syncSeqRef.current) return;
-      if (det.project.my_role === 'customer') {
-        navigate(`/portal/${id}`);
-        return;
-      }
       setDetail(det);
       setTasks(tks);
       setMilestones(mss);
@@ -174,6 +175,13 @@ export function ProjectWorkspacePage() {
       return;
     }
     if (user && id) {
+      if (user.role === 'customer') {
+        navigate(`/portal/${id}`, { replace: true });
+        return;
+      }
+      setDetail(null);
+      setTasks([]);
+      setInvitations([]);
       const pendingNotice = sessionStorage.getItem(`briefready_upload_notice_${id}`);
       if (pendingNotice) {
         setReqFeedback({ kind: 'error', message: pendingNotice });
@@ -181,7 +189,7 @@ export function ProjectWorkspacePage() {
       }
       void loadAll();
     }
-  }, [user, authLoading, id]);
+  }, [user?.id, user?.role, authLoading, id]);
 
   // Lightweight authenticated auto-sync polling (3s cadence, pauses when tab hidden, never disrupts unsaved inputs or drafts)
   useEffect(() => {

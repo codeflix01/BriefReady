@@ -117,9 +117,16 @@ export function CustomerPortalPage() {
       return;
     }
     if (user && id) {
+      syncSeqRef.current += 1;
+      setDetail(null);
+      setTasks([]);
+      setMilestones([]);
+      setComments([]);
+      setChanges([]);
+      setLoadError(null);
       void loadPortal();
     }
-  }, [user, authLoading, id]);
+  }, [user?.id, user?.role, authLoading, id]);
 
   // Lightweight authenticated auto-sync polling (3s cadence, pauses when tab hidden, never disrupts unsaved inputs or AlignAI drafts)
   useEffect(() => {

@@ -139,9 +139,10 @@ def logout(
     current_user: User = Depends(get_current_user),
 ):
     auth_header = request.headers.get("authorization", "")
-    raw_token = auth_header[7:] if auth_header.lower().startswith("bearer ") else request.cookies.get("briefready_session")
-    if raw_token:
-        revoke_session_token(db, raw_token)
+    bearer_tok = auth_header[7:].strip() if auth_header.lower().startswith("bearer ") else None
+    cookie_tok = request.cookies.get("briefready_session")
+    for raw_tok in {t for t in (bearer_tok, cookie_tok) if t}:
+        revoke_session_token(db, raw_tok)
     log_audit(db, "user_logout", "user", current_user.id, user_id=current_user.id)
     db.commit()
     settings = get_settings()
