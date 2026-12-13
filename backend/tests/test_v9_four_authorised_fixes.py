@@ -126,11 +126,13 @@ def test_generated_draft_brief_formatting_cleaned():
 def test_judge_demo_dual_role_isolated_workspaces():
     client = TestClient(app)
 
-    # 1. Freelancer Demo
+    # 1. One-click Freelancer Demo (must NOT expose raw plaintext passwords in response!)
     r_fl = client.post("/api/demo/judge-workspace", json={"role": "freelancer", "login": True})
     assert r_fl.status_code == 200
     d_fl = r_fl.json()
     assert d_fl["active_role"] == "freelancer"
+    assert "freelancer_credentials" not in d_fl and "customer_credentials" not in d_fl
+    assert d_fl["role_switching_enabled"] is True
     p1 = d_fl["project_id"]
     p2 = d_fl["secondary_project_id"]
     assert p1 != p2
@@ -142,10 +144,14 @@ def test_judge_demo_dual_role_isolated_workspaces():
     assert len(client.get(f"/api/projects/{p1}/simulations", headers=fl_h).json()) >= 1
     assert len(client.get(f"/api/projects/{p1}/doneproof", headers=fl_h).json()["criteria"]) >= 1
 
-    # Paired Customer can log into the EXACT same workspace using returned credentials
-    r_cu_login = client.post("/api/auth/login", json=d_fl["customer_credentials"])
-    assert r_cu_login.status_code == 200
-    cu_h = {"Authorization": f"Bearer {r_cu_login.json()['access_token']}"}
+    # Connected Role Switching within the SAME isolated workspace (no passwords/passcodes entered!)
+    r_sw_cu = client.post("/api/demo/switch-role", headers=fl_h, json={"role": "customer", "project_id": p1})
+    assert r_sw_cu.status_code == 200
+    d_sw = r_sw_cu.json()
+    assert d_sw["active_role"] == "customer"
+    assert d_sw["project_id"] == p1
+    assert d_sw["workspace_url"] == f"/portal/{p1}"
+    cu_h = {"Authorization": f"Bearer {d_sw['auth']['access_token']}"}
     assert client.get(f"/api/projects/{p1}", headers=cu_h).status_code == 200
     assert client.post(
         "/api/projects",
@@ -153,12 +159,43 @@ def test_judge_demo_dual_role_isolated_workspaces():
         json={"title": "Blocked", "category": "website_development", "customer_name": "X", "initial_request": "Build site"},
     ).status_code == 403
 
-    # 2. Separate Customer Demo session is completely isolated from Freelancer Demo session above
-    r_cu_demo = client.post("/api/demo/judge-workspace", json={"role": "customer", "login": True})
+    # Paired demo invite accepted seamlessly by authenticated connected demo session
+    r_inv_demo = client.post(
+        f"/api/projects/{p1}/invitations",
+        headers=fl_h,
+        json={"recipient_email": d_sw["auth"]["user"]["email"], "recipient_name": "Maya Patel"},
+    )
+    assert r_inv_demo.status_code == 201
+    r_acc_demo = client.post(
+        f"/api/invitations/{r_inv_demo.json()['token']}/accept",
+        headers=fl_h,
+        json={"email": d_sw["auth"]["user"]["email"], "full_name": "Maya Patel"},
+    )
+    assert r_acc_demo.status_code == 200
+
+    # 2. Separate unauthenticated Customer Demo session is completely isolated from session #1 above
+    iso_client = TestClient(app)
+    r_cu_demo = iso_client.post("/api/demo/judge-workspace", json={"role": "customer", "login": True})
     assert r_cu_demo.status_code == 200
     d_cu = r_cu_demo.json()
     assert d_cu["project_id"] != p1
     cu2_h = {"Authorization": f"Bearer {d_cu['auth']['access_token']}"}
-    assert client.get(f"/api/projects/{p1}", headers=cu2_h).status_code == 403
-    assert client.get(f"/api/projects/{d_cu['project_id']}/simulations", headers=cu2_h).status_code == 200
-    assert client.get(f"/api/projects/{d_cu['secondary_project_id']}/alignai", headers=cu2_h).status_code == 200
+    assert iso_client.get(f"/api/projects/{p1}", headers=cu2_h).status_code == 403
+    assert iso_client.post("/api/demo/switch-role", headers=cu2_h, json={"role": "freelancer", "project_id": p1}).status_code == 403
+    assert iso_client.get(f"/api/projects/{d_cu['project_id']}/simulations", headers=cu2_h).status_code == 200
+    assert iso_client.get(f"/api/projects/{d_cu['secondary_project_id']}/alignai", headers=cu2_h).status_code == 200
+
+
+def test_scope_simulator_missing_estimates_never_claim_confirmed_zero():
+    from decimal import Decimal
+    from app.ai.agents.scope_simulator_engine import SimTaskNode, compare_baseline_and_proposed, compute_cpm_schedule
+
+    base = compute_cpm_schedule([SimTaskNode(task_key="T1", title="Base Task", effort_hours=Decimal("6.00"))])
+    prop = compute_cpm_schedule([
+        SimTaskNode(task_key="T1", title="Base Task", effort_hours=Decimal("6.00")),
+        SimTaskNode(task_key="T2", title="New Unestimated Feature", effort_hours=None, change_tag="added"),
+    ])
+    cmp = compare_baseline_and_proposed(base, prop)
+    assert cmp["impact_pending"] is True
+    assert cmp["estimate_status"] == "pending_estimates"
+    assert cmp["unestimated_changed_count"] == 1

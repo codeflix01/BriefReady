@@ -844,7 +844,7 @@ def run_allowlisted_browser_checks(target_url: str) -> dict[str, Any]:
             "mobile_overflow_px": None,
             "tablet_overflow_px": None,
             "internal_links_checked": [],
-            "limitation": f"Executed HTTP/HTML DOM structural check only because real Chromium is unavailable ({pw_err}). Visual layout overflow & JS interactive checks require a remote Playwright worker or Cloudflare Browser Rendering.",
+            "limitation": "Executed Website Structure Inspection only because Interactive Website Testing is currently unavailable.",
             "duration_ms": int((time.perf_counter() - t0) * 1000),
         }
     except Exception as exc:
@@ -1017,7 +1017,7 @@ def execute_verification_run(
                 observed = browser_data.get("error", "Browser verification provider unavailable.") if browser_data else "Verification unavailable."
                 explanation = "Automated browser verification could not execute against the target URL."
                 limitation = observed
-                corrective = "Verify the URL is publicly reachable HTTPS and that a remote browser worker or Cloudflare Browser Rendering is configured."
+                corrective = "Confirm the URL is publicly reachable HTTPS. Interactive Website Testing is currently unavailable."
             elif browser_data.get("soft_404"):
                 status_val = "failed"
                 method_used = browser_data.get("engine", "playwright_chromium")

@@ -70,19 +70,11 @@ export function LandingReviewPage() {
   }, []);
 
   const handleLaunchDemo = async (role: 'freelancer' | 'customer') => {
+    if (demoLoading !== null) return;
     setError(null);
     setDemoLoading(role);
     try {
       const res = await api.launchJudgeDemo(role, true);
-      sessionStorage.setItem(
-        'briefready_demo_creds',
-        JSON.stringify({
-          freelancer_credentials: res.freelancer_credentials,
-          customer_credentials: res.customer_credentials,
-          project_id: res.project_id,
-          secondary_project_id: res.secondary_project_id,
-        })
-      );
       if (res.auth) setSession(res.auth);
       navigate(res.workspace_url);
     } catch (err) {
@@ -273,9 +265,7 @@ export function LandingReviewPage() {
                 {demoLoading === 'customer' && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                 Try Customer Demo
               </button>
-              <Link to="/auth" className="text-xs font-semibold text-[#4565EF] hover:underline">
-                View Demo Credentials
-              </Link>
+              <span className="text-[11px] text-[#646464]">One-click isolated workspace · switch roles anytime inside</span>
             </div>
           </motion.div>
 

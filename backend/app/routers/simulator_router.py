@@ -301,9 +301,10 @@ async def create_simulation(
     db.add(sim)
     db.flush()
 
-    # Build overrides: user-supplied overrides take priority; otherwise materialize AI-parsed additions/removals
-    # WITHOUT inventing effort hours (leaving effort_hours=None so user edits them honestly!)
+    # Build overrides: user-supplied overrides take priority; otherwise materialize AI-parsed additions/modifications/removals.
+    # AI-assisted estimates are explicitly marked provisional until reviewed & confirmed by the freelancer.
     overrides_objs: list[SimulationTaskOverride] = []
+    provisional_keys: list[str] = []
     if payload.task_overrides:
         for ov in payload.task_overrides:
             try:
@@ -331,17 +332,48 @@ async def create_simulation(
             overrides_objs.append(obj)
     else:
         for idx, add_item in enumerate(parsed.get("proposed_additions") or [], start=1):
+            est_h = add_item.get("estimated_effort_hours")
+            assumption = (add_item.get("estimation_assumption") or "").strip()
+            desc = (add_item.get("description") or "").strip()
+            note_parts = [p for p in [f"[Provisional AI Estimate] {assumption}" if est_h and assumption else ("[Provisional AI Estimate]" if est_h else ""), desc] if p]
+            t_key = f"sim_add_{idx}"
+            if est_h:
+                provisional_keys.append(t_key)
             obj = SimulationTaskOverride(
                 simulation_id=sim.id,
                 operation="add",
-                task_key=f"sim_add_{idx}",
+                task_key=t_key,
                 title=add_item["title"],
-                effort_hours_str=None,  # Never fabricate effort hours!
+                effort_hours_str=str(est_h) if est_h else None,
                 duration_days_str=None,
                 extra_cost_str="0.00",
                 depends_on_keys_json=add_item.get("depends_on_task_keys") or [],
                 linked_requirement_id=add_item.get("linked_requirement_id"),
-                notes=add_item.get("description") or "",
+                notes=" — ".join(note_parts),
+            )
+            db.add(obj)
+            overrides_objs.append(obj)
+        for idx, mod_item in enumerate(parsed.get("proposed_modifications") or [], start=1):
+            t_key = mod_item.get("target_task_key")
+            if not t_key:
+                continue
+            est_h = mod_item.get("estimated_effort_hours")
+            assumption = (mod_item.get("estimation_assumption") or "").strip()
+            desc = (mod_item.get("description") or "").strip()
+            note_parts = [p for p in [f"[Provisional AI Estimate] {assumption}" if est_h and assumption else ("[Provisional AI Estimate]" if est_h else ""), desc] if p]
+            if est_h:
+                provisional_keys.append(t_key)
+            obj = SimulationTaskOverride(
+                simulation_id=sim.id,
+                operation="modify",
+                target_task_id=t_key,
+                task_key=t_key,
+                title=mod_item.get("title") or "Modified task",
+                effort_hours_str=str(est_h) if est_h else None,
+                duration_days_str=None,
+                extra_cost_str="0.00",
+                depends_on_keys_json=[],
+                notes=" — ".join(note_parts),
             )
             db.add(obj)
             overrides_objs.append(obj)
@@ -363,6 +395,19 @@ async def create_simulation(
     proposed_nodes = _apply_overrides_to_nodes(baseline_nodes, overrides_objs)
     proposed_calc = compute_cpm_schedule(proposed_nodes, hourly_rate=rate, baseline_budget=budget, hours_per_day=hpd, working_days_per_week=payload.working_days_per_week)
     comparison = compare_baseline_and_proposed(baseline_calc, proposed_calc, baseline_budget=budget, proposed_customer_price=cust_price)
+
+    if not payload.task_overrides and not overrides_objs:
+        comparison["impact_pending"] = True
+        comparison["estimate_status"] = "pending_estimates"
+    elif provisional_keys and not comparison.get("impact_pending"):
+        comparison["estimate_status"] = "provisional_ai"
+        comparison["provisional_override_keys"] = provisional_keys
+        parsed = {**parsed, "provisional_override_keys": provisional_keys}
+        sim.parsed_changes_json = parsed
+        sim.assumptions_json = list(sim.assumptions_json or []) + [
+            "AI-assisted provisional effort estimates applied — review, edit, and confirm estimates before submitting for approval."
+        ]
+
     explanation, exp_mode = await explain_simulation_impact(project, payload.change_prompt, parsed, comparison)
 
     sim.calculation_json = comparison
@@ -473,7 +518,14 @@ async def update_simulation(
     proposed_nodes = _apply_overrides_to_nodes(baseline_nodes, list(sim.overrides))
     proposed_calc = compute_cpm_schedule(proposed_nodes, hourly_rate=rate, baseline_budget=budget, hours_per_day=hpd, working_days_per_week=sim.working_days_per_week)
     comparison = compare_baseline_and_proposed(baseline_calc, proposed_calc, baseline_budget=budget, proposed_customer_price=cust_price)
-    explanation, exp_mode = await explain_simulation_impact(project, sim.change_prompt, sim.parsed_changes_json or {}, comparison)
+    parsed_json = dict(sim.parsed_changes_json or {})
+    if payload.task_overrides is not None:
+        parsed_json["provisional_override_keys"] = []
+        sim.parsed_changes_json = parsed_json
+    elif parsed_json.get("provisional_override_keys") and not comparison.get("impact_pending"):
+        comparison["estimate_status"] = "provisional_ai"
+        comparison["provisional_override_keys"] = parsed_json.get("provisional_override_keys")
+    explanation, exp_mode = await explain_simulation_impact(project, sim.change_prompt, parsed_json, comparison)
 
     sim.calculation_json = comparison
     sim.impact_explanation = explanation
@@ -545,6 +597,16 @@ def submit_simulation_for_approval(
         raise HTTPException(status_code=404, detail="Simulation scenario not found.")
     if (sim.calculation_json or {}).get("cycle_detected"):
         raise HTTPException(status_code=400, detail="Cannot submit a simulation containing cyclic task dependencies.")
+    if (sim.calculation_json or {}).get("impact_pending"):
+        raise HTTPException(
+            status_code=400,
+            detail="One or more proposed scope items require effort estimates. Enter estimates and recalculate before submitting for mutual approval.",
+        )
+    if (sim.calculation_json or {}).get("estimate_status") == "provisional_ai":
+        raise HTTPException(
+            status_code=409,
+            detail="Provisional AI estimates must be reviewed and confirmed (click Confirm Estimates & Recalculate) before submitting for mutual approval.",
+        )
     stale, reason = _check_staleness(db, project, sim)
     if stale:
         raise HTTPException(status_code=409, detail=f"Simulation is stale and must be re-run against the latest project baseline: {reason}")
@@ -643,7 +705,11 @@ async def recalculate_stale_simulation(
     proposed_nodes = _apply_overrides_to_nodes(baseline_nodes, list(sim.overrides))
     proposed_calc = compute_cpm_schedule(proposed_nodes, hourly_rate=rate, baseline_budget=budget, hours_per_day=hpd, working_days_per_week=sim.working_days_per_week)
     comparison = compare_baseline_and_proposed(baseline_calc, proposed_calc, baseline_budget=budget, proposed_customer_price=cust_price)
-    explanation, exp_mode = await explain_simulation_impact(project, sim.change_prompt, sim.parsed_changes_json or {}, comparison)
+    parsed_json = dict(sim.parsed_changes_json or {})
+    if parsed_json.get("provisional_override_keys") and not comparison.get("impact_pending"):
+        comparison["estimate_status"] = "provisional_ai"
+        comparison["provisional_override_keys"] = parsed_json.get("provisional_override_keys")
+    explanation, exp_mode = await explain_simulation_impact(project, sim.change_prompt, parsed_json, comparison)
 
     sim.calculation_json = comparison
     sim.impact_explanation = explanation

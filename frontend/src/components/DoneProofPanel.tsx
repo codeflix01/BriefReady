@@ -27,10 +27,52 @@ const STATUS_BADGE: Record<string, { label: string; cls: string }> = {
   verified: { label: 'Verified', cls: 'bg-emerald-100 text-emerald-900 border-emerald-300' },
   partially_verified: { label: 'Partially Verified', cls: 'bg-amber-100 text-amber-900 border-amber-300' },
   failed: { label: 'Failed', cls: 'bg-red-100 text-red-900 border-red-300' },
+  insufficient_evidence: { label: 'Insufficient Evidence', cls: 'bg-stone-100 text-stone-700 border-stone-300' },
   unverifiable_from_evidence: { label: 'Unverifiable from Evidence', cls: 'bg-stone-100 text-stone-700 border-stone-300' },
   human_review_required: { label: 'Human Review Required', cls: 'bg-indigo-100 text-indigo-900 border-indigo-300' },
-  verification_unavailable: { label: 'Verification Unavailable', cls: 'bg-orange-100 text-orange-900 border-orange-300' },
+  verification_unavailable: { label: 'Currently Unavailable', cls: 'bg-orange-100 text-orange-900 border-orange-300' },
 };
+
+const CATEGORY_LABELS: Record<string, string> = {
+  document_verifiable: 'Document Verification',
+  functionally_testable: 'Website Structure Inspection',
+  machine_verifiable: 'Website & Functional Check',
+  screenshot_verifiable: 'Visual Verification',
+  human_review_required: 'Human Review',
+  subjective: 'Human Review',
+  currently_unverifiable: 'Manual Confirmation',
+};
+
+const METHOD_LABELS: Record<string, string> = {
+  semantic_nli: 'AI Semantic Verification',
+  document_check: 'Document Verification',
+  http_dom: 'Website Structure Inspection',
+  http_dom_structural: 'Website Structure Inspection',
+  playwright_browser: 'Interactive Website Testing',
+  playwright_chromium: 'Interactive Website Testing',
+  remote_playwright_worker: 'Interactive Website Testing',
+  cloudflare_browser_rendering: 'Interactive Website Testing',
+  human_review: 'Human Review',
+  provider_unavailable: 'Currently Unavailable',
+};
+
+function formatCategoryLabel(raw?: string | null): string {
+  if (!raw) return 'Verification Check';
+  return CATEGORY_LABELS[raw] || raw.replace(/_/g, ' ');
+}
+
+function formatMethodLabel(raw?: string | null): string {
+  if (!raw) return 'Document Verification';
+  return METHOD_LABELS[raw] || raw.replace(/_/g, ' ');
+}
+
+function sanitizeUiNotice(text?: string | null): string {
+  if (!text) return '';
+  if (/DONEPROOF_BROWSER_WORKER|CLOUDFLARE_|512MB Render|BRIEFREADY_DISABLE_PLAYWRIGHT/i.test(text)) {
+    return 'Executed Website Structure Inspection only because Interactive Website Testing is currently unavailable.';
+  }
+  return text;
+}
 
 export function DoneProofPanel({ projectId, viewerRole, onAcceptanceUpdated }: DoneProofPanelProps) {
   const [state, setState] = useState<DoneProofState | null>(null);
@@ -152,7 +194,7 @@ export function DoneProofPanel({ projectId, viewerRole, onAcceptanceUpdated }: D
     try {
       const run = await api.runDoneProofVerification(projectId, targetUrl.trim() || undefined);
       setFeedback(
-        `DoneProof verification completed in ${run.duration_ms}ms using engine '${run.browser_engine_used}'. Review every criterion below before final acceptance.`
+        `DoneProof verification completed in ${run.duration_ms}ms using ${formatMethodLabel(run.browser_engine_used)}. Review every criterion below before final acceptance.`
       );
       await loadState();
     } catch (err) {
@@ -239,7 +281,7 @@ export function DoneProofPanel({ projectId, viewerRole, onAcceptanceUpdated }: D
               </h2>
             </div>
             <p className="text-sm text-stone-600 mt-1">
-              Verify delivered work against every approved acceptance criterion using genuine evidence, Neural NLI semantic checks, and SSRF-safe web inspection. Subjective and backend-only criteria are never falsely marked verified.
+              Verify delivered work against every approved acceptance criterion using Document Verification, AI Semantic Verification, and Website Structure Inspection. Subjective or unavailable interactive checks are never falsely marked verified.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -264,17 +306,46 @@ export function DoneProofPanel({ projectId, viewerRole, onAcceptanceUpdated }: D
           </div>
         </div>
 
-        {/* Honest Browser Verifier Runtime Notice */}
+        {/* Readable Verification Capabilities */}
         {state?.browser_runtime && (
           <div className="mt-3 p-3 rounded-lg bg-[#F8F7F4] border border-[#E6E2D8] text-xs flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <strong className="text-[#1C1B18]">Web Verification Engine:</strong>{' '}
-              <span className="font-mono text-[#2F5D50]">{state.browser_runtime.engine}</span>
-              {!state.browser_runtime.chromium_available && state.browser_runtime.reason && (
-                <span className="text-stone-600 ml-2">({state.browser_runtime.reason})</span>
-              )}
+            <div className="flex flex-wrap items-center gap-2">
+              <strong className="text-[#1C1B18]">Verification Capabilities:</strong>
+              <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 font-medium">
+                Document Verification
+              </span>
+              <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 font-medium">
+                AI Semantic Verification
+              </span>
+              <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 font-medium">
+                Website Structure Inspection
+              </span>
+              <span
+                className={`px-2 py-0.5 rounded-full font-medium ${
+                  state.browser_runtime.chromium_available
+                    ? 'bg-emerald-100 text-emerald-900'
+                    : 'bg-amber-100 text-amber-900'
+                }`}
+              >
+                {state.browser_runtime.chromium_available
+                  ? 'Interactive Website Testing — Available'
+                  : 'Interactive Website Testing — Currently Unavailable'}
+              </span>
             </div>
-            <span className="text-stone-500">SSRF Protected • Allowlisted Checks Only</span>
+            <span className="text-stone-500">Explicitly Audited Evidence Only</span>
+          </div>
+        )}
+
+        {!state?.has_approved_brief && (
+          <div className="mt-3 p-3.5 rounded-lg bg-amber-50 border border-amber-300 text-xs text-amber-950 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <strong className="uppercase tracking-wider text-[11px] px-2 py-0.5 rounded bg-amber-200 text-amber-950 mr-2">
+                Awaiting Brief Approval
+              </strong>
+              <span>
+                Criteria generated from an unapproved draft remain proposals. Both Freelancer and Customer must approve the same project brief version in the Brief tab to unlock authoritative DoneProof verification and final acceptance.
+              </span>
+            </div>
           </div>
         )}
 
@@ -338,10 +409,10 @@ export function DoneProofPanel({ projectId, viewerRole, onAcceptanceUpdated }: D
                 <span className="font-mono font-semibold text-[#2F5D50]">{c.criterion_code}</span>
                 <div className="flex items-center gap-1.5">
                   <span className="px-1.5 py-0.5 rounded bg-white border border-stone-200 text-stone-600">
-                    {c.category}
+                    {formatCategoryLabel(c.category)}
                   </span>
                   <span className="px-1.5 py-0.5 rounded bg-white border border-stone-200 text-stone-600">
-                    {c.verification_method.replace(/_/g, ' ')}
+                    {formatMethodLabel(c.verification_method)}
                   </span>
                 </div>
               </div>
@@ -488,7 +559,7 @@ export function DoneProofPanel({ projectId, viewerRole, onAcceptanceUpdated }: D
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 className="text-sm font-semibold text-[#1C1B18]">
-                4. Verification Results (Engine: {latestRun.browser_engine_used} • {latestRun.duration_ms}ms)
+                4. Verification Results ({formatMethodLabel(latestRun.browser_engine_used)} • {latestRun.duration_ms}ms)
               </h3>
               {latestRun.is_stale && (
                 <div className="mt-1 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-300 text-xs font-medium">
@@ -559,7 +630,8 @@ export function DoneProofPanel({ projectId, viewerRole, onAcceptanceUpdated }: D
           {/* Limitations Disclosure */}
           {(latestRun.limitations || []).length > 0 && (
             <div className="p-3 rounded-lg bg-stone-50 border border-stone-200 text-xs text-stone-700">
-              <strong>Verification Limitations:</strong> {latestRun.limitations.join(' ')}
+              <strong>Verification Scope Notes:</strong>{' '}
+              {latestRun.limitations.map((l) => sanitizeUiNotice(l)).join(' ')}
             </div>
           )}
         </div>

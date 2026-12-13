@@ -22,6 +22,7 @@ from sqlalchemy.orm import Session
 from app.config import get_settings
 from app.database import get_db
 from app.models.entities import Invitation, Project, ProjectMember, User
+from app.routers.demo_router import extract_demo_workspace_tag
 from app.schemas.contracts import (
     AuthResponse,
     InvitationAcceptRequest,
@@ -418,7 +419,17 @@ def accept_invitation(
     # Identify or register the customer
     user = db.query(User).filter(User.email == email).first()
     if user:
+        same_demo_pair = bool(
+            user.is_demo
+            and existing_user is not None
+            and existing_user.is_demo
+            and extract_demo_workspace_tag(user.email)
+            and extract_demo_workspace_tag(user.email) == extract_demo_workspace_tag(existing_user.email)
+        )
         if existing_user and existing_user.id == user.id:
+            pass
+        elif same_demo_pair:
+            # Connected demo workspace session accepting its paired demo customer invite cleanly
             pass
         elif payload.password:
             if not verify_password(payload.password, user.password_hash):

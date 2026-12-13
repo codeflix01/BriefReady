@@ -28,6 +28,48 @@ interface ScopeSimulatorPanelProps {
   onSubmittedForApproval?: () => void;
 }
 
+function renderInlineBold(text: string): React.ReactNode {
+  const parts = text.split(/\*\*(.+?)\*\*/g);
+  return parts.map((part, idx) =>
+    idx % 2 === 1 ? (
+      <strong key={idx} className="font-semibold text-[#1C1B18]">
+        {part}
+      </strong>
+    ) : (
+      <React.Fragment key={idx}>{part.replace(/\*/g, '')}</React.Fragment>
+    )
+  );
+}
+
+function FormattedExplanation({ text }: { text: string }) {
+  const lines = (text || '').split(/\r?\n/).filter((l) => l.trim() !== '');
+  return (
+    <div className="text-sm text-[#1C1B18] space-y-1.5 leading-relaxed">
+      {lines.map((rawLine, idx) => {
+        const line = rawLine.trim();
+        const headingMatch = line.match(/^#{1,4}\s+(.+)$/);
+        if (headingMatch) {
+          return (
+            <div key={idx} className="font-semibold text-[#1C1B18] pt-1">
+              {renderInlineBold(headingMatch[1])}
+            </div>
+          );
+        }
+        const bulletMatch = line.match(/^[-*•]\s+(.+)$/);
+        if (bulletMatch) {
+          return (
+            <div key={idx} className="flex items-start gap-2 pl-1">
+              <span className="text-[#2F5D50] font-bold mt-0.5">•</span>
+              <span>{renderInlineBold(bulletMatch[1])}</span>
+            </div>
+          );
+        }
+        return <p key={idx}>{renderInlineBold(line)}</p>;
+      })}
+    </div>
+  );
+}
+
 export function ScopeSimulatorPanel({
   projectId,
   viewerRole,
@@ -66,9 +108,12 @@ export function ScopeSimulatorPanel({
     }>
   >([]);
 
-  // Compare
+  // Compare & Inline estimate editing
   const [compareIds, setCompareIds] = useState<string[]>([]);
   const [comparison, setComparison] = useState<ScopeSimulationComparison | null>(null);
+  const [savingEstimates, setSavingEstimates] = useState(false);
+  const [editHourlyRate, setEditHourlyRate] = useState('');
+  const [editOverrideHours, setEditOverrideHours] = useState<Record<string, string>>({});
 
   const loadSimulations = async () => {
     setLoading(true);
@@ -180,6 +225,43 @@ export function ScopeSimulatorPanel({
   const activeSim = simulations.find((s) => s.id === selectedId) || simulations[0] || null;
   const activeCalc = activeSim?.calculation;
   const proposedTaskByKey = new Map((activeCalc?.proposed?.tasks || []).map((t) => [t.task_key, t.title]));
+
+  useEffect(() => {
+    if (!activeSim) return;
+    setEditHourlyRate(activeSim.hourly_rate || '');
+    const map: Record<string, string> = {};
+    (activeSim.overrides || []).forEach((ov) => {
+      map[ov.task_key] = ov.effort_hours ?? '';
+    });
+    setEditOverrideHours(map);
+  }, [activeSim?.id, activeSim?.scenario_revision]);
+
+  const handleSaveAndConfirmEstimates = async () => {
+    if (!activeSim) return;
+    setSavingEstimates(true);
+    setError(null);
+    setFeedback(null);
+    try {
+      const updated = await api.updateSimulation(projectId, activeSim.id, {
+        hourly_rate: editHourlyRate.trim() || null,
+        task_overrides: activeSim.overrides.map((ov) => ({
+          operation: ov.operation as 'add' | 'modify' | 'remove',
+          target_task_id: ov.target_task_id || null,
+          task_key: ov.task_key,
+          title: ov.title,
+          effort_hours: ov.operation === 'remove' ? null : (editOverrideHours[ov.task_key] ?? '').trim() || null,
+          depends_on_keys: ov.depends_on_keys || [],
+          notes: ov.notes.replace(/^\[Provisional AI Estimate\]\s*/i, ''),
+        })),
+      });
+      setSimulations((prev) => prev.map((x) => (x.id === updated.id ? updated : x)));
+      setFeedback('Estimates confirmed and deterministic CPM schedule recalculated cleanly.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to save confirmed estimates.');
+    } finally {
+      setSavingEstimates(false);
+    }
+  };
 
   return (
     <div className="space-y-6" data-testid="scope-simulator-panel">
@@ -414,6 +496,8 @@ export function ScopeSimulatorPanel({
                 const isChecked = compareIds.includes(s.id);
                 const effDelta = s.calculation?.delta_effort_hours ?? '0.00';
                 const dayDelta = s.calculation?.delta_working_days ?? '0.00';
+                const isPending = Boolean(s.calculation?.impact_pending);
+                const isProv = s.calculation?.estimate_status === 'provisional_ai';
                 return (
                   <div
                     key={s.id}
@@ -443,8 +527,9 @@ export function ScopeSimulatorPanel({
                       </span>
                     </div>
                     <div className="flex flex-wrap gap-2 mt-2 text-xs text-stone-600">
-                      <span>Effort: {effDelta}h</span>
-                      <span>Working days: {dayDelta}d</span>
+                      <span>{isPending ? 'Effort: Estimate required' : `Effort: ${effDelta}h`}</span>
+                      <span>{isPending ? 'Days: Impact pending' : `Working days: ${dayDelta}d`}</span>
+                      {isProv && <span className="text-amber-800 font-medium">• Provisional AI</span>}
                       {s.is_stale && <span className="text-amber-700 font-semibold">• Stale baseline</span>}
                     </div>
                   </div>
@@ -472,6 +557,15 @@ export function ScopeSimulatorPanel({
                     >
                       {activeSim.baseline_mode === 'approved_scope' ? 'Approved Scope Baseline' : 'Exploratory Draft'}
                     </span>
+                    {activeCalc.impact_pending ? (
+                      <span className="text-[11px] px-2 py-0.5 rounded-full font-semibold bg-amber-100 text-amber-900 border border-amber-300">
+                        Impact Pending — Estimates Required
+                      </span>
+                    ) : activeCalc.estimate_status === 'provisional_ai' ? (
+                      <span className="text-[11px] px-2 py-0.5 rounded-full font-semibold bg-amber-100 text-amber-900 border border-amber-300">
+                        Provisional AI Estimate — Confirm Before Commitment
+                      </span>
+                    ) : null}
                     {activeSim.scenario_revision && (
                       <span className="text-[11px] font-mono text-stone-500">
                         rev.{activeSim.scenario_revision}
@@ -485,9 +579,14 @@ export function ScopeSimulatorPanel({
                   {activeSim.status !== 'submitted_for_approval' && (
                     <button
                       type="button"
-                      disabled={submittingId === activeSim.id}
+                      disabled={submittingId === activeSim.id || Boolean(activeCalc.impact_pending) || activeCalc.estimate_status === 'provisional_ai'}
                       onClick={() => handleSubmitForApproval(activeSim.id)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-[#2F5D50] text-white hover:bg-[#254A40] disabled:opacity-60"
+                      title={
+                        activeCalc.impact_pending || activeCalc.estimate_status === 'provisional_ai'
+                          ? 'Confirm estimates below before submitting for mutual approval.'
+                          : 'Submit this confirmed simulation for mutual approval'
+                      }
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-[#2F5D50] text-white hover:bg-[#254A40] disabled:opacity-50"
                     >
                       {submittingId === activeSim.id ? (
                         <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -545,31 +644,49 @@ export function ScopeSimulatorPanel({
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 <div className="p-3 rounded-lg bg-[#F8F7F4] border border-[#E6E2D8]">
                   <div className="text-xs text-stone-500">Effort Delta</div>
-                  <div className="text-lg font-semibold text-[#1C1B18]">{activeCalc.delta_effort_hours}h</div>
+                  <div className="text-lg font-semibold text-[#1C1B18]">
+                    {activeCalc.impact_pending ? 'Estimate required' : `${activeCalc.delta_effort_hours}h`}
+                  </div>
                   <div className="text-[11px] text-stone-500">
-                    {activeCalc.baseline?.total_effort_hours}h → {activeCalc.proposed?.total_effort_hours}h
+                    {activeCalc.impact_pending
+                      ? `${activeCalc.unestimated_changed_count || 1} change item(s) need hours`
+                      : `${activeCalc.baseline?.total_effort_hours}h → ${activeCalc.proposed?.total_effort_hours}h`}
                   </div>
                 </div>
                 <div className="p-3 rounded-lg bg-[#F8F7F4] border border-[#E6E2D8]">
                   <div className="text-xs text-stone-500">Working Days Delta</div>
-                  <div className="text-lg font-semibold text-[#1C1B18]">{activeCalc.delta_working_days}d</div>
+                  <div className="text-lg font-semibold text-[#1C1B18]">
+                    {activeCalc.impact_pending ? 'Impact pending' : `${activeCalc.delta_working_days}d`}
+                  </div>
                   <div className="text-[11px] text-stone-500">
-                    Calendar delta: {activeCalc.delta_calendar_days}d
+                    {activeCalc.impact_pending ? 'Awaiting effort estimates' : `Calendar delta: ${activeCalc.delta_calendar_days}d`}
                   </div>
                 </div>
                 <div className="p-3 rounded-lg bg-[#F8F7F4] border border-[#E6E2D8]">
                   <div className="text-xs text-stone-500">Cost Delta (Decimal)</div>
                   <div className="text-lg font-semibold text-[#1C1B18]">
-                    {activeCalc.delta_cost != null ? activeCalc.delta_cost : 'Rate not set'}
+                    {activeCalc.impact_pending
+                      ? 'Impact pending'
+                      : activeCalc.delta_cost != null
+                      ? activeCalc.delta_cost
+                      : 'Rate not set'}
                   </div>
                   <div className="text-[11px] text-stone-500">
-                    {activeCalc.revised_estimated_budget ? `Revised: ${activeCalc.revised_estimated_budget}` : 'Exact Decimal math'}
+                    {activeCalc.impact_pending
+                      ? 'Enter hours & hourly rate below'
+                      : activeCalc.revised_estimated_budget
+                      ? `Revised: ${activeCalc.revised_estimated_budget}`
+                      : 'Exact Decimal math'}
                   </div>
                 </div>
                 <div className="p-3 rounded-lg bg-[#F8F7F4] border border-[#E6E2D8]">
                   <div className="text-xs text-stone-500">Critical Path</div>
                   <div className="text-lg font-semibold text-[#1C1B18]">
-                    {activeCalc.critical_path_changed ? 'Shifted' : 'Unchanged'}
+                    {activeCalc.impact_pending
+                      ? 'Pending estimates'
+                      : activeCalc.critical_path_changed
+                      ? 'Shifted'
+                      : 'Unchanged'}
                   </div>
                   <div className="text-[11px] text-stone-500">
                     {activeCalc.proposed?.critical_path?.length || 0} critical tasks
@@ -577,13 +694,83 @@ export function ScopeSimulatorPanel({
                 </div>
               </div>
 
+              {/* Provisional / Editable Estimates Confirmation Panel */}
+              {activeSim.overrides.length > 0 && (
+                <div className="p-4 rounded-lg bg-[#F8F7F4] border border-[#E6E2D8] space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <div className="text-xs font-semibold text-[#1C1B18]">
+                        Proposed Changes &amp; Effort Estimates ({activeCalc.estimate_status === 'confirmed' ? 'Confirmed' : activeCalc.estimate_status === 'provisional_ai' ? 'Provisional AI' : 'Estimate Required'})
+                      </div>
+                      <p className="text-[11px] text-stone-600">
+                        Edit effort hours or hourly rate below and confirm to feed verified numbers into deterministic CPM &amp; Decimal calculations.
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        value={editHourlyRate}
+                        onChange={(e) => setEditHourlyRate(e.target.value)}
+                        placeholder="Hourly rate"
+                        aria-label="Hourly rate override"
+                        className="w-28 px-2.5 py-1 text-xs rounded border border-[#E6E2D8] bg-white"
+                      />
+                      <button
+                        type="button"
+                        disabled={savingEstimates}
+                        onClick={handleSaveAndConfirmEstimates}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-[#1C1B18] text-white hover:bg-stone-800 disabled:opacity-60"
+                      >
+                        {savingEstimates && <Loader2 className="w-3 h-3 animate-spin" />}
+                        Confirm Estimates &amp; Recalculate
+                      </button>
+                    </div>
+                  </div>
+                  <div className="space-y-2">
+                    {activeSim.overrides.map((ov) => (
+                      <div key={ov.id} className="grid sm:grid-cols-12 gap-2 items-center p-2.5 rounded bg-white border border-[#E6E2D8] text-xs">
+                        <div className="sm:col-span-6">
+                          <span className="uppercase text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-50 text-[#2F5D50] mr-1.5">
+                            {ov.operation}
+                          </span>
+                          <span className="font-medium text-[#1C1B18]">{ov.title}</span>
+                          {ov.notes && <div className="text-[11px] text-stone-500 mt-0.5">{ov.notes}</div>}
+                        </div>
+                        <div className="sm:col-span-6 flex items-center justify-end gap-2">
+                          {ov.operation !== 'remove' ? (
+                            <>
+                              <label className="text-[11px] text-stone-500">Hours:</label>
+                              <input
+                                type="number"
+                                step="0.5"
+                                min="0.5"
+                                value={editOverrideHours[ov.task_key] ?? ''}
+                                onChange={(e) =>
+                                  setEditOverrideHours((prev) => ({ ...prev, [ov.task_key]: e.target.value }))
+                                }
+                                placeholder="Enter hrs"
+                                className="w-24 px-2 py-1 text-xs rounded border border-[#E6E2D8] bg-[#F8F7F4]"
+                              />
+                            </>
+                          ) : (
+                            <span className="text-[11px] text-stone-500">Task removed in scenario</span>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               {/* AI Explanation Bound to Deterministic Output */}
               <div className="p-4 rounded-lg bg-[#FAF9F6] border border-[#E6E2D8] space-y-1.5">
                 <div className="text-xs font-semibold text-[#2F5D50] flex items-center gap-1.5">
                   <CheckCircle2 className="w-3.5 h-3.5" />
                   Impact Explanation (Grounded in Deterministic CPM)
                 </div>
-                <p className="text-sm text-[#1C1B18] whitespace-pre-wrap">{activeSim.impact_explanation}</p>
+                <FormattedExplanation text={activeSim.impact_explanation} />
               </div>
 
               {/* Critical Path Chain */}

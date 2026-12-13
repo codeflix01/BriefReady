@@ -9,7 +9,7 @@ export function InviteAcceptPage() {
   const { token: rawTokenParam } = useParams<{ token: string }>();
   const token = rawTokenParam ? rawTokenParam.trim() : undefined;
   const navigate = useNavigate();
-  const { setSession } = useAuth();
+  const { user: currentUser, setSession } = useAuth();
 
   const [loading, setLoading] = useState(true);
   const [inviteInfo, setInviteInfo] = useState<{
@@ -51,6 +51,17 @@ export function InviteAcceptPage() {
       .finally(() => setLoading(false));
   }, [token]);
 
+  useEffect(() => {
+    if (currentUser && !email) {
+      setEmail(currentUser.email);
+      if (!fullName) setFullName(currentUser.full_name);
+    }
+  }, [currentUser]);
+
+  const matchesSignedInUser = Boolean(
+    currentUser && email.trim() && currentUser.email.toLowerCase() === email.trim().toLowerCase()
+  );
+
   const handleRequestOtp = async () => {
     if (!token || !email.trim()) return;
     setSubmitError(null);
@@ -72,7 +83,7 @@ export function InviteAcceptPage() {
       const res = await api.acceptInvitation(token, {
         email,
         full_name: fullName,
-        password,
+        password: password || undefined,
         otp_code: otpCode.trim() || undefined,
         passcode: passcode.trim() || undefined,
       });
@@ -224,16 +235,18 @@ export function InviteAcceptPage() {
 
                   <div>
                     <label htmlFor="inv-password" className="block text-xs font-bold text-[#404040] mb-1">
-                      Create Portal Password (or enter existing password)
+                      {matchesSignedInUser
+                        ? `Signed in as ${currentUser?.email} (password not required)`
+                        : 'Create Portal Password (or enter existing account password)'}
                     </label>
                     <input
                       id="inv-password"
                       type="password"
-                      required
-                      minLength={8}
+                      required={!matchesSignedInUser}
+                      minLength={matchesSignedInUser ? undefined : 8}
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
-                      placeholder="Minimum 8 characters"
+                      placeholder={matchesSignedInUser ? 'Optional (verified via active session)' : 'Minimum 8 characters'}
                       className="w-full rounded-xl border border-[#E3E1DC] bg-[#F8F7F2] focus:bg-white px-3.5 py-2.5 text-sm"
                     />
                   </div>

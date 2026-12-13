@@ -1,27 +1,35 @@
 import React, { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { LayoutDashboard, LogOut, Menu, X } from 'lucide-react';
+import { ArrowLeftRight, LayoutDashboard, Loader2, LogOut, Menu, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { BriefReadyLogo } from './GeometricArt';
-
-import type { DemoCredentialsPair } from '../types/api';
+import { api } from '../services/api';
 
 export function Navbar() {
-  const { user, logout } = useAuth();
+  const { user, setSession, logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [open, setOpen] = useState(false);
-  const [showDemoCreds, setShowDemoCreds] = useState(false);
+  const [switchingRole, setSwitchingRole] = useState(false);
 
-  const demoCreds: DemoCredentialsPair | null = (() => {
-    if (!user?.is_demo) return null;
+  const projectMatch = location.pathname.match(/^\/(?:projects|portal)\/([^/]+)/);
+  const activeProjectId = projectMatch ? projectMatch[1] : undefined;
+  const targetSwitchRole: 'freelancer' | 'customer' = user?.role === 'freelancer' ? 'customer' : 'freelancer';
+
+  const handleSwitchDemoRole = async () => {
+    if (!user?.is_demo || switchingRole) return;
+    setSwitchingRole(true);
     try {
-      const raw = sessionStorage.getItem('briefready_demo_creds');
-      return raw ? (JSON.parse(raw) as DemoCredentialsPair) : null;
-    } catch {
-      return null;
+      const res = await api.switchDemoRole(targetSwitchRole, activeProjectId);
+      if (res.auth) {
+        setSession(res.auth);
+        setOpen(false);
+        navigate(res.workspace_url);
+      }
+    } finally {
+      setSwitchingRole(false);
     }
-  })();
+  };
 
   const handleLogout = async () => {
     await logout();
@@ -81,32 +89,21 @@ export function Navbar() {
         <div className="hidden md:flex items-center gap-3 relative">
           {user ? (
             <>
-              {user.is_demo && demoCreds && (
-                <div className="relative">
-                  <button
-                    type="button"
-                    onClick={() => setShowDemoCreds((s) => !s)}
-                    className="px-3 py-1.5 rounded-full bg-[#FEF9E7] border border-[#FFC83D] text-[#78350F] text-xs font-bold cursor-pointer"
-                  >
-                    Demo Creds
-                  </button>
-                  {showDemoCreds && (
-                    <div className="absolute right-0 mt-2 w-80 p-3.5 rounded-2xl bg-white border-2 border-[#171717] shadow-lg text-[11px] space-y-2 z-50">
-                      <div className="flex items-center justify-between font-bold text-[#171717]">
-                        <span>Paired Demo Credentials</span>
-                        <button type="button" onClick={() => setShowDemoCreds(false)} className="text-[#646464] cursor-pointer">✕</button>
-                      </div>
-                      <div className="p-2 rounded-xl bg-[#EEF2FF] text-[#1E3A8A] break-all font-mono">
-                        <div><strong>Freelancer:</strong> {demoCreds.freelancer_credentials.email}</div>
-                        <div><strong>Password:</strong> {demoCreds.freelancer_credentials.password}</div>
-                      </div>
-                      <div className="p-2 rounded-xl bg-[#EBF9F0] text-[#14532D] break-all font-mono">
-                        <div><strong>Customer:</strong> {demoCreds.customer_credentials.email}</div>
-                        <div><strong>Password:</strong> {demoCreds.customer_credentials.password}</div>
-                      </div>
-                    </div>
+              {user.is_demo && (
+                <button
+                  type="button"
+                  disabled={switchingRole}
+                  onClick={() => void handleSwitchDemoRole()}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#FEF9E7] hover:bg-[#FFC83D] border border-[#FFC83D] text-[#78350F] text-xs font-bold cursor-pointer transition-colors disabled:opacity-60"
+                  title="Switch roles inside this connected isolated demo workspace"
+                >
+                  {switchingRole ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <ArrowLeftRight className="w-3.5 h-3.5" />
                   )}
-                </div>
+                  Switch to {targetSwitchRole === 'customer' ? 'Customer' : 'Freelancer'} Demo
+                </button>
               )}
               <span className="text-sm text-[#404040] font-medium">
                 {user.full_name}
@@ -178,6 +175,17 @@ export function Navbar() {
               <Link to="/dashboard" onClick={() => setOpen(false)} className="block py-1.5 text-sm font-semibold text-[#4565EF]">
                 Workspace Dashboard
               </Link>
+              {user.is_demo && (
+                <button
+                  type="button"
+                  disabled={switchingRole}
+                  onClick={() => void handleSwitchDemoRole()}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#FEF9E7] border border-[#FFC83D] text-[#78350F] text-xs font-bold"
+                >
+                  <ArrowLeftRight className="w-3.5 h-3.5" />
+                  Switch to {targetSwitchRole === 'customer' ? 'Customer' : 'Freelancer'} Demo
+                </button>
+              )}
               <button type="button" onClick={handleLogout} className="block py-1.5 text-sm font-semibold text-[#DC2626]">
                 Sign out
               </button>
@@ -200,6 +208,17 @@ export function Navbar() {
               </Link>
             </div>
           )}
+        </div>
+      )}
+
+      {user?.is_demo && /^\/(?:projects|portal|dashboard)/.test(location.pathname) && (
+        <div className="bg-[#FEF9E7]/85 border-t border-[#FFC83D]/60 px-4 py-1.5 text-[11px] text-[#78350F]">
+          <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+            <span>
+              <strong>Connected Judge Demo ({user.role === 'freelancer' ? 'Freelancer' : 'Customer'}):</strong>{' '}
+              Explore <strong>BriefDNA</strong> (Requirements/Questions), <strong>Scope Simulator</strong> (Alignment/Approve Brief), and <strong>DoneProof</strong> (Execution/Progress &amp; Feedback).
+            </span>
+          </div>
         </div>
       )}
     </header>

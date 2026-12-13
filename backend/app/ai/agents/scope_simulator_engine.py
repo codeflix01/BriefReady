@@ -373,6 +373,12 @@ def compare_baseline_and_proposed(
     if proposed_customer_price is None:
         unknown_costs.append("Proposed customer price is separate from execution cost and has not been explicitly specified.")
 
+    unestimated_changed = [
+        t for t in (proposed_calc.get("tasks") or [])
+        if t.get("change_tag") in {"added", "modified"} and t.get("effort_hours") is None
+    ]
+    impact_pending = len(unestimated_changed) > 0
+
     return {
         "cycle_detected": False,
         "cyclic_tasks": [],
@@ -381,6 +387,9 @@ def compare_baseline_and_proposed(
         "delta_calendar_days": str(delta_cal),
         "delta_cost": str(delta_cost) if delta_cost is not None else None,
         "revised_estimated_budget": str(revised_budget) if revised_budget is not None else None,
+        "impact_pending": impact_pending,
+        "unestimated_changed_count": len(unestimated_changed),
+        "estimate_status": "pending_estimates" if impact_pending else "confirmed",
         "financial_breakdown": {
             "approved_fixed_budget": str(baseline_budget.quantize(TWO_DP, rounding=ROUND_HALF_UP)) if baseline_budget is not None else None,
             "baseline_execution_cost": str(b_cost) if b_cost is not None else None,
@@ -617,15 +626,19 @@ async def understand_proposed_change(
     sys_prompt = (
         "You are BriefReady's Change Understanding Agent for the Scope Simulator. "
         "Interpret the user's proposed scope change strictly against the real project requirements and tasks below. "
-        "NEVER invent hourly rates, dollar amounts, or guaranteed effort hours. "
+        "When estimating effort for additions or modifications without user-supplied numbers, provide a realistic "
+        "provisional effort estimate in hours (`estimated_effort_hours`, a positive decimal number like 8.0 or 14.0 grounded in "
+        "existing task complexity and dependencies) plus a concise `estimation_assumption` explaining your reasoning. "
+        "If there is not enough information to form a reasonable provisional estimate, set `estimated_effort_hours` to null. "
+        "NEVER invent hourly rates, dollar costs, or guaranteed deadlines. "
         "Return strict JSON with keys: "
-        "proposed_additions (list of {title, description, linked_requirement_code_or_null, depends_on_task_keys}), "
+        "proposed_additions (list of {title, description, linked_requirement_code_or_null, depends_on_task_keys, estimated_effort_hours, estimation_assumption}), "
         "proposed_removals (list of {target_task_key_or_null, title, reason}), "
-        "proposed_modifications (list of {target_task_key_or_null, title, description}), "
+        "proposed_modifications (list of {target_task_key_or_null, title, description, estimated_effort_hours, estimation_assumption}), "
         "affected_requirement_codes (list of existing req_code strings ONLY), "
         "conflicting_exclusions (list of strings describing any conflict with explicit exclusions), "
         "new_acceptance_criteria (list of strings), "
-        "missing_estimates (list of strings identifying what effort/cost inputs the user must supply)."
+        "missing_estimates (list of strings identifying what effort/rate/cost inputs remain unconfirmed)."
     )
     user_prompt = (
         f"Project: {project.title} ({project.category})\n"
@@ -654,11 +667,22 @@ async def understand_proposed_change(
             deps = [str(dk) for dk in (item.get("depends_on_task_keys") or []) if str(dk) in valid_task_keys]
             req_ref = str(item.get("linked_requirement_code_or_null") or "").strip()
             linked_rid = valid_req_codes[req_ref].id if req_ref in valid_req_codes else (req_ref if req_ref in valid_req_ids else None)
+            prov_hours: Optional[str] = None
+            raw_est = item.get("estimated_effort_hours")
+            if raw_est is not None and str(raw_est).strip() != "":
+                try:
+                    est_dec = parse_decimal_strict(raw_est, allow_negative=False, field_name="estimated_effort_hours")
+                    if est_dec is not None and Decimal("0") < est_dec <= Decimal("500"):
+                        prov_hours = str(est_dec.quantize(TWO_DP, rounding=ROUND_HALF_UP))
+                except ValueError:
+                    prov_hours = None
             additions.append({
                 "title": str(item["title"])[:200],
                 "description": str(item.get("description") or "")[:400],
                 "linked_requirement_id": linked_rid,
                 "depends_on_task_keys": deps,
+                "estimated_effort_hours": prov_hours,
+                "estimation_assumption": str(item.get("estimation_assumption") or "")[:300],
             })
 
         removals = []
@@ -677,10 +701,21 @@ async def understand_proposed_change(
             if not isinstance(item, dict):
                 continue
             tk = str(item.get("target_task_key_or_null") or "").strip()
+            prov_hours_m: Optional[str] = None
+            raw_est_m = item.get("estimated_effort_hours")
+            if raw_est_m is not None and str(raw_est_m).strip() != "":
+                try:
+                    est_dec_m = parse_decimal_strict(raw_est_m, allow_negative=False, field_name="estimated_effort_hours")
+                    if est_dec_m is not None and Decimal("0") < est_dec_m <= Decimal("500"):
+                        prov_hours_m = str(est_dec_m.quantize(TWO_DP, rounding=ROUND_HALF_UP))
+                except ValueError:
+                    prov_hours_m = None
             modifications.append({
                 "target_task_key": tk if tk in valid_task_keys else None,
                 "title": str(item.get("title") or "")[:200],
                 "description": str(item.get("description") or "")[:300],
+                "estimated_effort_hours": prov_hours_m,
+                "estimation_assumption": str(item.get("estimation_assumption") or "")[:300],
             })
 
         return {
@@ -744,23 +779,29 @@ async def explain_simulation_impact(
     if comparison.get("cycle_detected"):
         return str(comparison.get("error") or "Cyclic dependency detected."), "deterministic"
 
+    is_pending = bool(comparison.get("impact_pending"))
+    est_status = comparison.get("estimate_status") or "confirmed"
+    eff_desc = "Impact pending (effort estimates required)" if is_pending else f"{comparison.get('delta_effort_hours')}h"
+    day_desc = "Impact pending (effort estimates required)" if is_pending else f"{comparison.get('delta_working_days')} working days ({comparison.get('delta_calendar_days')} calendar days)"
+
     summary_facts = (
         f"Project: {project.title}\n"
         f"Proposed Change: {change_prompt}\n"
-        f"Delta Effort Hours: {comparison.get('delta_effort_hours')}h\n"
-        f"Delta Working Days (Critical Path): {comparison.get('delta_working_days')} days\n"
-        f"Delta Calendar Days: {comparison.get('delta_calendar_days')} days\n"
-        f"Delta Cost: {comparison.get('delta_cost') or 'Not calculated (missing hourly rate or effort)'}\n"
+        f"Estimate Status: {est_status}\n"
+        f"Delta Effort Hours: {eff_desc}\n"
+        f"Delta Working Days (Critical Path): {day_desc}\n"
+        f"Delta Cost: {comparison.get('delta_cost') or 'Not calculated (hourly rate or estimates pending)'}\n"
         f"Revised Estimated Budget: {comparison.get('revised_estimated_budget') or 'Not calculated'}\n"
-        f"Critical Path Changed: {comparison.get('critical_path_changed')}\n"
+        f"Critical Path Changed: {'Pending estimates' if is_pending else comparison.get('critical_path_changed')}\n"
         f"Conflicting Exclusions: {parsed_changes.get('conflicting_exclusions') or 'None'}\n"
         f"Missing Data Warnings: {(comparison.get('proposed') or {}).get('missing_data_warnings') or 'None'}\n"
     )
     sys_prompt = (
-        "You are BriefReady's Scope Impact Explainer. Summarize the deterministic simulation results below in 4-6 clear, "
-        "neutral bullet points for both freelancer and customer. "
+        "You are BriefReady's Scope Impact Explainer. Summarize the simulation results below in 4-6 clear, "
+        "neutral bullet points for both freelancer and customer. Write clean prose without raw markdown symbols (** or ###). "
         "STRICT RULE: NEVER alter, round differently, or invent any number, cost, or date beyond what is explicitly in the calculation output. "
-        "Clearly distinguish estimated impact from approved commitments."
+        "If Estimate Status is 'provisional_ai', explicitly state that numbers are provisional AI estimates awaiting freelancer confirmation. "
+        "If impact is pending missing estimates, explicitly explain that estimates are required rather than claiming zero impact."
     )
     llm_res = await llm_provider.generate_text(sys_prompt, summary_facts, temperature=0.1)
     if llm_res.ok and llm_res.content.strip():
@@ -768,14 +809,14 @@ async def explain_simulation_impact(
 
     # Deterministic explanation fallback strictly reflecting calculated numbers
     lines = [
-        f"Scope Simulation Summary (Estimated — Not Yet Approved):",
-        f"- Effort change: {comparison.get('delta_effort_hours')} hours (baseline {comparison['baseline']['total_effort_hours']}h -> proposed {comparison['proposed']['total_effort_hours']}h).",
-        f"- Schedule change (critical path): {comparison.get('delta_working_days')} working days ({comparison.get('delta_calendar_days')} calendar days).",
+        f"Scope Simulation Summary ({'Provisional AI Estimate — Confirm Before Approval' if est_status == 'provisional_ai' else 'Impact Pending Estimates' if is_pending else 'Estimated — Not Yet Approved'}):",
+        f"- Effort impact: {'Estimate required (one or more proposed items lack effort hours).' if is_pending else str(comparison.get('delta_effort_hours')) + ' hours (baseline ' + str(comparison['baseline']['total_effort_hours']) + 'h -> proposed ' + str(comparison['proposed']['total_effort_hours']) + 'h).'}",
+        f"- Schedule impact (critical path): {'Impact pending missing effort estimates.' if is_pending else str(comparison.get('delta_working_days')) + ' working days (' + str(comparison.get('delta_calendar_days')) + ' calendar days).'}",
     ]
-    if comparison.get("delta_cost") is not None:
+    if comparison.get("delta_cost") is not None and not is_pending:
         lines.append(f"- Estimated cost change: {comparison.get('delta_cost')} (revised budget: {comparison.get('revised_estimated_budget') or 'not provided'}).")
     else:
-        lines.append("- Estimated cost change: Not calculated (enter hourly rate and task effort hours to compute exact cost).")
+        lines.append("- Estimated cost change: Not calculated (enter hourly rate and confirmed task effort hours to compute exact cost).")
     if parsed_changes.get("conflicting_exclusions"):
         lines.append("- Exclusion warning: " + " ".join(parsed_changes["conflicting_exclusions"]))
     if (comparison.get("proposed") or {}).get("missing_data_warnings"):

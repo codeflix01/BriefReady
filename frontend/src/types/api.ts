@@ -15,16 +15,14 @@ export interface AuthResponse {
   user: User;
 }
 
-export interface DemoCredentialsPair {
-  freelancer_credentials: { email: string; password: string };
-  customer_credentials: { email: string; password: string };
+export interface JudgeDemoResponse {
+  active_role: 'freelancer' | 'customer';
   project_id: string;
   secondary_project_id: string;
-}
-
-export interface JudgeDemoResponse extends DemoCredentialsPair {
-  active_role: 'freelancer' | 'customer';
+  current_project_id?: string;
   workspace_url: string;
+  demo_workspace_id?: string;
+  role_switching_enabled?: boolean;
   auth: AuthResponse | null;
 }
 
@@ -753,6 +751,10 @@ export interface ScopeSimulationCalculation {
   delta_calendar_days: string;
   delta_cost?: string | null;
   revised_estimated_budget?: string | null;
+  impact_pending?: boolean;
+  unestimated_changed_count?: number;
+  estimate_status?: 'confirmed' | 'provisional_ai' | 'pending_estimates';
+  provisional_override_keys?: string[];
   critical_path_changed: boolean;
   missing_estimates_warnings?: string[];
 }

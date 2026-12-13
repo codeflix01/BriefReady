@@ -7,13 +7,14 @@ without interfering with real user accounts or other concurrent sessions.
 
 from __future__ import annotations
 
+import re
 import secrets
 import uuid
 from datetime import datetime, timezone
 from decimal import Decimal
-from typing import Literal
+from typing import Literal, Optional
 
-from fastapi import APIRouter, Depends, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
@@ -54,14 +55,151 @@ from app.models.entities import (
     User,
 )
 from app.schemas.contracts import AuthResponse, BriefSectionItem, GeneratedBriefOut, UserOut
-from app.security.auth import content_sha256, create_session_token, get_client_ip, hash_password, log_audit, rate_limiter
+from app.security.auth import (
+    content_sha256,
+    create_session_token,
+    get_client_ip,
+    get_current_user,
+    get_optional_user,
+    hash_password,
+    log_audit,
+    rate_limiter,
+)
 
 router = APIRouter(prefix="/api/demo", tags=["Judge Demo"])
+
+_DEMO_EMAIL_RE = re.compile(r"^judge\.(freelancer|customer)\.([a-f0-9]{8})@demo-briefready\.example\.com$")
 
 
 class JudgeWorkspaceRequest(BaseModel):
     role: Literal["freelancer", "customer"] = "freelancer"
     login: bool = True
+
+
+class DemoSwitchRoleRequest(BaseModel):
+    role: Literal["freelancer", "customer"]
+    project_id: Optional[str] = None
+
+
+def extract_demo_workspace_tag(email: Optional[str]) -> Optional[str]:
+    if not email:
+        return None
+    m = _DEMO_EMAIL_RE.match(email.lower().strip())
+    return m.group(2) if m else None
+
+
+def _resolve_existing_demo_workspace(
+    db: Session,
+    current_user: User,
+    target_role: Literal["freelancer", "customer"],
+    preferred_project_id: Optional[str] = None,
+) -> tuple[User, str, str, str, str]:
+    """Resolve the caller's connected isolated demo pair & projects cleanly without exposing other workspaces."""
+    if not current_user.is_demo:
+        raise HTTPException(status_code=403, detail="Demo role switching is restricted to isolated Judge Demo sessions.")
+    tag = extract_demo_workspace_tag(current_user.email)
+    if not tag:
+        raise HTTPException(status_code=403, detail="Invalid demo workspace identity.")
+
+    fl_email = f"judge.freelancer.{tag}@demo-briefready.example.com"
+    cu_email = f"judge.customer.{tag}@demo-briefready.example.com"
+    freelancer = db.query(User).filter(User.email == fl_email, User.is_demo.is_(True)).first()
+    customer = db.query(User).filter(User.email == cu_email, User.is_demo.is_(True)).first()
+    if not freelancer or not customer:
+        raise HTTPException(status_code=404, detail="Connected demo workspace pair could not be resolved.")
+
+    target_user = freelancer if target_role == "freelancer" else customer
+    workspace_projects = (
+        db.query(Project)
+        .filter(Project.owner_id == freelancer.id)
+        .order_by(Project.created_at.asc())
+        .all()
+    )
+    if not workspace_projects:
+        raise HTTPException(status_code=404, detail="No demo workspace projects found.")
+
+    proj1_id = workspace_projects[0].id
+    proj2_id = workspace_projects[1].id if len(workspace_projects) > 1 else workspace_projects[0].id
+    active_proj_id = proj1_id
+
+    if preferred_project_id:
+        allowed_ids = {p.id for p in workspace_projects}
+        if preferred_project_id not in allowed_ids:
+            raise HTTPException(status_code=403, detail="Cannot switch into a project outside your isolated demo workspace.")
+        both_members = (
+            db.query(ProjectMember)
+            .filter(
+                ProjectMember.project_id == preferred_project_id,
+                ProjectMember.user_id.in_([freelancer.id, customer.id]),
+            )
+            .count()
+        )
+        if both_members < 2:
+            raise HTTPException(status_code=403, detail="Both demo roles must belong to the selected demo project.")
+        active_proj_id = preferred_project_id
+
+    return target_user, proj1_id, proj2_id, active_proj_id, tag
+
+
+def _issue_demo_session_response(
+    db: Session,
+    request: Request,
+    response: Response,
+    active_user: User,
+    role: Literal["freelancer", "customer"],
+    proj1_id: str,
+    proj2_id: str,
+    active_proj_id: str,
+    tag: str,
+    audit_action: str,
+    do_login: bool = True,
+) -> dict:
+    workspace_url = f"/projects/{active_proj_id}" if role == "freelancer" else f"/portal/{active_proj_id}"
+    auth_payload = None
+    if do_login:
+        client_ip = get_client_ip(request)
+        token, expires_at = create_session_token(
+            db,
+            active_user,
+            user_agent=request.headers.get("user-agent"),
+            ip_address=client_ip,
+        )
+        log_audit(db, audit_action, "project", active_proj_id, project_id=active_proj_id, user_id=active_user.id, ip_address=client_ip)
+        db.commit()
+        settings = get_settings()
+        is_prod = settings.app_env.lower() == "production"
+        response.set_cookie(
+            key="briefready_session",
+            value=token,
+            httponly=True,
+            samesite="none" if is_prod else "lax",
+            secure=is_prod,
+            max_age=settings.session_expire_hours * 3600,
+        )
+        auth_payload = AuthResponse(
+            access_token=token,
+            expires_at=expires_at,
+            user=UserOut(
+                id=active_user.id,
+                email=active_user.email,
+                full_name=active_user.full_name,
+                role=active_user.role,
+                organization=active_user.organization,
+                is_demo=active_user.is_demo,
+                created_at=active_user.created_at,
+            ),
+        )
+
+    return {
+        "active_role": role,
+        "project_id": proj1_id,
+        "secondary_project_id": proj2_id,
+        "current_project_id": active_proj_id,
+        "workspace_url": workspace_url,
+        "demo_workspace_id": tag,
+        "role_switching_enabled": True,
+        "auth": auth_payload,
+    }
 
 
 def _batch_index_embeddings(db: Session, project_id: str, records: list[tuple[str, str, str, str]]) -> None:
@@ -147,10 +285,21 @@ def create_judge_demo_workspace(
     request: Request,
     response: Response,
     db: Session = Depends(get_db),
+    current_user: Optional[User] = Depends(get_optional_user),
 ):
-    """Provision an isolated per-session dual-role Judge Demo workspace with V9 modules populated."""
+    """Provision or reuse an isolated per-session dual-role Judge Demo workspace with V9 modules populated."""
     client_ip = get_client_ip(request)
     rate_limiter.check(f"demo_workspace:{client_ip}", limit=25, window_seconds=60)
+
+    # Prevent duplicate provisioning when an authenticated demo judge re-clicks Demo buttons
+    if current_user is not None and current_user.is_demo:
+        existing_tag = extract_demo_workspace_tag(current_user.email)
+        if existing_tag:
+            target_user, p1_id, p2_id, active_p_id, tag = _resolve_existing_demo_workspace(db, current_user, payload.role)
+            return _issue_demo_session_response(
+                db, request, response, target_user, payload.role, p1_id, p2_id, active_p_id, tag,
+                audit_action="demo_workspace_reused", do_login=payload.login,
+            )
 
     tag = uuid.uuid4().hex[:8]
     fl_email = f"judge.freelancer.{tag}@demo-briefready.example.com"
@@ -710,48 +859,45 @@ def create_judge_demo_workspace(
     sync_project_graph(db, proj2.id)
 
     active_user = freelancer if payload.role == "freelancer" else customer
-    workspace_url = f"/projects/{proj1.id}" if payload.role == "freelancer" else f"/portal/{proj1.id}"
+    return _issue_demo_session_response(
+        db,
+        request,
+        response,
+        active_user,
+        payload.role,
+        proj1.id,
+        proj2.id,
+        proj1.id,
+        tag,
+        audit_action="demo_workspace_launched",
+        do_login=payload.login,
+    )
 
-    auth_payload = None
-    if payload.login:
-        token, expires_at = create_session_token(
-            db,
-            active_user,
-            user_agent=request.headers.get("user-agent"),
-            ip_address=client_ip,
-        )
-        log_audit(db, "demo_workspace_launched", "project", proj1.id, project_id=proj1.id, user_id=active_user.id, ip_address=client_ip)
-        db.commit()
-        settings = get_settings()
-        is_prod = settings.app_env.lower() == "production"
-        response.set_cookie(
-            key="briefready_session",
-            value=token,
-            httponly=True,
-            samesite="none" if is_prod else "lax",
-            secure=is_prod,
-            max_age=settings.session_expire_hours * 3600,
-        )
-        auth_payload = AuthResponse(
-            access_token=token,
-            expires_at=expires_at,
-            user=UserOut(
-                id=active_user.id,
-                email=active_user.email,
-                full_name=active_user.full_name,
-                role=active_user.role,
-                organization=active_user.organization,
-                is_demo=active_user.is_demo,
-                created_at=active_user.created_at,
-            ),
-        )
 
-    return {
-        "active_role": payload.role,
-        "project_id": proj1.id,
-        "secondary_project_id": proj2.id,
-        "workspace_url": workspace_url,
-        "auth": auth_payload,
-        "freelancer_credentials": {"email": fl_email, "password": fl_pass},
-        "customer_credentials": {"email": cu_email, "password": cu_pass},
-    }
+@router.post("/switch-role")
+def switch_judge_demo_role(
+    payload: DemoSwitchRoleRequest,
+    request: Request,
+    response: Response,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Switch strictly between the paired Freelancer and Customer roles within the caller's own isolated demo workspace."""
+    client_ip = get_client_ip(request)
+    rate_limiter.check(f"demo_switch:{client_ip}", limit=40, window_seconds=60)
+    target_user, p1_id, p2_id, active_p_id, tag = _resolve_existing_demo_workspace(
+        db, current_user, payload.role, preferred_project_id=payload.project_id
+    )
+    return _issue_demo_session_response(
+        db,
+        request,
+        response,
+        target_user,
+        payload.role,
+        p1_id,
+        p2_id,
+        active_p_id,
+        tag,
+        audit_action="demo_role_switched",
+        do_login=True,
+    )

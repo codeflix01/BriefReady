@@ -208,7 +208,7 @@ describe('BriefReady V9 Auth Storage & Three Major Modules + Failure States', ()
     expect(await screen.findByLabelText(/Invitation Passcode/i)).toBeTruthy();
   });
 
-  it('renders Try Freelancer Demo and Try Customer Demo controls on AuthPage', async () => {
+  it('renders one-click Try Freelancer Demo and Try Customer Demo controls on AuthPage without exposing passwords', async () => {
     render(
       <MemoryRouter initialEntries={['/auth']}>
         <AuthProvider>
@@ -218,6 +218,71 @@ describe('BriefReady V9 Auth Storage & Three Major Modules + Failure States', ()
     );
     expect(screen.getByRole('button', { name: /Try Freelancer Demo/i })).toBeTruthy();
     expect(screen.getByRole('button', { name: /Try Customer Demo/i })).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Generate Demo Credentials/i })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Generate Demo Credentials/i })).toBeNull();
+  });
+
+  it('ScopeSimulatorPanel shows Impact Pending instead of misleading 0.00h and renders Markdown cleanly', async () => {
+    vi.mocked(api.listSimulations).mockResolvedValueOnce([
+      {
+        id: 'sim_pending',
+        project_id: 'p1',
+        title: 'Add Custom CRM Sync',
+        change_prompt: 'Sync contacts with external CRM',
+        created_by_role: 'freelancer',
+        baseline_mode: 'approved_scope',
+        scenario_revision: 1,
+        status: 'saved',
+        is_stale: false,
+        hours_per_day: '6.0',
+        working_days_per_week: 5,
+        assumptions: [],
+        calculation: {
+          baseline: { cycle_detected: false, cyclic_tasks: [], active_task_count: 1, total_effort_hours: '6.00', project_working_days: '1.00', project_calendar_days: '1.00', additional_expenses: '0.00', critical_path: ['t1'], directly_affected_tasks: [], downstream_affected_tasks: [], upstream_dependencies: [], tasks: [] },
+          proposed: { cycle_detected: false, cyclic_tasks: [], active_task_count: 2, total_effort_hours: '6.00', project_working_days: '1.00', project_calendar_days: '1.00', additional_expenses: '0.00', critical_path: ['t1'], directly_affected_tasks: ['sim_add_1'], downstream_affected_tasks: [], upstream_dependencies: [], tasks: [] },
+          delta_effort_hours: '0.00',
+          delta_working_days: '0.00',
+          delta_calendar_days: '0.00',
+          impact_pending: true,
+          unestimated_changed_count: 1,
+          estimate_status: 'pending_estimates',
+          critical_path_changed: false,
+        },
+        impact_explanation: '- **Effort Estimate Needed**: Supply hours before approval.',
+        overrides: [
+          { id: 'ov1', operation: 'add', task_key: 'sim_add_1', title: 'CRM Sync Worker', effort_hours: null, extra_cost: '0.00', depends_on_keys: [], notes: '' },
+        ],
+      },
+    ]);
+    render(<ScopeSimulatorPanel projectId="p1" viewerRole="freelancer" tasks={[]} />);
+    await waitFor(() => expect(screen.getAllByText(/Estimate required/i).length).toBeGreaterThanOrEqual(1));
+    expect(screen.queryByText('0.00h')).toBeNull();
+    expect(screen.getByText('Effort Estimate Needed')).toBeTruthy();
+    expect(screen.queryByText(/\*\*Effort Estimate Needed\*\*/)).toBeNull();
+  });
+
+  it('DoneProofPanel displays readable verification capabilities and Awaiting Brief Approval without raw env instructions', async () => {
+    vi.mocked(api.getDoneProof).mockResolvedValueOnce({
+      project_id: 'p1',
+      viewer_role: 'freelancer',
+      has_approved_brief: false,
+      approved_brief_version: null,
+      approved_brief_hash: null,
+      browser_runtime: { available: false, playwright_installed: false, chromium_available: false, engine: 'http_dom_structural', mode: 'unavailable', reason: '512MB Render limit DONEPROOF_BROWSER_WORKER_URL' },
+      criteria: [
+        { id: 'c1', criterion_code: 'AC-001', title: 'Menu Spec', expected_behavior: 'PDF matches brief', category: 'document_verifiable', verification_method: 'semantic_nli', required_evidence: 'PDF', is_approved_baseline: false, is_proposal: true },
+      ],
+      evidence: [],
+      latest_run: null,
+      run_history: [],
+      waivers: [],
+      acceptances: [],
+    });
+    render(<DoneProofPanel projectId="p1" viewerRole="freelancer" />);
+    expect(await screen.findByText(/Awaiting Brief Approval/i)).toBeTruthy();
+    expect(screen.getAllByText('Document Verification').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByText('AI Semantic Verification').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByText('Website Structure Inspection')).toBeTruthy();
+    expect(screen.getByText(/Interactive Website Testing — Currently Unavailable/i)).toBeTruthy();
+    expect(screen.queryByText(/DONEPROOF_BROWSER_WORKER_URL|512MB|http_dom_structural|document_verifiable|semantic_nli/i)).toBeNull();
   });
 });

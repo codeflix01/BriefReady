@@ -203,6 +203,11 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ role, login }),
     }),
+  switchDemoRole: (role: 'freelancer' | 'customer', projectId?: string) =>
+    request<JudgeDemoResponse>('/api/demo/switch-role', {
+      method: 'POST',
+      body: JSON.stringify({ role, project_id: projectId || null }),
+    }),
 
   // Dashboard & Projects
   overview: () => request<DashboardOverview>('/api/dashboard/overview'),
@@ -434,6 +439,7 @@ export const api = {
         duration_days?: string | null;
         extra_cost?: string;
         depends_on_keys?: string[];
+        notes?: string;
       }>;
     }
   ) =>
@@ -451,6 +457,17 @@ export const api = {
       baseline_budget?: string | null;
       working_days_per_week?: number;
       assumptions?: string[];
+      task_overrides?: Array<{
+        operation: 'add' | 'modify' | 'remove';
+        target_task_id?: string | null;
+        task_key: string;
+        title: string;
+        effort_hours?: string | null;
+        duration_days?: string | null;
+        extra_cost?: string;
+        depends_on_keys?: string[];
+        notes?: string;
+      }>;
     }
   ) =>
     request<ScopeSimulationItem>(`/api/projects/${projectId}/simulations/${simId}`, {

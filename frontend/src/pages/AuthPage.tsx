@@ -5,7 +5,6 @@ import { Navbar } from '../components/Navbar';
 import { BriefReadyLogo } from '../components/GeometricArt';
 import { api } from '../services/api';
 import { useAuth } from '../context/AuthContext';
-import type { DemoCredentialsPair } from '../types/api';
 
 export function AuthPage() {
   const [params] = useSearchParams();
@@ -18,39 +17,24 @@ export function AuthPage() {
   const [fullName, setFullName] = useState('');
   const [organization, setOrganization] = useState('');
   const [loading, setLoading] = useState(false);
-  const [demoLoading, setDemoLoading] = useState<'freelancer' | 'customer' | 'creds' | null>(null);
-  const [demoCreds, setDemoCreds] = useState<DemoCredentialsPair | null>(() => {
-    try {
-      const raw = sessionStorage.getItem('briefready_demo_creds');
-      return raw ? (JSON.parse(raw) as DemoCredentialsPair) : null;
-    } catch {
-      return null;
-    }
-  });
+  const [demoLoading, setDemoLoading] = useState<'freelancer' | 'customer' | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const { setSession } = useAuth();
   const navigate = useNavigate();
 
-  const handleDemoAction = async (role: 'freelancer' | 'customer', login = true) => {
+  const handleDemoAction = async (role: 'freelancer' | 'customer') => {
+    if (demoLoading !== null) return;
     setError(null);
-    setDemoLoading(login ? role : 'creds');
+    setDemoLoading(role);
     try {
-      const res = await api.launchJudgeDemo(role, login);
-      const pair: DemoCredentialsPair = {
-        freelancer_credentials: res.freelancer_credentials,
-        customer_credentials: res.customer_credentials,
-        project_id: res.project_id,
-        secondary_project_id: res.secondary_project_id,
-      };
-      setDemoCreds(pair);
-      sessionStorage.setItem('briefready_demo_creds', JSON.stringify(pair));
-      if (login && res.auth) {
+      const res = await api.launchJudgeDemo(role, true);
+      if (res.auth) {
         setSession(res.auth);
         navigate(res.workspace_url);
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not provision demo credentials.');
+      setError(err instanceof Error ? err.message : 'Could not launch demo workspace.');
     } finally {
       setDemoLoading(null);
     }
@@ -220,27 +204,19 @@ export function AuthPage() {
 
           {/* Judge Demo Access */}
           <div className="mt-6 pt-5 border-t border-[#E3E1DC] space-y-3">
-            <div className="flex items-center justify-between gap-2">
+            <div>
               <span className="text-xs font-bold uppercase tracking-wider text-[#171717]">
                 Judge Demo Access
               </span>
-              <button
-                type="button"
-                disabled={demoLoading !== null}
-                onClick={() => void handleDemoAction('freelancer', false)}
-                className="text-[11px] font-bold text-[#4565EF] hover:underline cursor-pointer disabled:opacity-60"
-              >
-                {demoLoading === 'creds' ? 'Generating...' : demoCreds ? 'New Isolated Pair' : 'Generate Demo Credentials'}
-              </button>
+              <p className="text-[11px] text-[#646464] mt-0.5">
+                One-click isolated workspace — no passwords or invitations required. Switch between Freelancer and Customer roles anytime inside.
+              </p>
             </div>
-            <p className="text-[11px] text-[#646464]">
-              One-click isolated sessions with connected Freelancer &amp; Customer lifecycle projects.
-            </p>
             <div className="grid grid-cols-2 gap-2.5">
               <button
                 type="button"
                 disabled={demoLoading !== null}
-                onClick={() => void handleDemoAction('freelancer', true)}
+                onClick={() => void handleDemoAction('freelancer')}
                 className="py-2.5 px-3 rounded-full bg-[#EEF2FF] hover:bg-[#4565EF] hover:text-white border border-[#4565EF]/50 text-[#1E3A8A] text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60"
               >
                 {demoLoading === 'freelancer' && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
@@ -249,57 +225,13 @@ export function AuthPage() {
               <button
                 type="button"
                 disabled={demoLoading !== null}
-                onClick={() => void handleDemoAction('customer', true)}
+                onClick={() => void handleDemoAction('customer')}
                 className="py-2.5 px-3 rounded-full bg-[#EBF9F0] hover:bg-[#15803D] hover:text-white border border-[#5AC484] text-[#14532D] text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60"
               >
                 {demoLoading === 'customer' && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                 Try Customer Demo
               </button>
             </div>
-
-            {demoCreds && (
-              <div className="p-3 rounded-2xl bg-[#F8F7F2] border border-[#E3E1DC] space-y-2 text-[11px]">
-                <div className="font-bold text-[#171717]">Dedicated Session Credentials (Connected Pair)</div>
-                <div className="space-y-1">
-                  <div className="flex flex-wrap items-center justify-between gap-1">
-                    <span className="font-semibold text-[#1E3A8A]">Freelancer:</span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setMode('login');
-                        setEmail(demoCreds.freelancer_credentials.email);
-                        setPassword(demoCreds.freelancer_credentials.password);
-                      }}
-                      className="text-[#4565EF] font-bold hover:underline cursor-pointer"
-                    >
-                      Fill Sign-In
-                    </button>
-                  </div>
-                  <div className="font-mono text-[10px] break-all text-[#404040]">
-                    {demoCreds.freelancer_credentials.email} · Pass: <strong>{demoCreds.freelancer_credentials.password}</strong>
-                  </div>
-                </div>
-                <div className="space-y-1 pt-1 border-t border-[#E3E1DC]">
-                  <div className="flex flex-wrap items-center justify-between gap-1">
-                    <span className="font-semibold text-[#14532D]">Customer:</span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setMode('login');
-                        setEmail(demoCreds.customer_credentials.email);
-                        setPassword(demoCreds.customer_credentials.password);
-                      }}
-                      className="text-[#15803D] font-bold hover:underline cursor-pointer"
-                    >
-                      Fill Sign-In
-                    </button>
-                  </div>
-                  <div className="font-mono text-[10px] break-all text-[#404040]">
-                    {demoCreds.customer_credentials.email} · Pass: <strong>{demoCreds.customer_credentials.password}</strong>
-                  </div>
-                </div>
-              </div>
-            )}
           </div>
         </div>
       </main>
